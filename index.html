@@ -538,11 +538,11 @@ const PERSONAS = {
 };
 // what the coach tells the learner before the first meeting (the agent briefs the later ones itself)
 const BRIEFS = {
-  controller: "First, you're meeting the controller. You found that the controller both posts and approves manual journal entries, with no independent review, and you'll recommend it as a significant deficiency.",
-  cfo:        "First, you're meeting the CFO. You're proposing a 480,000 dollar adjustment to increase the inventory obsolescence reserve, for parts with no sales in over 18 months.",
-  owner:      "First, you're meeting the owner and CEO. After the proposed adjustments, the debt service coverage ratio comes in at 1.16, below the bank's 1.20 covenant.",
-  staff:      "First, you're meeting the staff accountant who prepares the bank reconciliations. You found 38,000 dollars of reconciling items carried for six months without being investigated.",
-  committee:  "First, you're meeting the audit committee chair, who has ten minutes between board sessions. Brief her on the results: a significant deficiency over journal entries, and an inventory adjustment that puts the bank covenant below its requirement.",
+  controller: "First, you're meeting the controller. You found that the controller both posts and approves manual journal entries, with no independent review, and you'll recommend it as a significant deficiency. Your goal is to agree on a practical review step and when it starts.",
+  cfo:        "First, you're meeting the CFO. You're proposing a 480,000 dollar adjustment to increase the inventory obsolescence reserve, for parts with no sales in over 18 months. Your goal is to get it booked, or agree on what support he'll provide and by when.",
+  owner:      "First, you're meeting the owner and CEO. After the proposed adjustments, the debt service coverage ratio comes in at 1.16, below the bank's 1.20 covenant. Your goal is to make sure he understands it and agree on who talks to the bank and when.",
+  staff:      "First, you're meeting the staff accountant who prepares the bank reconciliations. You found 38,000 dollars of reconciling items carried for six months without being investigated. Your goal is to understand why and agree on how the items get cleared.",
+  committee:  "First, you're meeting the audit committee chair, who has ten minutes between board sessions. Brief her on the results: a significant deficiency over journal entries, and an inventory adjustment that puts the bank covenant below its requirement. Your goal is to give her the bottom line and what management is doing about it.",
 };
 let persona = 'coach', live = false;
 // Who is actually talking right now, worked out from the words being played.
