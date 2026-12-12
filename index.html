@@ -60,6 +60,27 @@ button.alt:hover:not(:disabled){background:#E8EDFB}
 .file input{position:absolute;width:1px;height:1px;opacity:0}
 .status{color:var(--gray);font-size:14px;flex:1 1 180px}
 .note{color:var(--gray);font-size:13px;margin:0}
+/* intro card: replaces the title text while the coach explains the setup */
+.title.intro-on{place-items:stretch}
+.title.intro-on .card{overflow:auto}
+.title.intro-on .card{max-width:none;width:100%;padding:22px 26px;display:flex;align-items:center;justify-content:center;text-align:left}
+.intro{width:min(100%,560px);display:flex;flex-direction:column;gap:12px}
+.intro .role{margin:0;font:400 17px/1.45 Roboto,sans-serif;color:#fff}
+.intro .role b{color:#96AFFF;font-weight:500;letter-spacing:.02em}
+.intro .steps{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;counter-reset:s}
+.intro .steps li{counter-increment:s;background:rgba(255,255,255,.08);border:1px solid rgba(150,175,255,.3);border-radius:6px;padding:8px 10px;font:500 14px/1.3 Roboto,sans-serif;color:#fff}
+.intro .steps li::before{content:counter(s);display:block;font:700 12px/1 Roboto,sans-serif;color:#96AFFF;margin-bottom:4px}
+.intro .say{margin:0;font:400 15px/1.4 Roboto,sans-serif;color:#DDE4FA}
+.intro kbd{font:500 14px Roboto,sans-serif;background:#fff;color:var(--navy);border-radius:4px;padding:1px 7px}
+.intro .first{background:#fff;color:var(--text);border-radius:6px;border-top:3px solid var(--violet);padding:12px 16px}
+.intro .first .eyebrow{color:var(--blue)}
+.intro .first h2{margin:2px 0 4px;font:700 20px/1.2 Roboto,sans-serif;color:var(--navy)}
+.title .intro .first p{margin:0;font:400 15px/1.4 Roboto,sans-serif;color:var(--text)}
+.title .intro .first p.goal{margin-top:8px;color:var(--navy)}
+.intro .goal,.sheet .goal{margin:8px 0 0;padding:6px 10px;background:#EEF1FC;border-left:3px solid var(--blue);border-radius:3px;font:400 14px/1.35 Roboto,sans-serif;color:var(--navy)}
+.sheet .goal{font-size:13px;margin:0 0 4px}
+.title:not(.off) ~ .bubble,.title.intro-on:not(.off) ~ .coach{display:none}
+@media(max-width:600px){.intro .steps{grid-template-columns:1fr 1fr}.title.intro-on .card{padding:14px;align-items:flex-start;overflow:auto}.intro .role{font-size:15px}}
 /* finding sheet: a workpaper page beside the character */
 .sheet{position:absolute;z-index:3;right:14px;top:14px;width:min(46%,330px);max-height:calc(100% - 28px);overflow:auto;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(15,32,108,.18);font:400 13px/1.4 Roboto,sans-serif;display:none}
 .sheet.on{display:block}
@@ -101,7 +122,7 @@ button.alt[aria-pressed="true"]{background:var(--sky)}
 <div class="wrap">
   <div class="panel" id="panel">
     <div class="fade" id="fade" aria-hidden="true"></div>
-    <div class="title" id="title"><div class="card"><img src="cpa-logo-white.svg" alt="CPA.com"><div class="eyebrow">Role-play practice</div><h1>Audit Finding Conversations</h1><p>Present real audit findings to five people at Harbor Ridge Manufacturing, with a coach at your side.</p><small>Press <b>Start practice</b> to meet your first client</small></div></div>
+    <div class="title" id="title"><div class="card" id="titleCard"><img src="cpa-logo-white.svg" alt="CPA.com"><div class="eyebrow">Role-play practice</div><h1>Audit Finding Conversations</h1><p>Present real audit findings to five people at Harbor Ridge Manufacturing, with a coach at your side.</p><small>Press <b>Start practice</b> to meet your first client</small></div></div>
     <div class="load" id="load">Loading…</div>
     <div class="cap" id="cap">Dale Kowalski<small>Tax partner, small Ohio firm</small></div>
     <div class="bubble" id="bubble"></div>
@@ -584,11 +605,19 @@ const PERSONAS = {
 };
 // what the coach tells the learner before the first meeting (the agent briefs the later ones itself)
 const BRIEFS = {
-  controller: "First, you're meeting the controller. You found that the controller both posts and approves manual journal entries, with no independent review, and you'll recommend it as a significant deficiency. Your goal is to agree on a practical review step and when it starts.",
-  cfo:        "First, you're meeting the CFO. You're proposing a 480,000 dollar adjustment to increase the inventory obsolescence reserve, for parts with no sales in over 18 months. Your goal is to get it booked, or agree on what support he'll provide and by when.",
-  owner:      "First, you're meeting the owner and CEO. After the proposed adjustments, the debt service coverage ratio comes in at 1.16, below the bank's 1.20 covenant. Your goal is to make sure he understands it and agree on who talks to the bank and when.",
-  staff:      "First, you're meeting the staff accountant who prepares the bank reconciliations. You found 38,000 dollars of reconciling items carried since the summer without being investigated. Your goal is to understand why and agree on how the items get cleared.",
-  committee:  "First, you're meeting the audit committee chair, who has ten minutes between board sessions. Brief her on the results: a significant deficiency over journal entries, and an inventory adjustment that puts the bank covenant below its requirement. Your goal is to give her the bottom line and what management is doing about it.",
+  controller: "First up, the controller. She posts and approves her own journal entries with no review, which you'll report as a significant deficiency. Your goal: agree on a review step and when it starts.",
+  cfo:        "First up, the CFO. You're proposing a 480,000 dollar increase to the inventory obsolescence reserve. Your goal: get it booked, or agree on what support he'll provide and by when.",
+  owner:      "First up, the owner. After the proposed adjustments, the bank covenant ratio is 1.16, below the required 1.20. Your goal: make sure he understands it and agree on who talks to the bank.",
+  staff:      "First up, the staff accountant who does the bank reconciliations. 38,000 dollars of old reconciling items were never investigated. Your goal: find out why and agree on how they get cleared.",
+  committee:  "First up, the audit committee chair, who has ten minutes. Your goal: give her the bottom line on the journal entry deficiency and the covenant, and what management is doing about it.",
+};
+// the same first meeting, as short lines for the on-screen intro card and the finding sheet
+const MEETS = {
+  controller: { finding: 'Posts and approves her own journal entries, with no review (significant deficiency).', goal: 'Agree on a review step and when it starts.' },
+  cfo:        { finding: '$480,000 increase to the inventory obsolescence reserve.', goal: "Get it booked, or agree on what support he'll provide and by when." },
+  owner:      { finding: 'Bank covenant ratio is 1.16 after adjustments; the loan requires 1.20.', goal: 'Make sure he understands it and agree on who talks to the bank.' },
+  staff:      { finding: '$38,000 of old bank reconciling items never investigated.', goal: 'Find out why and agree on how the items get cleared.' },
+  committee:  { finding: 'Journal entry deficiency, and the covenant now below its requirement.', goal: "Give her the bottom line and what management is doing about it." },
 };
 let persona = 'coach', live = false;
 // Who is actually talking right now, worked out from the words being played.
@@ -637,6 +666,18 @@ function markSeen(p) {
 const fadeEl = document.getElementById('fade');
 const titleEl = document.getElementById('title');
 function showTitle(on) { titleEl.classList.toggle('off', !on); }
+// while the coach gives the welcome, the title card turns into a structured "how it works" card
+const titleCard = document.getElementById('titleCard'), TITLE_HTML = titleCard.innerHTML;
+function introCard(first) {
+  const m = MEETS[first], [name, role] = PERSONAS[first];
+  titleCard.innerHTML = `<div class="intro"><div class="eyebrow">How it works</div>
+  <p class="role"><b>You are</b> the audit senior, wrapping up the year-end audit of Harbor Ridge Manufacturing.</p>
+  <ol class="steps"><li>Set up the meeting</li><li>Explain the finding plainly</li><li>Hear their side</li><li>Agree who does what, by when</li></ol>
+  <p class="say">Say <kbd>coach</kbd> for a hint &nbsp;·&nbsp; <kbd>done</kbd> for feedback</p>
+  <div class="first"><div class="eyebrow">First meeting</div><h2>${esc(role.split(',')[0])}</h2><p>${esc(m.finding)}</p><p class="goal"><b>Your goal:</b> ${esc(m.goal)}</p></div></div>`;
+  titleEl.classList.add('intro-on');
+}
+function resetTitle() { titleCard.innerHTML = TITLE_HTML; titleEl.classList.remove('intro-on'); }
 // the title card stays up through the coach's welcome; once the welcome finishes, the first attendee appears
 let introHeard = false, introQuiet = 0;
 function introWatch(dt) {
@@ -711,7 +752,7 @@ function showSheet(on) { sheetEl.classList.toggle('on', on); document.getElement
 function setFinding(p) {
   const f = FINDINGS[p]; if (!f || p === sheetFor) return;
   sheetFor = p;
-  sheetEl.innerHTML = `<header><span>Harbor Ridge Mfg · FY Dec 31</span><span>${esc(f.ref)}</span></header><div class="in"><h2>${esc(f.title)}</h2><dl>` +
+  sheetEl.innerHTML = `<header><span>Harbor Ridge Mfg · FY Dec 31</span><span>${esc(f.ref)}</span></header><div class="in"><h2>${esc(f.title)}</h2>${MEETS[p] ? `<p class="goal"><b>Your goal:</b> ${esc(MEETS[p].goal)}</p>` : ''}<dl>` +
     f.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('') + '</dl>' +
     (f.table ? '<table>' + f.table.map(([k, v, t]) => `<tr${t ? ' class="t"' : ''}><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>`).join('') + '</table>' : '') +
     `<p class="foot">${esc(f.foot)}</p></div>`;
@@ -762,7 +803,7 @@ goBtn.addEventListener('click', async () => {
       ATTENDEES.sort((a, b) => rank(a) - rank(b));
     }
     ATTENDEES.splice(ATTENDEES.indexOf('committee'), 1); ATTENDEES.push('committee');   // the audit committee chair sums everything up, so she comes last
-    swapTo(ATTENDEES[0]);                                                   // the first attendee is already standing there during the intro
+    introCard(ATTENDEES[0]); swapTo(ATTENDEES[0]);                          // the first attendee is already standing there during the intro
     conv = await Conversation.startSession({
       agentId: AGENT_ID,
       dynamicVariables: { round_order: ATTENDEES.join(', '), first_briefing: BRIEFS[ATTENDEES[0]] },
@@ -772,7 +813,7 @@ goBtn.addEventListener('click', async () => {
         show_followups: ({ persona }) => { showFollowups(persona); return 'ok'; },
       },
       onConnect: () => { live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then open the meeting.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
-      onDisconnect: () => { conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); showSheet(false); sheetFor = null; sheetBtn.disabled = true; showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
+      onDisconnect: () => { conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
       onError: (m) => { statusEl.textContent = 'Error: ' + (typeof m === 'string' ? m : 'connection problem'); },
       onModeChange: ({ mode }) => { speaking = mode === 'speaking'; statusEl.textContent = speaking ? 'Speaking…' : 'Listening…'; },
       onAudioAlignmentPlayback: ({ alignment }) => {
@@ -846,7 +887,7 @@ $('file').addEventListener('change', async (ev) => {
 // offline stepping for recording test clips
 async function recordPrep() { showTitle(false); lineEnv = await loadLine(); manualClock = 0; startLine(0); }
 function recordStep(ms) { manualClock += ms; step(performance.now(), ms / 1000); }
-window.__dale = { showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
+window.__dale = { introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
 }
 </script>
 </body>
