@@ -5,90 +5,103 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Audit Finding Practice</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a comic panel in a client meeting room: plain, warm, a little wry.
-   IDEA: the page is one graphic-novel panel; Dale stands in it and talks.
-   PICTURE: the live 3D Dale fills the panel; a caption box names who is talking.
-   COLOUR and TYPE: slate night ground, cream caption boxes, teal accent from the badge; Inter Tight + Inter.
-   LAYOUT: panel on top, controls in one row under it; stacks on phones. */
-:root{--bg:#3b3f4a;--panel:#2f323b;--ink:#15131a;--cream:#f3efe4;--teal:#1f7f93;--muted:#b9bcc6}
+/* CPA.com branding (from "_Brand colors and fonts"): CPA.com Blue #0F206C primary, white / light grey #EFEFEF,
+   medium blue #2669C5, gray text #5F6478, violet #8A4DFF used sparingly; Roboto (Bold heads, Medium subheads, Regular body),
+   caps eyebrows with ~10% tracking; globe logo, white version on dark. Characters keep their ink style.
+   LAYOUT: navy brand header, scene panel, controls row under it; stacks on phones. */
+:root{--navy:#0F206C;--navy2:#10165A;--blue:#2669C5;--blue2:#3B5BDB;--sky:#C7D3F4;--light:#EFEFEF;--text:#141A33;--gray:#5F6478;--line:#D6D9E3;--violet:#8A4DFF;--bg:#E4E9F4;--red:#D62027}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--panel);color:var(--cream);font:16px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center}
+body{margin:0;background:var(--light);color:var(--text);font:16px/1.5 Roboto,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center}
+.brand{width:100%;background:var(--navy);color:#fff;position:relative;overflow:hidden}
+.brand::after{content:'';position:absolute;inset:auto -10% -60% 30%;height:140%;background:radial-gradient(ellipse at 70% 30%,rgba(138,77,255,.35),rgba(138,77,255,0) 60%);pointer-events:none}
+.brand .in{position:relative;z-index:1;width:min(100%,760px);margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:14px}
+.brand img{height:28px;width:auto;display:block}
+.brand .sep{width:1px;align-self:stretch;background:rgba(255,255,255,.3)}
+.brand .t{font:700 15px/1.2 Roboto,sans-serif}
+.brand .t small{display:block;font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#96AFFF}
 .wrap{width:min(100%,760px);flex:1;display:flex;flex-direction:column;padding:16px;gap:14px}
-.panel{position:relative;flex:1;min-height:420px;background:var(--bg);border:4px solid var(--ink);border-radius:6px;box-shadow:6px 6px 0 var(--ink);overflow:hidden}
+.panel{position:relative;flex:1;min-height:420px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 10px rgba(15,32,108,.12);overflow:hidden}
 .panel canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.panel::after{content:'';position:absolute;z-index:1;left:0;right:0;bottom:0;height:16%;background:linear-gradient(to bottom,rgba(13,14,18,0),var(--bg) 85%);pointer-events:none}
-.cap{display:none;position:absolute;left:14px;top:14px;max-width:70%;background:var(--cream);color:var(--ink);border:3px solid var(--ink);padding:6px 12px 7px;font:700 15px/1.25 "Inter Tight",sans-serif}
-.cap small{display:block;font:500 13px/1.3 Inter,sans-serif;color:#45424c}
-.bubble{position:absolute;z-index:3;right:14px;bottom:26px;left:30%;max-height:40%;overflow:auto;background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:18px;padding:8px 14px;font:500 15px/1.35 Inter,sans-serif;display:none}
+.panel::after{content:'';position:absolute;z-index:1;left:0;right:0;bottom:0;height:16%;background:linear-gradient(to bottom,rgba(228,233,244,0),var(--bg) 85%);pointer-events:none}
+.cap{display:none;position:absolute;left:14px;top:14px;max-width:70%;background:#fff;color:var(--navy);border-left:4px solid var(--blue);border-radius:4px;box-shadow:0 1px 4px rgba(15,32,108,.15);padding:6px 12px 7px;font:700 15px/1.25 Roboto,sans-serif}
+.cap small{display:block;font:400 13px/1.3 Roboto,sans-serif;color:var(--gray)}
+.bubble{position:absolute;z-index:3;right:14px;bottom:26px;left:30%;max-height:40%;overflow:auto;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px rgba(15,32,108,.15);padding:8px 14px;font:400 15px/1.4 Roboto,sans-serif;display:none}
 .bubble.on{display:block}
-.coach{position:absolute;z-index:3;left:14px;top:14px;display:none;align-items:center;gap:10px;background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:6px;padding:6px 12px;font:700 15px/1.2 "Inter Tight",sans-serif;box-shadow:3px 3px 0 var(--ink)}
+.coach{position:absolute;z-index:3;left:14px;top:14px;display:none;align-items:center;gap:10px;background:var(--navy);color:#fff;border-radius:6px;padding:7px 12px;font:700 15px/1.2 Roboto,sans-serif;box-shadow:0 2px 8px rgba(15,32,108,.25)}
 .coach.on{display:flex}
-.coach small{display:block;font:500 12px/1.2 Inter,sans-serif;color:#45424c}
+.coach small{display:block;font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#96AFFF}
 .coach .bars{display:flex;align-items:center;gap:3px;height:22px}
-.coach .bars i{display:block;width:4px;height:4px;border-radius:2px;background:var(--teal)}
+.coach .bars i{display:block;width:4px;height:4px;border-radius:2px;background:#96AFFF}
 .fade{position:absolute;inset:0;z-index:2;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .25s ease}
 .fade.on{opacity:1}
-.title{position:absolute;inset:0;z-index:2;display:grid;place-items:center;text-align:center;background:var(--bg);transition:opacity .35s ease}
+.title{position:absolute;inset:0;z-index:2;display:grid;place-items:center;text-align:center;background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 55%,#2a1f7a 100%);transition:opacity .35s ease;overflow:hidden}
+.title::before{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 400' preserveAspectRatio='none'%3E%3Cg fill='none' stroke-width='1.5'%3E%3Cpath d='M0 300 C200 220 400 380 800 260' stroke='%2396AFFF' stroke-opacity='.35'/%3E%3Cpath d='M0 330 C220 250 420 400 800 290' stroke='%238A4DFF' stroke-opacity='.45'/%3E%3Cpath d='M0 360 C240 290 440 420 800 320' stroke='%2396AFFF' stroke-opacity='.2'/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat;pointer-events:none}
 .title.off{opacity:0;pointer-events:none}
-.title .card{background:var(--cream);color:var(--ink);border:4px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:22px 34px 24px;transform:rotate(-1.5deg)}
-.title h1{margin:0;font:700 clamp(40px,9vw,72px)/1 "Inter Tight",sans-serif;letter-spacing:-.02em}
-.title h1 span{color:var(--teal)}
-.title p{margin:8px 0 0;font:700 clamp(18px,3.6vw,26px)/1.2 "Inter Tight",sans-serif}
-.title small{display:block;margin-top:10px;font:500 14px/1.3 Inter,sans-serif;color:#45424c}
-.title small b{color:var(--teal);font-weight:700}
-.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font:500 15px Inter,sans-serif}
+.title .card{position:relative;color:#fff;padding:22px 30px 24px;max-width:90%}
+.title img{height:40px;width:auto;margin:0 auto 18px;display:block}
+.title .eyebrow{font:500 13px/1.3 Roboto,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#96AFFF}
+.title h1{margin:6px 0 0;font:700 clamp(32px,7vw,52px)/1.08 Roboto,sans-serif;letter-spacing:-.01em}
+.title p{margin:10px 0 0;font:400 clamp(16px,2.6vw,19px)/1.4 Roboto,sans-serif;color:#DDE4FA}
+.title small{display:block;margin-top:18px;font:400 14px/1.3 Roboto,sans-serif;color:#B8C4EE}
+.title small b{color:#fff;font-weight:700}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--gray);font:500 15px Roboto,sans-serif}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-button,.file{font:700 16px "Inter Tight",sans-serif;min-height:46px;padding:0 20px;border:3px solid var(--ink);border-radius:6px;background:var(--teal);color:#fff;box-shadow:3px 3px 0 var(--ink);cursor:pointer}
-button:focus-visible,.file:focus-within{outline:3px solid var(--cream);outline-offset:2px}
-button:disabled{opacity:.6;cursor:default}
-button.stop{background:#a2353f}
-button.alt{background:var(--cream);color:var(--ink)}
-.file{background:var(--cream);color:var(--ink);display:inline-flex;align-items:center}
+button,.file{font:500 15px Roboto,sans-serif;min-height:44px;padding:0 20px;border:1px solid var(--navy);border-radius:4px;background:var(--navy);color:#fff;cursor:pointer;transition:background .15s ease}
+button:hover:not(:disabled){background:var(--blue)}
+button:focus-visible,.file:focus-within{outline:3px solid var(--violet);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+button.stop{background:var(--red);border-color:var(--red)}
+button.alt,.file{background:#fff;color:var(--navy)}
+button.alt:hover:not(:disabled){background:#E8EDFB}
+.file{display:inline-flex;align-items:center}
 .file input{position:absolute;width:1px;height:1px;opacity:0}
-.status{color:var(--muted);font-size:14px;flex:1 1 180px}
-.note{color:var(--muted);font-size:13px;margin:0}
-/* finding sheet: a clipped workpaper page beside the character */
-.sheet{position:absolute;z-index:3;right:14px;top:14px;width:min(46%,330px);max-height:calc(100% - 28px);overflow:auto;background:#fbf8ef;color:var(--ink);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);transform:rotate(.8deg);font:400 13px/1.38 Inter,sans-serif;display:none}
+.status{color:var(--gray);font-size:14px;flex:1 1 180px}
+.note{color:var(--gray);font-size:13px;margin:0}
+/* finding sheet: a workpaper page beside the character */
+.sheet{position:absolute;z-index:3;right:14px;top:14px;width:min(46%,330px);max-height:calc(100% - 28px);overflow:auto;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(15,32,108,.18);font:400 13px/1.4 Roboto,sans-serif;display:none}
 .sheet.on{display:block}
 .title:not(.off) ~ .sheet{display:none}
 /* with the sheet open, the character steps left and the speech bubble moves under them */
 .panel canvas{transition:transform .3s ease}
 .panel.sheet-on canvas{transform:translateX(-21%)}
 .panel.sheet-on .bubble{left:14px;right:calc(min(46%,330px) + 30px)}
-.sheet header{background:var(--ink);color:var(--cream);padding:5px 10px;font:700 11px/1.3 Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;display:flex;justify-content:space-between;gap:8px}
-.sheet .in{padding:8px 12px 10px}
-.sheet h2{margin:0 0 6px;font:700 16px/1.2 "Inter Tight",sans-serif}
+.sheet header{background:var(--navy);color:#fff;padding:7px 12px;font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;display:flex;justify-content:space-between;gap:8px;border-bottom:3px solid var(--violet)}
+.sheet .in{padding:10px 12px 12px}
+.sheet h2{margin:0 0 6px;font:700 16px/1.25 Roboto,sans-serif;color:var(--navy)}
 .sheet dl{margin:0}
-.sheet dt{font:700 11px/1.3 Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--teal);margin-top:6px}
+.sheet dt{font:500 11px/1.3 Roboto,sans-serif;text-transform:uppercase;letter-spacing:.1em;color:var(--blue);margin-top:7px}
 .sheet dd{margin:1px 0 0}
 .sheet table{width:100%;border-collapse:collapse;margin-top:6px;font-size:12.5px}
-.sheet td{border-top:1px solid #d9d3c4;padding:3px 2px;vertical-align:top}
+.sheet td{border-top:1px solid var(--line);padding:3px 2px;vertical-align:top}
 .sheet td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.sheet tr.t td{border-top:2px solid var(--ink);font-weight:700}
-.sheet .foot{margin-top:8px;font-size:12px;color:#5a5560;font-style:italic}
-button.alt[aria-pressed="true"]{background:#e2dccb}
-@media(max-width:600px){.sheet{left:14px;top:64px;width:auto;max-height:calc(100% - 150px);transform:none}.panel.sheet-on canvas{transform:none}.panel.sheet-on .bubble{right:14px}}
+.sheet tr.t td{border-top:2px solid var(--navy);font-weight:700}
+.sheet .foot{margin-top:8px;font-size:12px;color:var(--gray);font-style:italic}
+button.alt[aria-pressed="true"]{background:var(--sky)}
+@media(max-width:600px){.sheet{left:14px;top:64px;width:auto;max-height:calc(100% - 150px)}.panel.sheet-on canvas{transform:none}.panel.sheet-on .bubble{right:14px}}
 /* follow-up questions after the coach's feedback */
-.followups{display:none;flex-direction:column;gap:8px;background:var(--bg);border:3px solid var(--ink);border-radius:6px;box-shadow:4px 4px 0 var(--ink);padding:10px 12px 12px}
+.followups{display:none;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-top:3px solid var(--violet);border-radius:6px;box-shadow:0 2px 10px rgba(15,32,108,.1);padding:10px 12px 12px}
 .followups.on{display:flex}
-.followups h3{margin:0;font:700 14px/1.3 "Inter Tight",sans-serif;color:var(--cream)}
-.followups h3 small{font:500 12px Inter,sans-serif;color:var(--muted);margin-left:6px}
+.followups h3{margin:0;font:700 14px/1.3 Roboto,sans-serif;color:var(--navy)}
+.followups h3 small{font:400 12px Roboto,sans-serif;color:var(--gray);margin-left:6px}
 .followups .qs{display:flex;flex-wrap:wrap;gap:8px}
-.followups button{min-height:40px;font:600 14px/1.25 Inter,sans-serif;padding:8px 12px;text-align:left;background:var(--cream);color:var(--ink);box-shadow:2px 2px 0 var(--ink);border-width:2px}
-.followups button.next{background:var(--teal);color:#fff}
+.followups button{min-height:40px;font:400 14px/1.3 Roboto,sans-serif;padding:8px 12px;text-align:left;background:#F3F5FC;color:var(--navy);border-color:var(--sky)}
+.followups button:hover:not(:disabled){background:#E3E9FA}
+.followups button.next{background:var(--navy);color:#fff;border-color:var(--navy);font-weight:500}
+.followups button.next:hover{background:var(--blue)}
 .followups button.asked{opacity:.55}
-@media(max-width:600px){.panel{min-height:62vh}.cap{font-size:14px}.bubble{left:14px}}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}.fade,.title{transition:none}}
+@media(max-width:600px){.panel{min-height:62vh}.cap{font-size:14px}.bubble{left:14px}.brand .t small{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}.fade,.title,button{transition:none}}
 </style>
 </head>
 <body>
+<header class="brand"><div class="in"><img src="cpa-logo-white.svg" alt="CPA.com"><span class="sep" aria-hidden="true"></span><span class="t"><small>Role-play practice</small>Audit finding conversations</span></div></header>
 <div class="wrap">
   <div class="panel" id="panel">
     <div class="fade" id="fade" aria-hidden="true"></div>
-    <div class="title" id="title"><div class="card"><h1>Audit<span>Talk</span></h1><p>Finding Conversations</p><small>Press <b>Start practice</b> to meet your first client</small></div></div>
+    <div class="title" id="title"><div class="card"><img src="cpa-logo-white.svg" alt="CPA.com"><div class="eyebrow">Role-play practice</div><h1>Audit Finding Conversations</h1><p>Present real audit findings to five people at Harbor Ridge Manufacturing, with a coach at your side.</p><small>Press <b>Start practice</b> to meet your first client</small></div></div>
     <div class="load" id="load">Loading…</div>
     <div class="cap" id="cap">Dale Kowalski<small>Tax partner, small Ohio firm</small></div>
     <div class="bubble" id="bubble"></div>
@@ -118,7 +131,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 panel.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color().setRGB(0.05, 0.055, 0.07, THREE.LinearSRGBColorSpace);
+scene.background = new THREE.Color('#E4E9F4');
 const camera = new THREE.PerspectiveCamera(28.8, 1, 0.01, 20);
 const target = new THREE.Vector3(0, 1.45, 0.04);
 camera.position.set(0, 1.56, 1.34); camera.lookAt(target);
