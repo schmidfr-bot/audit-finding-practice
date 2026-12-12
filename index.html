@@ -665,7 +665,11 @@ function markSeen(p) {
 // a quick fade (about half a second) whenever a new attendee steps up; coach lines never fade
 const fadeEl = document.getElementById('fade');
 const titleEl = document.getElementById('title');
-function showTitle(on) { titleEl.classList.toggle('off', !on); }
+function showTitle(on) {
+  // when the intro card closes, drop the welcome text so it doesn't linger in the speech bubble
+  if (!on && titleEl.classList.contains('intro-on') && !titleEl.classList.contains('off')) { bubble.classList.remove('on'); bubble.textContent = ''; }
+  titleEl.classList.toggle('off', !on);
+}
 // while the coach gives the welcome, the title card turns into a structured "how it works" card
 const titleCard = document.getElementById('titleCard'), TITLE_HTML = titleCard.innerHTML;
 function introCard(first) {
