@@ -50,6 +50,27 @@ button.alt{background:var(--cream);color:var(--ink)}
 .file input{position:absolute;width:1px;height:1px;opacity:0}
 .status{color:var(--muted);font-size:14px;flex:1 1 180px}
 .note{color:var(--muted);font-size:13px;margin:0}
+/* finding sheet: a clipped workpaper page beside the character */
+.sheet{position:absolute;z-index:3;right:14px;top:14px;width:min(46%,330px);max-height:calc(100% - 28px);overflow:auto;background:#fbf8ef;color:var(--ink);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);transform:rotate(.8deg);font:400 13px/1.38 Inter,sans-serif;display:none}
+.sheet.on{display:block}
+.title:not(.off) ~ .sheet{display:none}
+/* with the sheet open, the character steps left and the speech bubble moves under them */
+.panel canvas{transition:transform .3s ease}
+.panel.sheet-on canvas{transform:translateX(-21%)}
+.panel.sheet-on .bubble{left:14px;right:calc(min(46%,330px) + 30px)}
+.sheet header{background:var(--ink);color:var(--cream);padding:5px 10px;font:700 11px/1.3 Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;display:flex;justify-content:space-between;gap:8px}
+.sheet .in{padding:8px 12px 10px}
+.sheet h2{margin:0 0 6px;font:700 16px/1.2 "Inter Tight",sans-serif}
+.sheet dl{margin:0}
+.sheet dt{font:700 11px/1.3 Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--teal);margin-top:6px}
+.sheet dd{margin:1px 0 0}
+.sheet table{width:100%;border-collapse:collapse;margin-top:6px;font-size:12.5px}
+.sheet td{border-top:1px solid #d9d3c4;padding:3px 2px;vertical-align:top}
+.sheet td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sheet tr.t td{border-top:2px solid var(--ink);font-weight:700}
+.sheet .foot{margin-top:8px;font-size:12px;color:#5a5560;font-style:italic}
+button.alt[aria-pressed="true"]{background:#e2dccb}
+@media(max-width:600px){.sheet{left:14px;top:64px;width:auto;max-height:calc(100% - 150px);transform:none}.panel.sheet-on canvas{transform:none}.panel.sheet-on .bubble{right:14px}}
 @media(max-width:600px){.panel{min-height:62vh}.cap{font-size:14px}.bubble{left:14px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}.fade,.title{transition:none}}
 </style>
@@ -62,10 +83,12 @@ button.alt{background:var(--cream);color:var(--ink)}
     <div class="load" id="load">Loading…</div>
     <div class="cap" id="cap">Dale Kowalski<small>Tax partner, small Ohio firm</small></div>
     <div class="bubble" id="bubble"></div>
+    <section class="sheet" id="sheet" aria-label="Finding sheet" aria-live="polite"></section>
     <div class="coach" id="coach" aria-live="polite"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Coach<small>Narrator voice</small></span></div>
   </div>
   <div class="bar">
     <button id="go" disabled>Start practice</button>
+    <button id="sheetBtn" class="alt" aria-pressed="false" aria-controls="sheet" disabled>Finding sheet</button>
     <button id="line" class="alt">Hear a test line</button>
     <label class="file">Lip-sync test with an audio file<input type="file" id="file" accept="audio/*"></label>
     <span class="status" id="status">Getting ready…</span>
@@ -541,7 +564,7 @@ const BRIEFS = {
   controller: "First, you're meeting the controller. You found that the controller both posts and approves manual journal entries, with no independent review, and you'll recommend it as a significant deficiency. Your goal is to agree on a practical review step and when it starts.",
   cfo:        "First, you're meeting the CFO. You're proposing a 480,000 dollar adjustment to increase the inventory obsolescence reserve, for parts with no sales in over 18 months. Your goal is to get it booked, or agree on what support he'll provide and by when.",
   owner:      "First, you're meeting the owner and CEO. After the proposed adjustments, the debt service coverage ratio comes in at 1.16, below the bank's 1.20 covenant. Your goal is to make sure he understands it and agree on who talks to the bank and when.",
-  staff:      "First, you're meeting the staff accountant who prepares the bank reconciliations. You found 38,000 dollars of reconciling items carried for six months without being investigated. Your goal is to understand why and agree on how the items get cleared.",
+  staff:      "First, you're meeting the staff accountant who prepares the bank reconciliations. You found 38,000 dollars of reconciling items carried since the summer without being investigated. Your goal is to understand why and agree on how the items get cleared.",
   committee:  "First, you're meeting the audit committee chair, who has ten minutes between board sessions. Brief her on the results: a significant deficiency over journal entries, and an inventory adjustment that puts the bank covenant below its requirement. Your goal is to give her the bottom line and what management is doing about it.",
 };
 let persona = 'coach', live = false;
@@ -606,7 +629,7 @@ function setCaption(p) {
   cap.textContent = n; const sm = document.createElement('small'); sm.textContent = r; cap.append(sm);
 }
 async function swapTo(p) {
-  onStage = p; const key = CHAR_OF[p] || 'dale';
+  onStage = p; if (FINDINGS[p] && (live || conv)) setFinding(p); const key = CHAR_OF[p] || 'dale';
   if (!MODELS[key]) { try { await loadChar(key); } catch (e) {} }
   if (onStage === p) showModel(MODELS[key] ? key : 'dale');
 }
@@ -621,6 +644,57 @@ function setPersona(p) {
   fadeEl.classList.add('on');
   fadeTimer = setTimeout(async () => { setCaption(next); await swapTo(next); if (onStage === next) fadeEl.classList.remove('on'); }, 260);
 }
+
+
+// ---------- finding sheet: the workpaper the auditor brings into each meeting (fictional data) ----------
+const FINDINGS = {
+  controller: { ref: 'IC-3', title: 'Manual journal entries are not independently reviewed', rows: [
+    ['What we found', 'The controller prepares, posts and approves manual journal entries. No one else reviews them.'],
+    ['What it should be', 'Someone other than the preparer reviews and approves each manual entry before or soon after posting.'],
+    ['Why it matters', 'An error or an improper entry could be recorded and go unnoticed. Our testing found no misstatements.'],
+    ['Proposed rating', 'Significant deficiency in internal control']],
+    table: [['Manual entries in the year', '412'], ['Entries over $25,000', '61'], ['Largest single entry', '$1,900,000']],
+    foot: 'Discuss with management: why it works this way today, and a practical review step.' },
+  cfo: { ref: 'AJE-07', title: 'Inventory obsolescence reserve is understated', rows: [
+    ['What we found', '1,140 part numbers costing $1.38 million had no sales in over 18 months.'],
+    ['What it should be', "The company's own policy reserves 50% of items with no movement for 12 months or more."],
+    ['Why it matters', 'Inventory is overstated and cost of sales understated by $480,000. It also lowers the bank covenant ratio.']],
+    table: [['Reserve on the books', '$210,000'], ['Reserve under company policy', '$690,000'], ['Proposed adjustment', '$480,000', 't']],
+    foot: 'Management may provide evidence of expected sales for specific items.' },
+  owner: { ref: 'DC-1', title: 'Bank covenant not met after proposed adjustments', rows: [
+    ['What we found', 'After the proposed audit adjustments, the debt service coverage ratio at December 31 is 1.16.'],
+    ['What it should be', 'The Lakeshore Bank term loan requires at least 1.20.'],
+    ['In plain terms', 'For every $1.00 of loan payments due, the company generated $1.16 of cash flow. The bank requires $1.20.'],
+    ['Why it matters', 'The bank receives the audited statements. A waiver or amendment is between management and the bank.']],
+    table: [['Ratio before audit adjustments', '1.29'], ['Ratio after audit adjustments', '1.16'], ['Required by the loan', '1.20', 't']],
+    foot: 'Not our role: predicting what the bank will do, or giving legal advice.' },
+  staff: { ref: 'C-2', title: 'Old reconciling items on the operating account', rows: [
+    ['What we found', 'Four reconciling items on the Lakeshore operating account have been carried since June to August without being investigated or recorded.'],
+    ['What it should be', 'Reconciling items are researched and cleared within 30 days, and someone reviews each reconciliation.'],
+    ['Why it matters', 'Cash and expenses may be misstated, and old items can hide errors.']],
+    table: [['Deposit in transit, Jun 14', '$12,400'], ['ACH debit not recorded, Jul 2', '$9,850'], ['Customer refund not recorded, Jul 19', '$11,300'], ['Unidentified debit, Aug 5', '$4,450'], ['Total', '$38,000', 't']],
+    foot: 'Discuss with the preparer: what happened, and how the items get cleared.' },
+  committee: { ref: 'AC-1', title: 'Audit results summary for the audit committee', rows: [
+    ['Opinion', 'Clean (unmodified) opinion expected once open items close.'],
+    ['Control finding', 'Significant deficiency: manual journal entries are not independently reviewed. Management agreed to add CFO review.'],
+    ['Adjustment', '$480,000 increase to the inventory obsolescence reserve. CFO providing support by Friday, otherwise it is booked.'],
+    ['Bank covenant', 'After adjustments the coverage ratio is 1.16 against 1.20 required. Management plans to contact the bank.']],
+    foot: 'She has ten minutes. Lead with the bottom line.' },
+};
+const sheetEl = document.getElementById('sheet'), sheetBtn = document.getElementById('sheetBtn');
+let sheetFor = null;
+function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function showSheet(on) { sheetEl.classList.toggle('on', on); document.getElementById('panel').classList.toggle('sheet-on', on); sheetBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+function setFinding(p) {
+  const f = FINDINGS[p]; if (!f || p === sheetFor) return;
+  sheetFor = p;
+  sheetEl.innerHTML = `<header><span>Harbor Ridge Mfg · FY Dec 31</span><span>${esc(f.ref)}</span></header><div class="in"><h2>${esc(f.title)}</h2><dl>` +
+    f.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('') + '</dl>' +
+    (f.table ? '<table>' + f.table.map(([k, v, t]) => `<tr${t ? ' class="t"' : ''}><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>`).join('') + '</table>' : '') +
+    `<p class="foot">${esc(f.foot)}</p></div>`;
+  sheetBtn.disabled = false; showSheet(!matchMedia('(max-width:600px)').matches);   // a new meeting opens with its sheet showing (on phones it waits for the button)
+}
+sheetBtn.addEventListener('click', () => showSheet(!sheetEl.classList.contains('on')));
 
 // ---------- conversation ----------
 statusEl.textContent = 'Ready. Press Start and allow the microphone.';
@@ -647,7 +721,7 @@ goBtn.addEventListener('click', async () => {
       connectionType: 'websocket',
       clientTools: { set_persona: ({ persona }) => { setPersona(persona); return 'ok'; } },
       onConnect: () => { live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then open the meeting.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
-      onDisconnect: () => { conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
+      onDisconnect: () => { conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); showSheet(false); sheetFor = null; sheetBtn.disabled = true; showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
       onError: (m) => { statusEl.textContent = 'Error: ' + (typeof m === 'string' ? m : 'connection problem'); },
       onModeChange: ({ mode }) => { speaking = mode === 'speaking'; statusEl.textContent = speaking ? 'Speaking…' : 'Listening…'; },
       onAudioAlignmentPlayback: ({ alignment }) => {
