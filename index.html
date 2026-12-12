@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit Finding Practice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a comic panel in a client meeting room: plain, warm, a little wry.
+   IDEA: the page is one graphic-novel panel; Dale stands in it and talks.
+   PICTURE: the live 3D Dale fills the panel; a caption box names who is talking.
+   COLOUR and TYPE: slate night ground, cream caption boxes, teal accent from the badge; Inter Tight + Inter.
+   LAYOUT: panel on top, controls in one row under it; stacks on phones. */
+:root{--bg:#3b3f4a;--panel:#2f323b;--ink:#15131a;--cream:#f3efe4;--teal:#1f7f93;--muted:#b9bcc6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--panel);color:var(--cream);font:16px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center}
+.wrap{width:min(100%,760px);flex:1;display:flex;flex-direction:column;padding:16px;gap:14px}
+.panel{position:relative;flex:1;min-height:420px;background:var(--bg);border:4px solid var(--ink);border-radius:6px;box-shadow:6px 6px 0 var(--ink);overflow:hidden}
+.panel canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.panel::after{content:'';position:absolute;z-index:1;left:0;right:0;bottom:0;height:16%;background:linear-gradient(to bottom,rgba(13,14,18,0),var(--bg) 85%);pointer-events:none}
+.cap{display:none;position:absolute;left:14px;top:14px;max-width:70%;background:var(--cream);color:var(--ink);border:3px solid var(--ink);padding:6px 12px 7px;font:700 15px/1.25 "Inter Tight",sans-serif}
+.cap small{display:block;font:500 13px/1.3 Inter,sans-serif;color:#45424c}
+.bubble{position:absolute;z-index:3;right:14px;bottom:26px;left:30%;max-height:40%;overflow:auto;background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:18px;padding:8px 14px;font:500 15px/1.35 Inter,sans-serif;display:none}
+.bubble.on{display:block}
+.coach{position:absolute;z-index:3;left:14px;top:14px;display:none;align-items:center;gap:10px;background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:6px;padding:6px 12px;font:700 15px/1.2 "Inter Tight",sans-serif;box-shadow:3px 3px 0 var(--ink)}
+.coach.on{display:flex}
+.coach small{display:block;font:500 12px/1.2 Inter,sans-serif;color:#45424c}
+.coach .bars{display:flex;align-items:center;gap:3px;height:22px}
+.coach .bars i{display:block;width:4px;height:4px;border-radius:2px;background:var(--teal)}
+.fade{position:absolute;inset:0;z-index:2;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .25s ease}
+.fade.on{opacity:1}
+.title{position:absolute;inset:0;z-index:2;display:grid;place-items:center;text-align:center;background:var(--bg);transition:opacity .35s ease}
+.title.off{opacity:0;pointer-events:none}
+.title .card{background:var(--cream);color:var(--ink);border:4px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:22px 34px 24px;transform:rotate(-1.5deg)}
+.title h1{margin:0;font:700 clamp(40px,9vw,72px)/1 "Inter Tight",sans-serif;letter-spacing:-.02em}
+.title h1 span{color:var(--teal)}
+.title p{margin:8px 0 0;font:700 clamp(18px,3.6vw,26px)/1.2 "Inter Tight",sans-serif}
+.title small{display:block;margin-top:10px;font:500 14px/1.3 Inter,sans-serif;color:#45424c}
+.title small b{color:var(--teal);font-weight:700}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font:500 15px Inter,sans-serif}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,.file{font:700 16px "Inter Tight",sans-serif;min-height:46px;padding:0 20px;border:3px solid var(--ink);border-radius:6px;background:var(--teal);color:#fff;box-shadow:3px 3px 0 var(--ink);cursor:pointer}
+button:focus-visible,.file:focus-within{outline:3px solid var(--cream);outline-offset:2px}
+button:disabled{opacity:.6;cursor:default}
+button.stop{background:#a2353f}
+button.alt{background:var(--cream);color:var(--ink)}
+.file{background:var(--cream);color:var(--ink);display:inline-flex;align-items:center}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+.status{color:var(--muted);font-size:14px;flex:1 1 180px}
+.note{color:var(--muted);font-size:13px;margin:0}
+@media(max-width:600px){.panel{min-height:62vh}.cap{font-size:14px}.bubble{left:14px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}.fade,.title{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="panel" id="panel">
+    <div class="fade" id="fade" aria-hidden="true"></div>
+    <div class="title" id="title"><div class="card"><h1>Audit<span>Talk</span></h1><p>Finding Conversations</p><small>Press <b>Start practice</b> to meet your first client</small></div></div>
+    <div class="load" id="load">Loading…</div>
+    <div class="cap" id="cap">Dale Kowalski<small>Tax partner, small Ohio firm</small></div>
+    <div class="bubble" id="bubble"></div>
+    <div class="coach" id="coach" aria-live="polite"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Coach<small>Narrator voice</small></span></div>
+  </div>
+  <div class="bar">
+    <button id="go" disabled>Start practice</button>
+    <button id="line" class="alt">Hear a test line</button>
+    <label class="file">Lip-sync test with an audio file<input type="file" id="file" accept="audio/*"></label>
+    <span class="status" id="status">Getting ready…</span>
+  </div>
+  <p class="note">Uses your microphone. Demo note: this is a demo, and the content is still in production.</p>
+</div>
+<script type="module">
+{
+const { THREE, GLTFLoader, Conversation } = await import('./vendor.js');
+const AGENT_ID = 'agent_2901m9nz1nk2ewg9gj345d47s6cn';
+const $ = id => document.getElementById(id);
+const panel = $('panel'), statusEl = $('status'), goBtn = $('go'), cap = $('cap'), bubble = $('bubble');
+
+// ---------- renderer / camera (matches the Blender front camera) ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+panel.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color().setRGB(0.05, 0.055, 0.07, THREE.LinearSRGBColorSpace);
+const camera = new THREE.PerspectiveCamera(28.8, 1, 0.01, 20);
+const target = new THREE.Vector3(0, 1.45, 0.04);
+camera.position.set(0, 1.56, 1.34); camera.lookAt(target);
+function resize() {
+  const w = panel.clientWidth, h = panel.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  // keep the bust in frame on wide panels and narrow phones alike
+  const BASE = 37;   // zoomed out a little so he reads as a smaller figure in the scene
+  const fit = camera.aspect < 0.8 ? BASE * (0.8 / camera.aspect) ** 0.8 : BASE;
+  camera.fov = Math.min(fit, 56); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(panel);
+
+// ---------- comic toon shader: 3 hard bands from the same 3 sun lights as the Blender file ----------
+const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
+const srgb = (r, g, b) => new THREE.Color(`rgb(${r},${g},${b})`);
+const TOON = {
+  Skin_Face:  [[234,190,152],[184,124,92],[122,76,58], .58, .12],
+  Hair:       [[206,206,210],[146,146,156],[92,92,104], .62, .22],
+  HairHi:     [[240,240,244],[184,184,194],[124,124,136], .62, .22],
+  HairLo:     [[158,158,168],[110,110,122],[70,70,84], .62, .22],
+  HairDeep:   [[112,112,124],[78,78,92],[50,50,62], .62, .22],
+  Brow:       [[150,148,152],[96,94,100],[60,58,64], .60, .20],
+  EyeWhite:   [[236,230,214],[196,184,172],[150,138,130], .25, .06],
+  Shirt_v2:   [[180,206,230],[124,152,188],[76,92,130], .60, .20],
+  Cardigan_v2:[[150,116,82],[104,78,58],[60,42,36], .60, .20],
+  Coat_v1:    [[62,88,142],[42,62,106],[26,38,70], .60, .20],
+  Lanyard_v2: [[30,86,196],[20,58,140],[12,32,84], .60, .20],   // DCPA26 royal blue
+  Button_v2:  [[90,66,48],[62,46,36],[38,28,24], .60, .20],
+  Clip_v2:    [[176,180,186],[116,120,128],[72,74,82], .60, .20],
+  Badge_v2:   [[244,242,234],[206,204,196],[160,158,150], .20, .05],
+  Tie_v3:     [[92,40,46],[60,26,32],[34,14,20], .60, .20],
+  // second character (woman, dark-brown bob, plum top)
+  Skin_Face_F:[[214,160,120],[166,108,76],[108,66,48], .58, .12],
+  HairF:      [[98,64,44],[66,42,30],[40,26,20], .62, .22],
+  HairF_Hi:   [[156,110,76],[112,76,52],[70,46,32], .62, .22],
+  HairF_Lo:   [[74,48,34],[52,34,26],[32,22,18], .62, .22],
+  HairF_Deep: [[46,30,24],[34,22,18],[22,15,13], .62, .22],
+  Brow_F:     [[70,48,36],[48,32,26],[30,20,18], .60, .20],
+  Top_F:      [[126,68,110],[90,46,80],[56,28,52], .60, .20],
+  // extras some attendees wear (each attendee's own colours come from PAL below)
+  Glasses_M:  [[40,36,40],[28,25,28],[17,15,17], .60, .20],
+  Mustache_M: [[122,106,94],[85,74,65],[53,46,41], .60, .20],
+  Rib_M:      [[120,120,120],[84,84,84],[52,52,52], .60, .20],
+};
+// each attendee's own colours: material overrides, iris colours and skin-paint tints (match the Blender files)
+const PAL = {"linda":{"mat":{"Skin_Face_F":[[200,142,104],[152,98,70],[98,60,44]],"HairF":[[56,40,34],[39,28,23],[23,16,14]],"HairF_Hi":[[104,76,62],[72,53,43],[43,31,26]],"HairF_Lo":[[40,29,25],[28,20,17],[16,12,10]],"HairF_Deep":[[25,18,16],[17,12,11],[10,7,6]],"Brow_F":[[44,31,27],[30,21,18],[19,13,11]],"Top_F":[[52,66,108],[36,46,75],[22,29,47]],"Glasses_M":[[58,40,34],[40,28,23],[25,17,14]]},"iris":[[92,58,34],[40,24,14]]},"nina":{"mat":{"Skin_Face_F":[[232,184,152],[190,136,108],[126,84,66]],"HairF":[[150,72,40],[105,50,28],[63,30,16]],"HairF_Hi":[[198,112,62],[138,78,43],[83,47,26]],"HairF_Lo":[[112,52,30],[78,36,21],[47,21,12]],"HairF_Deep":[[72,32,20],[50,22,14],[30,13,8]],"Brow_F":[[118,62,40],[82,43,28],[51,27,17]],"Top_F":[[46,96,70],[32,67,49],[20,42,30]]},"iris":[[88,128,82],[38,66,40]]},"rachel":{"mat":{"Skin_Face_F":[[178,120,86],[136,86,60],[88,54,40]],"HairF":[[66,44,34],[46,30,23],[27,18,14]],"HairF_Hi":[[146,100,64],[102,70,44],[61,42,26]],"HairF_Lo":[[48,32,26],[33,22,18],[20,13,10]],"HairF_Deep":[[28,19,16],[19,13,11],[11,7,6]],"Brow_F":[[44,30,24],[30,21,16],[19,13,10]],"Top_F":[[122,38,52],[85,26,36],[53,16,22]]},"iris":[[84,52,30],[36,22,12]]},"jess":{"mat":{"Skin_Face_F":[[236,198,170],[196,150,124],[132,94,78]],"HairF":[[30,28,32],[21,19,22],[12,11,13]],"HairF_Hi":[[84,84,100],[58,58,70],[35,35,42]],"HairF_Lo":[[22,20,24],[15,14,16],[9,8,10]],"HairF_Deep":[[12,11,13],[8,7,9],[5,4,5]],"Brow_F":[[34,30,32],[23,21,22],[14,13,14]],"Top_F":[[116,156,198],[81,109,138],[51,68,87]]},"iris":[[70,46,30],[30,20,12]]},"paul":{"mat":{"Skin_Face":[[232,182,150],[182,122,92],[120,76,58]],"Hair":[[128,112,100],[89,78,70],[53,47,42]],"HairHi":[[178,166,156],[124,116,109],[74,69,65]],"HairLo":[[92,80,72],[64,56,50],[38,33,30]],"HairDeep":[[62,54,50],[43,37,35],[26,22,21]],"Brow":[[96,80,70],[67,56,49],[42,35,30]],"Coat_v1":[[74,78,88],[51,54,61],[32,34,38]],"Shirt_v2":[[232,234,238],[171,173,176],[111,112,114]],"Tie_v3":[[120,36,52],[84,25,36],[52,15,22]],"Mustache_M":[[122,106,94],[85,74,65],[53,46,41]]},"iris":[[110,84,50],[56,40,24]],"paint":{"stub":[0.2,0.165,0.145],"stubSh":[0.2,0.165,0.145],"dot":[0.2,0.165,0.145],"k":0.25}},"marcus":{"mat":{"Skin_Face":[[146,98,70],[106,66,46],[66,40,30]],"Hair":[[40,36,36],[28,25,25],[16,15,15]],"HairHi":[[76,70,70],[53,49,49],[31,29,29]],"HairLo":[[30,27,27],[21,18,18],[12,11,11]],"HairDeep":[[19,17,17],[13,11,11],[7,7,7]],"Brow":[[36,30,28],[25,21,19],[15,13,12]],"Shirt_v2":[[176,136,60],[123,95,42],[77,59,26]],"Rib_M":[[144,111,49],[100,77,34],[63,48,21]],"Glasses_M":[[30,28,30],[21,19,21],[13,12,13]]},"iris":[[70,46,28],[30,20,12]],"paint":{"stub":[0.03,0.024,0.022],"stubSh":[0.03,0.024,0.022],"dot":[0.01,0.008,0.008],"k":0.8,"blush":[0.26,0.09,0.06],"blushSh":[0.17,0.05,0.035]}},"kyle":{"mat":{"Skin_Face":[[238,194,164],[190,136,108],[126,84,66]],"Hair":[[176,136,84],[123,95,58],[73,57,35]],"HairHi":[[214,180,124],[149,125,86],[89,75,52]],"HairLo":[[134,100,60],[93,70,42],[56,42,25]],"HairDeep":[[92,66,40],[64,46,28],[38,27,16]],"Brow":[[140,104,66],[98,72,46],[61,45,29]],"Shirt_v2":[[46,62,104],[32,43,72],[20,27,45]],"Rib_M":[[37,50,85],[25,35,59],[16,22,37]]},"iris":[[92,128,150],[52,78,98]]},"dale":{"mat":{}}};
+const FLAT = {
+  Ink_Line: lin(0.022,0.018,0.022), MouthInside: lin(0.09,0.025,0.03), Teeth: lin(0.78,0.74,0.66),
+  BadgeBand: srgb(22,40,108), Txt_White: srgb(250,250,250), Txt_Dark: srgb(30,30,36),
+};
+const INK = lin(0.022,0.018,0.022);
+// Blender sun directions converted to three's Y-up (x, z, -y); vectors point toward the light
+const L = [ [new THREE.Vector3(-0.8, 0.52, 0.3).normalize(), 3.6],
+            [new THREE.Vector3(0.788, 0.21, 0.578).normalize(), 0.99],
+            [new THREE.Vector3(-0.1, -0.796, 0.597).normalize(), 0.95] ];
+
+const VERT = `
+#include <common>
+#include <color_pars_vertex>
+#include <morphtarget_pars_vertex>
+uniform float uPush;
+varying vec3 vN; varying vec3 vW;
+void main(){
+  #include <color_vertex>
+  #include <morphinstance_vertex>
+  #include <morphcolor_vertex>
+  #include <beginnormal_vertex>
+  #include <morphnormal_vertex>
+  #include <begin_vertex>
+  #include <morphtarget_vertex>
+  transformed += normalize(objectNormal) * uPush;
+  vec4 w = modelMatrix * vec4(transformed, 1.0);
+  vW = w.xyz; vN = normalize(mat3(modelMatrix) * objectNormal);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const FRAG = `
+uniform vec3 uBase, uShadow, uDeep, uL0, uL1, uL2, uE; uniform float uT1, uT2, uMode;
+uniform vec3 uIrisC; uniform vec3 cTop, cLow, cRing, cPupil;
+uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh; uniform float uStubK;
+varying vec3 vN; varying vec3 vW;
+#include <color_pars_fragment>
+float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+void main(){
+  vec3 n = normalize(vN);
+  if (!gl_FrontFacing) n = -n;
+  float lum = (uE.x*max(dot(n,uL0),0.) + uE.y*max(dot(n,uL1),0.) + uE.z*max(dot(n,uL2),0.)) / 3.14159 + 0.055;
+  vec3 base = uBase, sh = uShadow;
+  vec3 col;
+  if (uMode > 2.5) {             // iris: rings, pupil and catch-light
+    vec2 d = (vW.xy - uIrisC.xy) / 0.0078; float r = length(d);
+    col = d.y > 0. ? cTop : cLow;
+    if (r > 0.80) col = cRing;
+    if (r < 0.36) col = cPupil;
+    if (length(d - vec2(-0.38, 0.02)) < 0.17) col = vec3(1.);
+  } else {
+    #ifdef USE_COLOR
+    if (uMode > 0.5 && uMode < 1.5) {   // skin paint: stubble / bags / ruddy nose
+      vec3 p = vColor.rgb;
+      base = mix(base, uStub, p.r*uStubK); base = mix(base, vec3(.55,.36,.38), p.g*.6); base = mix(base, uBlush, p.b*.35);
+      sh = mix(sh, uStubSh, p.r*uStubK); sh = mix(sh, vec3(.33,.20,.25), p.g*.6); sh = mix(sh, uBlushSh, p.b*.3);
+    }
+    #endif
+    col = lum > uT1 ? base : sh;
+    if (lum < uT2) col = uDeep;
+    #ifdef USE_COLOR
+    if (uMode > 0.5 && uMode < 1.5) {
+      vec3 q = vW * 893.0; vec3 c = floor(q); vec3 f = fract(q) - 0.5;
+      vec2 o = vec2(h21(c.xy + c.z), h21(c.yz - c.x)) - 0.5;
+      if (length(f.xy - o*0.6) < 0.16 && h21(c.xz) > 0.5) col = mix(col, uDot, vColor.r*.7);
+    }
+    #endif
+    if (uMode > 1.5 && uMode < 2.5 && vW.y > 1.6395) col = mix(col, vec3(.29,.25,.23), 1.0); // eye-white lid shadow
+  }
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+}`;
+function toonMat(name, mode = 0, vertexColors = false, key = '') {
+  const P = PAL[key] || {}, ov = P.mat && P.mat[name];
+  const t = ov ? [...ov, ...(TOON[name] || [0, 0, 0, .60, .20]).slice(3)] : TOON[name], f = FLAT[name] || (name === 'Iris_v14' ? srgb(52,78,98) : undefined);
+  const iris = P.iris ? [srgb(...P.iris[1]), srgb(...P.iris[0]), srgb(...P.iris[1].map(v => Math.round(v * .55)))] : [srgb(52,78,98), srgb(92,128,150), srgb(26,34,44)];
+  const pt = P.paint || {}, v3 = (a, d) => lin(...(a || d));
+  const ff = f || srgb(200,0,200); if (!t && !f) console.warn('unmapped material', name);
+  const c = t ? t.slice(0, 3).map(a => srgb(...a)) : [ff, ff, ff];
+  return new THREE.ShaderMaterial({
+    vertexShader: VERT, fragmentShader: FRAG, vertexColors, side: THREE.FrontSide,
+    uniforms: {
+      uBase: { value: c[0] }, uShadow: { value: c[1] }, uDeep: { value: c[2] },
+      uT1: { value: t ? t[3] : -1 }, uT2: { value: t ? t[4] : -2 }, uMode: { value: mode }, uPush: { value: 0 },
+      uL0: { value: L[0][0] }, uL1: { value: L[1][0] }, uL2: { value: L[2][0] },
+      uE: { value: new THREE.Vector3(L[0][1], L[1][1], L[2][1]) },
+      uIrisC: { value: new THREE.Vector3() },
+      cTop: { value: iris[0] }, cLow: { value: iris[1] }, cRing: { value: iris[2] }, cPupil: { value: srgb(10,10,14) },
+      uStub: { value: v3(pt.stub, [.47,.42,.42]) }, uStubSh: { value: v3(pt.stubSh, [.30,.26,.28]) }, uDot: { value: v3(pt.dot, [.16,.13,.14]) },
+      uBlush: { value: v3(pt.blush, [.80,.42,.36]) }, uBlushSh: { value: v3(pt.blushSh, [.55,.25,.22]) }, uStubK: { value: pt.k ?? .22 },
+    },
+  });
+}
+function outlineMat(push) {
+  return new THREE.ShaderMaterial({
+    vertexShader: VERT, side: THREE.BackSide,
+    fragmentShader: `uniform vec3 uInk; void main(){ gl_FragColor = vec4(uInk,1.); \n#include <colorspace_fragment>\n }`,
+    uniforms: { uInk: { value: INK }, uPush: { value: push } },
+  });
+}
+
+// ---------- load the characters (one model per attendee) ----------
+const rig = new THREE.Group(); scene.add(rig);
+const morphMeshes = [];
+const neckPivot = new THREE.Vector3(0, 1.50, -0.03);
+const loader = new GLTFLoader();
+function prepModel(gltf, key) {
+  const holders = [];
+  gltf.scene.traverse(o => { if (o.isMesh) holders.push(o); });
+  for (const m of holders) {
+    const mname = m.material?.name || '';
+    const node = m.parent && !m.parent.isScene && m.parent.userData?.outline !== undefined ? m.parent : m;
+    const push = node.userData?.outline || 0;
+    const mode = mname.startsWith('Skin_Face') ? 1 : mname === 'EyeWhite' ? 2 : mname === 'Iris_v14' ? 3 : 0;
+    const hasCol = !!m.geometry.attributes.color && mode === 1;
+    m.material = toonMat(mname, mode, hasCol, key);
+    if (mode === 3) { m.geometry.computeBoundingSphere(); m.material.uniforms.uIrisC.value.copy(m.geometry.boundingSphere.center); }
+    if (mname === 'Teeth') { m.visible = false; continue; }
+    if (/^(Lanyard|Badge|Clip_v2|Txt_)/.test(mname)) { m.visible = false; continue; }   // no conference badge: these clients are at their own office   // mouth inside stays one flat colour
+    if (m.morphTargetDictionary) morphMeshes.push(m);
+    // clean mouth shape draws over the lip gap; face ink then draws on top of it
+    if (m.name.startsWith('X_MouthShape') || m.parent?.name?.startsWith('X_MouthShape')) { m.renderOrder = 1; m.material.depthWrite = false; m.material.side = THREE.DoubleSide; }
+    if (m.name.startsWith('X_InkLines_Face') || m.parent?.name?.startsWith('X_InkLines_Face')) m.renderOrder = 2;
+    if (push > 0 && mname !== 'MouthInside') {
+      const o = new THREE.Mesh(m.geometry, outlineMat(push));
+      if (m.morphTargetInfluences) o.morphTargetInfluences = m.morphTargetInfluences;
+      o.morphTargetDictionary = m.morphTargetDictionary;
+      m.parent.add(o); o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale);
+    }
+  }
+  gltf.scene.position.sub(neckPivot);
+  rig.add(gltf.scene);
+  return gltf.scene;
+}
+// which model each persona uses
+// reused from the DCPA26 pilot until the audit cast has its own models
+const CHAR_OF = { controller: 'nina', cfo: 'paul', owner: 'dale', staff: 'jess', committee: 'rachel' };
+const MODELS = {}, LOADING = {};
+function loadChar(key, onProgress) {
+  if (!LOADING[key]) LOADING[key] = loader.loadAsync(`./chars/${key}.glb`, onProgress).then(g => { const sc = prepModel(g, key); sc.visible = false; MODELS[key] = sc; return sc; });
+  return LOADING[key];
+}
+let shown = null;
+function showModel(key) { shown = key; for (const k in MODELS) MODELS[k].visible = k === key; }
+await loadChar('dale', e => { const el = $('load'); if (el && e.total) el.textContent = `Loading… ${Math.round(e.loaded / e.total * 100)}%`; });
+showModel('dale');
+// the other four load quietly in the background, one at a time
+(async () => { for (const k of ['nina', 'paul', 'jess', 'rachel']) { try { await loadChar(k); if (shown === k) showModel(k); } catch (e) { console.warn('model', k, e); } } })();
+$('load').remove();
+rig.position.copy(neckPivot);
+resize();
+
+// ---------- face controls ----------
+const face = { jawOpen: 0, mouthWide: 0, mouthRound: 0, mouthPress: 0, mouthFV: 0, blink: 0 };
+function applyFace() {
+  for (const m of morphMeshes) {
+    const d = m.morphTargetDictionary, inf = m.morphTargetInfluences;
+    for (const k in face) if (d[k] !== undefined) inf[d[k]] = face[k];
+  }
+}
+let nextBlink = performance.now() + 1500, blinkStart = -1;
+
+// ---------- lip sync: text-timed mouth shapes (visemes) + voice loudness ----------
+// Mouth poses built from the shape keys. Values are the pose at full strength.
+const V = {
+  rest: {},
+  AA:  { jawOpen: 1.0 },                         // ah, a
+  AH:  { jawOpen: 0.72 },                        // short u, schwa, most consonants
+  EE:  { jawOpen: 0.52, mouthWide: 1.0 },        // ee, i, y, e
+  OO:  { jawOpen: 0.68, mouthRound: 1.0 },       // o, oo, ou
+  WW:  { jawOpen: 0.10, mouthRound: 1.0 },       // w, q
+  SH:  { jawOpen: 0.20, mouthRound: 0.55 },      // sh, ch, j
+  MBP: { mouthPress: 1.0 },                      // lips closed and pressed
+  FV:  { jawOpen: 0.10, mouthFV: 1.0 },          // lower lip tucked
+  TT:  { jawOpen: 0.36, mouthWide: 0.30 },       // th
+  // soft consonants: small in-between shapes so the mouth isn't stuck on the vowel
+  DN:  { jawOpen: 0.30, mouthWide: 0.38 },       // t d n l
+  SS:  { jawOpen: 0.16, mouthWide: 0.55 },       // s z c(soft) x
+  RR:  { jawOpen: 0.28, mouthRound: 0.50 },      // r
+  KK:  { jawOpen: 0.44, mouthWide: 0.15 },       // k g c(hard) q
+};
+const KEYS = ['jawOpen', 'mouthWide', 'mouthRound', 'mouthPress', 'mouthFV'];
+const CLOSERS = new Set(['MBP', 'FV']);
+// Spell-outs so acronyms move the mouth the way they are spoken
+const SPOKEN = [[/\bCPA\.com\b/gi, 'see pee ay dot com'], [/\bCPA\b/g, 'see pee ay'], [/\bDCPA26\b/gi, 'dee see pee ay twenty six'], [/\bCAS\b/g, 'kass'], [/\bCFO\b/g, 'see eff oh'], [/\bEBITDA\b/g, 'ee bit dah']];
+
+// letters -> visemes (simple English spelling rules; good enough for a stylized face)
+function textToVisemes(word) {
+  // Animators key the vowels plus the few consonants you can see on the lips.
+  // Tongue/throat consonants (t d n s z k g h l r c x) and silent letters get no shape
+  // of their own: the mouth simply carries through them to the next key.
+  const w = word.toLowerCase(); const out = [];
+  const vowel = ch => 'aeiouy'.includes(ch);
+  for (let i = 0; i < w.length; i++) {
+    const c = w[i], n = w[i + 1] || '', two = c + n;
+    if (!/[a-z]/.test(c)) continue;
+    if (two === 'th') { out.push([i, 2, 'TT']); i++; continue; }
+    if (two === 'sh' || two === 'ch') { out.push([i, 2, 'SH']); i++; continue; }
+    if (two === 'ph') { out.push([i, 2, 'FV']); i++; continue; }
+    if (two === 'gh') { i++; continue; }
+    if (two === 'oo' || two === 'ou' || two === 'ow' || two === 'oa') { out.push([i, 2, 'OO']); i++; continue; }
+    if (two === 'ee' || two === 'ea' || two === 'ie' || two === 'ey') { out.push([i, 2, 'EE']); i++; continue; }
+    if (two === 'ai' || two === 'ay') { out.push([i, 2, 'AH']); i++; continue; }
+    if ('mbp'.includes(c)) { if (c === n) i++; out.push([i, 1, 'MBP']); continue; }
+    if ('fv'.includes(c)) { if (c === n) i++; out.push([i, 1, 'FV']); continue; }
+    if ('wq'.includes(c)) { out.push([i, 1, 'WW']); continue; }
+    if (c === 'j') { out.push([i, 1, 'SH']); continue; }
+    if (c === 'e' && i === w.length - 1 && w.length > 2) continue;          // silent final e
+    if (c === 'o') { out.push([i, 1, 'OO']); continue; }
+    if (c === 'a') { out.push([i, 1, 'AA']); continue; }
+    if (c === 'i' || (c === 'y' && i > 0)) { out.push([i, 1, 'EE']); continue; }
+    if (c === 'e') { out.push([i, 1, 'EE']); continue; }
+    if (c === 'u') { out.push([i, 1, 'AH']); continue; }
+    if ('tdnl'.includes(c)) { if (c === n) i++; out.push([i, 1, 'DN']); continue; }
+    if ('szx'.includes(c) || (c === 'c' && 'eiy'.includes(n))) { if (c === n) i++; out.push([i, 1, 'SS']); continue; }
+    if (c === 'r') { if (c === n) i++; out.push([i, 1, 'RR']); continue; }
+    if ('kgc'.includes(c)) { if (c === n || (c === 'c' && n === 'k')) i++; out.push([i, 1, 'KK']); continue; }
+    // h and other letters: no key, the mouth carries through
+  }
+  if (!out.length) out.push([0, w.length, 'TT']);
+  return out;
+}
+
+// Timeline of {t0, t1, v} in "lip clock" milliseconds
+const LEAD_MS = 60;          // mouth moves slightly before the sound
+let timeline = [];
+let lastAlignAt = -1e9;
+function addAlignment(chars, starts, durs, clockNow) {
+  // group characters into words so spelling rules see whole words
+  // spell-outs (CPA.com -> "see pee ay dot com") are spread over that word's own time only
+  const cs = [], st = [], du = [];
+  let q = 0;
+  while (q < chars.length) {
+    if (/\s/.test(chars[q])) { cs.push(chars[q]); st.push(starts[q]); du.push(durs[q]); q++; continue; }
+    let r = q; while (r < chars.length && !/\s/.test(chars[r])) r++;
+    const tok = chars.slice(q, r).join('');
+    const spoken = SPOKEN.reduce((x, [re, rep]) => x.replace(re, rep), tok);
+    if (spoken === tok) { for (let m = q; m < r; m++) { cs.push(chars[m]); st.push(starts[m]); du.push(durs[m]); } }
+    else {
+      const t0 = starts[q], t1 = starts[r - 1] + durs[r - 1], stp = (t1 - t0) / spoken.length;
+      for (let m = 0; m < spoken.length; m++) { cs.push(spoken[m]); st.push(t0 + m * stp); du.push(stp); }
+    }
+    q = r;
+  }
+  let i = 0;
+  while (i < cs.length) {
+    if (!/[A-Za-z']/.test(cs[i])) {
+      const isStop = /[.?!,;:]/.test(cs[i]);
+      if (!isStop && du[i] < 120) { i++; continue; }      // words run together: no closing between them
+      timeline.push({ t0: clockNow + st[i] - LEAD_MS - (isStop ? 40 : 0), t1: clockNow + st[i] + du[i] + (isStop ? 120 : 0) - LEAD_MS, v: 'rest' });
+      i++; continue;
+    }
+    let j = i; while (j < cs.length && /[A-Za-z']/.test(cs[j])) j++;
+    const word = cs.slice(i, j).join('').replace(/'/g, '');
+    const vis = textToVisemes(word);
+    const wEnd = st[j - 1] + du[j - 1];
+    vis.forEach(([off, len, v], q) => {
+      const a = i + off;
+      const nextA = q + 1 < vis.length ? i + vis[q + 1][0] : -1;
+      const end = nextA >= 0 ? st[nextA] : wEnd;             // hold until the next key
+      timeline.push({ t0: clockNow + st[a] - LEAD_MS, t1: clockNow + end - LEAD_MS, v });
+    });
+    i = j;
+  }
+  // animator rules: merge repeats, give closures a minimum hold, drop flickers
+  timeline.sort((a, b) => a.t0 - b.t0);
+  const merged = [];
+  for (const e of timeline) {
+    const p = merged[merged.length - 1];
+    if (p && p.v === e.v && e.t0 - p.t1 < 30) { p.t1 = Math.max(p.t1, e.t1); continue; }
+    merged.push({ ...e });
+  }
+  for (let n = 0; n + 1 < merged.length; n++)
+    if (merged[n + 1].t0 - merged[n].t1 < 120) merged[n].t1 = merged[n + 1].t0;
+  for (let n = 0; n < merged.length; n++) {
+    const e = merged[n];
+    if (CLOSERS.has(e.v) && e.t1 - e.t0 < 75) e.t1 = e.t0 + 75;
+  }
+  // fewer, longer holds: a shape shorter than MIN_HOLD folds into the one before it
+  const MIN_HOLD = 90;
+  const kept = [];
+  for (const e of merged) {
+    const p = kept[kept.length - 1];
+    const SOFT = e.v === 'DN' || e.v === 'SS' || e.v === 'RR' || e.v === 'KK';
+    const short = e.t1 - e.t0 < (SOFT ? 60 : MIN_HOLD) && e.v !== 'rest' && !CLOSERS.has(e.v);
+    if (short && p && p.v !== 'rest') { p.t1 = e.t1; continue; }
+    if (p && p.v === e.v) { p.t1 = Math.max(p.t1, e.t1); continue; }
+    kept.push(e);
+  }
+  timeline = kept;
+  lastAlignAt = clockNow;
+}
+function visemeAt(t) {
+  // drop old events
+  while (timeline.length && timeline[0].t1 < t - 400) timeline.shift();
+  let cur = null;
+  for (const e of timeline) { if (e.t0 <= t && t < e.t1) cur = e; if (e.t0 > t) break; }
+  return cur;
+}
+
+// ---------- audio sources ----------
+let conv = null, testSrc = null, testAnalyser = null, testCtx = null;
+let lineEnv = null, lineStart = 0;          // test line: loudness envelope + start time
+function readLevel(tClock) {
+  if (lineEnv) {
+    const i = Math.floor((tClock - lineStart) / 10);
+    return i >= 0 && i < lineEnv.length ? lineEnv[i] : 0;
+  }
+  if (conv) { try { return Math.min(1, conv.getOutputVolume() * 1.6); } catch (e) { return 0; } }
+  if (testAnalyser) {
+    const d = new Uint8Array(testAnalyser.fftSize); testAnalyser.getByteTimeDomainData(d);
+    let s = 0; for (let i = 0; i < d.length; i++) { const x = (d[i] - 128) / 128; s += x * x; }
+    return Math.min(1, Math.sqrt(s / d.length) * 5);
+  }
+  return 0;
+}
+function readCentroid() {
+  let data = null;
+  if (conv) { try { data = conv.getOutputByteFrequencyData(); } catch (e) {} }
+  else if (testAnalyser) { data = new Uint8Array(testAnalyser.frequencyBinCount); testAnalyser.getByteFrequencyData(data); }
+  if (!data || !data.length) return 0.2;
+  let tot = 0, ws = 0; const n = Math.floor(data.length * 0.5);
+  for (let i = 2; i < n; i++) { tot += data[i]; ws += data[i] * i; }
+  return tot > 0 ? ws / tot / n : 0.2;
+}
+
+// ---------- mouth solver ----------
+const MOUTH_MAX = 1.5;      // loud syllables may open the jaw a little past the sculpted shape
+const mtarget = Object.fromEntries(KEYS.map(k => [k, 0]));
+let level = 0, cen = 0.2, fbPhase = 0;
+function updateMouth(tClock, dt) {
+  const raw = readLevel(tClock);
+  level += (raw - level) * (1 - Math.exp(-dt * (raw > level ? 30 : 12)));
+  if (conv) introWatch(dt);
+  const e = visemeAt(tClock);
+  const usingText = tClock - lastAlignAt < 15000 && timeline.length > 0;
+  for (const k of KEYS) mtarget[k] = 0;
+  if (window.__mouthTest) { Object.assign(face, window.__mouthTest); return; }   // debug: hold a pose
+  const coachTalking = (live || !!conv) && speaker === 'coach';
+  if (coachTalking) {
+    // the coach is an off-screen narrator: Dale listens with his mouth closed, the coach badge shows the voice
+    coachBars.forEach((b, i) => { b.style.height = (4 + 18 * Math.min(1, level * (1.4 - 0.25 * Math.abs(i - 2)) * (0.75 + 0.25 * Math.sin(tClock / 90 + i * 1.7)))) + 'px'; });
+  } else if (usingText) {
+    const pose = e ? (V[e.v] || {}) : {};
+    // loudness scales how far the jaw opens (emphasis), within limits
+    const loud = Math.min(MOUTH_MAX, 0.85 + level * 1.4);
+    for (const k in pose) mtarget[k] = k === 'jawOpen' ? pose[k] * loud : pose[k];
+    // rest means rest: mouth closes and stays closed through the pause
+  } else if (level > 0.04) {
+    // fallback when no text timing arrives: loudness + tone, with gentle variation
+    cen += (readCentroid() - cen) * (1 - Math.exp(-dt * 8));
+    fbPhase += dt * (6 + 4 * level);
+    const open = Math.min(MOUTH_MAX, (level - 0.04) * 3.2) * (0.75 + 0.25 * Math.sin(fbPhase));
+    mtarget.jawOpen = open;
+    mtarget.mouthWide = Math.max(0, Math.min(0.8, (cen - 0.22) * 4)) * open;
+    mtarget.mouthRound = Math.max(0, Math.min(0.9, (0.16 - cen) * 6)) * open;
+  }
+  // ease toward the target: closures snap in fast, openings ease, releases relax
+  for (const k of KEYS) {
+    const cur = face[k], tgt = mtarget[k];
+    let rate = tgt > cur ? 20 : 13;               // quicker attack so short sounds reach their full shape
+    if ((k === 'mouthPress' || k === 'mouthFV') && tgt > cur) rate = 28;
+    if (k === 'jawOpen' && (mtarget.mouthPress > 0.5 || mtarget.mouthFV > 0.5)) rate = 24;
+    if (e && e.v === 'rest' && tgt < cur) rate = 16;   // settle into pauses promptly
+    face[k] = cur + (tgt - cur) * (1 - Math.exp(-dt * rate));
+  }
+}
+
+// ---------- animation loop ----------
+let last = performance.now(), speaking = false, manualClock = null;
+function lipClock() { return manualClock !== null ? manualClock : performance.now(); }
+function step(now, dt) {
+  updateMouth(lipClock(), dt);
+  if (now > nextBlink && blinkStart < 0) blinkStart = now;
+  if (blinkStart >= 0) {
+    const t = (now - blinkStart) / 150;
+    face.blink = t < 1 ? Math.sin(Math.PI * t) : 0;
+    if (t >= 1) { blinkStart = -1; nextBlink = now + 2200 + Math.random() * 3800; }
+  }
+  // subtle idle life: slow breathing and a gentle weight shift (kept tiny on purpose)
+  const tb = lipClock() / 1000;
+  rig.position.y = neckPivot.y + 0.0016 * Math.sin(tb * 2 * Math.PI / 4.2);
+  rig.rotation.x = 0.0035 * Math.sin(tb * 2 * Math.PI / 4.2 + 0.6);
+  rig.rotation.z = 0.0045 * Math.sin(tb * 2 * Math.PI / 9.5) + 0.002 * Math.sin(tb * 2 * Math.PI / 5.3);
+  rig.rotation.y = 0.006 * Math.sin(tb * 2 * Math.PI / 12.7);
+  if (window.__dale?.hold) Object.assign(face, window.__dale.hold);
+  applyFace();
+  renderer.render(scene, camera);
+}
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (manualClock === null) step(now, dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- personas from the agent's set_persona tool ----------
+const PERSONAS = {
+  controller: ['Dana Ortiz', 'Controller, Harbor Ridge Manufacturing'],
+  cfo:        ['Greg Hollis', 'CFO, Harbor Ridge Manufacturing'],
+  owner:      ['Walt Becker', 'Owner and CEO, Harbor Ridge Manufacturing'],
+  staff:      ['Megan Cho', 'Staff accountant, Harbor Ridge Manufacturing'],
+  committee:  ['Elaine Marsh', 'Audit committee chair'],
+  coach:      ['Coach', 'Feedback on your conversation'],
+};
+// what the coach tells the learner before the first meeting (the agent briefs the later ones itself)
+const BRIEFS = {
+  controller: "First, you're meeting the controller. You found that the controller both posts and approves manual journal entries, with no independent review, and you'll recommend it as a significant deficiency.",
+  cfo:        "First, you're meeting the CFO. You're proposing a 480,000 dollar adjustment to increase the inventory obsolescence reserve, for parts with no sales in over 18 months.",
+  owner:      "First, you're meeting the owner and CEO. After the proposed adjustments, the debt service coverage ratio comes in at 1.16, below the bank's 1.20 covenant.",
+  staff:      "First, you're meeting the staff accountant who prepares the bank reconciliations. You found 38,000 dollars of reconciling items carried for six months without being investigated.",
+  committee:  "First, you're meeting the audit committee chair, who has ten minutes between board sessions. Brief her on the results: a significant deficiency over journal entries, and an inventory adjustment that puts the bank covenant below its requirement.",
+};
+let persona = 'coach', live = false;
+// Who is actually talking right now, worked out from the words being played.
+// Attendee lines arrive wrapped in voice tags (<Paul>...</Paul>); coach lines have none.
+let speaker = 'coach';
+const SEGS = [];               // recent text segments: { t: normalized text, attendee: bool }
+const norm = (x) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function addSegments(message) {
+  const re = /<([A-Za-z][\w-]*)>([\s\S]*?)<\/\1>/g;
+  let last = 0, m;
+  const push = (txt, attendee) => { const t = norm(txt); if (t.length > 1) SEGS.push({ t, attendee }); };
+  while ((m = re.exec(message))) { push(message.slice(last, m.index), false); push(m[2], true); last = re.lastIndex; }
+  push(message.slice(last), false);
+  while (SEGS.length > 30) SEGS.shift();
+}
+let segPos = 0;
+// when a line's words haven't arrived yet (they often trail the first audio by a second or two),
+// go by who set_persona last put on stage, so the mouth starts with the very first syllable
+function guessSpeaker() {
+  const guess = persona === 'coach' ? 'coach' : 'attendee';
+  if (guess !== speaker) { speaker = guess; if (guess === 'coach') timeline = []; showCoach(); }
+}
+function speakerFromAudio(chars) {
+  const k = norm(chars.join(''));
+  if (k.length < 6) { guessSpeaker(); return; }    // too short to match reliably
+  const probe = k.slice(0, 24);
+  const from = Math.max(0, Math.min(segPos, SEGS.length - 1));
+  let hit = -1;
+  for (let i = from; i < SEGS.length; i++) if (SEGS[i].t.includes(probe)) { hit = i; break; }
+  if (hit < 0) for (let i = 0; i < from; i++) if (SEGS[i].t.includes(probe)) { hit = i; break; }
+  if (hit < 0) { guessSpeaker(); return; }
+  segPos = hit;
+  const next = SEGS[hit].attendee ? 'attendee' : 'coach';
+  if (next !== speaker) { speaker = next; if (next === 'coach') timeline = []; showCoach(); }
+}
+const coachEl = document.getElementById('coach'), coachBars = [...coachEl.querySelectorAll('i')];
+function showCoach() { coachEl.classList.toggle('on', (live || !!conv) && speaker === 'coach'); }
+// remember which attendees this browser has already met, so new sessions lead with ones not seen lately
+const SEEN_KEY = 'auditfinding_seen';
+function loadSeen() { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || []; } catch (e) { return []; } }
+function markSeen(p) {
+  if (!p || p === 'coach') return;
+  try { const s = loadSeen().filter(x => x !== p); s.push(p); localStorage.setItem(SEEN_KEY, JSON.stringify(s.slice(-20))); } catch (e) {}
+}
+// a quick fade (about half a second) whenever a new attendee steps up; coach lines never fade
+const fadeEl = document.getElementById('fade');
+const titleEl = document.getElementById('title');
+function showTitle(on) { titleEl.classList.toggle('off', !on); }
+// the title card stays up through the coach's welcome; once the welcome finishes, the first attendee appears
+let introHeard = false, introQuiet = 0;
+function introWatch(dt) {
+  if (titleEl.classList.contains('off')) return;
+  if (level > 0.08) introHeard = true;
+  if (!introHeard) return;
+  introQuiet = level < 0.03 ? introQuiet + dt : 0;
+  if (introQuiet > 0.9) showTitle(false);
+}
+let onStage = null, fadeTimer = 0;
+function setCaption(p) {
+  const [n, r] = PERSONAS[p] || PERSONAS.coach;
+  cap.textContent = n; const sm = document.createElement('small'); sm.textContent = r; cap.append(sm);
+}
+async function swapTo(p) {
+  onStage = p; const key = CHAR_OF[p] || 'dale';
+  if (!MODELS[key]) { try { await loadChar(key); } catch (e) {} }
+  if (onStage === p) showModel(MODELS[key] ? key : 'dale');
+}
+function setPersona(p) {
+  markSeen(p);
+  persona = PERSONAS[p] ? p : 'coach'; showCoach();
+  if (p === 'coach') { setCaption(p); return; }
+  if (!titleEl.classList.contains('off')) { showTitle(false); setCaption(persona); swapTo(persona); return; }
+  if (onStage === null || onStage === persona) { swapTo(persona); setCaption(persona); return; }
+  const next = persona;
+  clearTimeout(fadeTimer);
+  fadeEl.classList.add('on');
+  fadeTimer = setTimeout(async () => { setCaption(next); await swapTo(next); if (onStage === next) fadeEl.classList.remove('on'); }, 260);
+}
+
+// ---------- conversation ----------
+statusEl.textContent = 'Ready. Press Start and allow the microphone.';
+goBtn.disabled = false;
+goBtn.addEventListener('click', async () => {
+  if (conv) { goBtn.disabled = true; try { await conv.endSession(); } catch (e) {} return; }
+  stopTest();
+  goBtn.disabled = true; statusEl.textContent = 'Connecting…'; introHeard = false; introQuiet = 0; showTitle(true); live = true; persona = 'coach'; showCoach();
+  try {
+    await navigator.mediaDevices.getUserMedia({ audio: true });
+    // shuffle the active attendees for this session (Fisher-Yates), so every run starts somewhere different
+    const ATTENDEES = ['controller', 'cfo', 'owner', 'staff', 'committee'];
+    for (let i = ATTENDEES.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ATTENDEES[i], ATTENDEES[j]] = [ATTENDEES[j], ATTENDEES[i]]; }
+    { // attendees not met yet come first (in random order), then the ones met longest ago
+      const seen = loadSeen();
+      const rank = a => { const i = seen.indexOf(a); return i < 0 ? -1 : i; };
+      ATTENDEES.sort((a, b) => rank(a) - rank(b));
+    }
+    ATTENDEES.splice(ATTENDEES.indexOf('committee'), 1); ATTENDEES.push('committee');   // the audit committee chair sums everything up, so she comes last
+    swapTo(ATTENDEES[0]);                                                   // the first attendee is already standing there during the intro
+    conv = await Conversation.startSession({
+      agentId: AGENT_ID,
+      dynamicVariables: { round_order: ATTENDEES.join(', '), first_briefing: BRIEFS[ATTENDEES[0]] },
+      connectionType: 'websocket',
+      clientTools: { set_persona: ({ persona }) => { setPersona(persona); return 'ok'; } },
+      onConnect: () => { live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then open the meeting.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
+      onDisconnect: () => { conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
+      onError: (m) => { statusEl.textContent = 'Error: ' + (typeof m === 'string' ? m : 'connection problem'); },
+      onModeChange: ({ mode }) => { speaking = mode === 'speaking'; statusEl.textContent = speaking ? 'Speaking…' : 'Listening…'; },
+      onAudioAlignmentPlayback: ({ alignment }) => {
+        if (alignment?.chars?.length) speakerFromAudio(alignment.chars);
+        if (alignment?.chars?.length && speaker !== 'coach') addAlignment(alignment.chars, alignment.char_start_times_ms, alignment.char_durations_ms, performance.now());
+      },
+      onInterruption: () => { timeline = []; },
+      onMessage: ({ source, message }) => {
+        if (source === 'ai' && message) {
+          addSegments(message);
+          // strip voice tags like <Paul>...</Paul> so the attendee's name never shows on screen
+          const clean = message.replace(/<\/?[A-Za-z][\w-]*>/g, '').replace(/\[[^\]]{1,30}\]/g, '').replace(/\*[^*]{1,30}\*/g, '').replace(/\s+/g, ' ').trim();
+          if (clean) { bubble.textContent = clean; bubble.classList.add('on'); }
+        }
+      },
+    });
+  } catch (e) {
+    conv = null; live = false; showCoach(); goBtn.disabled = false;
+    statusEl.textContent = e?.name === 'NotAllowedError' ? 'Microphone was blocked. Allow it and try again.' : e?.name === 'NotFoundError' ? 'No microphone found. Plug in a mic or headset and try again.' : 'Could not connect: ' + (e?.message || e);
+  }
+});
+
+// ---------- built-in test line (Dale's voice + word timings from ElevenLabs) ----------
+const TEST_WORDS = [["Look,", 0.0, 0.337], ["I've", 0.36, 0.522], ["been", 0.546, 0.673], ["doing", 0.708, 0.894], ["taxes", 0.952, 1.312], ["for", 1.358, 1.474], ["thirty", 1.591, 1.904], ["years.", 1.95, 2.368], ["Every", 2.485, 2.74], ["booth", 2.81, 3.065], ["here", 3.1, 3.251], ["promises", 3.309, 3.727], ["me", 3.785, 3.878], ["more", 3.947, 4.145], ["time.", 4.191, 4.725], ["So", 5.166, 5.341], ["what", 5.399, 5.55], ["exactly", 5.596, 5.991], ["does", 6.037, 6.211], ["CPA.com", 6.269, 7.465], ["do", 7.535, 7.639], ["for", 7.709, 7.837], ["a", 7.895, 7.918], ["firm", 7.976, 8.22], ["my", 8.336, 8.487], ["size?", 8.568, 9.334]];
+function wordsToChars(words) {
+  const chars = [], st = [], du = [];
+  words.forEach(([w, a, b], wi) => {
+    const step = (b - a) * 1000 / w.length;
+    for (let i = 0; i < w.length; i++) { chars.push(w[i]); st.push(a * 1000 + i * step); du.push(step); }
+    const next = words[wi + 1];
+    if (next) { chars.push(' '); st.push(b * 1000); du.push(Math.max(10, next[1] * 1000 - b * 1000)); }
+  });
+  return [chars, st, du];
+}
+let lineBuf = null;
+async function loadLine() {
+  testCtx = testCtx || new AudioContext();
+  if (!lineBuf) lineBuf = await testCtx.decodeAudioData(await (await fetch('./dale_test_line.mp3')).arrayBuffer());
+  const ch = lineBuf.getChannelData(0), sr = lineBuf.sampleRate, win = Math.floor(sr / 100);
+  const env = []; let mx = 1e-6;
+  for (let i = 0; i + win <= ch.length; i += win) { let s = 0; for (let j = i; j < i + win; j++) s += ch[j] * ch[j]; const r = Math.sqrt(s / win); env.push(r); mx = Math.max(mx, r); }
+  return env.map(r => Math.min(1, r / mx * 0.9));
+}
+function startLine(clockNow) {
+  const [c, st, du] = wordsToChars(TEST_WORDS);
+  timeline = []; lineStart = clockNow; addAlignment(c, st, du, clockNow);
+}
+$('line').addEventListener('click', async () => {
+  if (conv) { statusEl.textContent = 'End the practice first.'; return; }
+  stopTest(); await (testCtx = testCtx || new AudioContext()).resume();
+  lineEnv = await loadLine();
+  const src = testCtx.createBufferSource(); src.buffer = lineBuf; src.connect(testCtx.destination);
+  src.start(); startLine(performance.now()); testSrc = src; showTitle(false); statusEl.textContent = 'Playing a test line';
+  src.onended = () => { if (testSrc === src) { stopTest(); statusEl.textContent = 'Test finished.'; } };
+});
+// ---------- lip-sync test with a local audio file (no text, so it uses the loudness fallback) ----------
+function stopTest() { try { testSrc?.stop?.(); } catch (e) {} testSrc = null; testAnalyser = null; lineEnv = null; }
+$('file').addEventListener('change', async (ev) => {
+  const f = ev.target.files?.[0]; if (!f) return;
+  if (conv) { statusEl.textContent = 'End the practice first.'; return; }
+  stopTest();
+  testCtx = testCtx || new AudioContext(); await testCtx.resume();
+  const buf = await testCtx.decodeAudioData(await f.arrayBuffer());
+  const src = testCtx.createBufferSource(); src.buffer = buf;
+  const an = testCtx.createAnalyser(); an.fftSize = 512; an.smoothingTimeConstant = 0.3;
+  src.connect(an); an.connect(testCtx.destination); src.start();
+  testSrc = src; testAnalyser = an; showTitle(false); statusEl.textContent = 'Playing ' + f.name;
+  src.onended = () => { if (testSrc === src) { stopTest(); statusEl.textContent = 'Test finished.'; } };
+  ev.target.value = '';
+});
+// offline stepping for recording test clips
+async function recordPrep() { showTitle(false); lineEnv = await loadLine(); manualClock = 0; startLine(0); }
+function recordStep(ms) { manualClock += ms; step(performance.now(), ms / 1000); }
+window.__dale = { face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
+}
+</script>
+</body>
+</html>
