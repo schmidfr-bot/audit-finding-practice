@@ -30,6 +30,8 @@ body{margin:0;background:var(--light);color:var(--text);font:16px/1.5 Roboto,sys
 .cap small{display:block;font:400 13px/1.3 Roboto,sans-serif;color:var(--gray)}
 .bubble{position:absolute;z-index:3;right:14px;bottom:26px;left:30%;max-height:40%;overflow:auto;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px rgba(15,32,108,.15);padding:8px 14px;font:400 15px/1.4 Roboto,sans-serif;display:none}
 .bubble.on{display:block}
+.bubble.cue{background:#EEF1FC;border:1px dashed var(--blue);color:var(--navy)}
+.bubble.cue b{color:var(--blue)}
 .coach{position:absolute;z-index:3;left:14px;top:14px;display:none;align-items:center;gap:10px;background:var(--navy);color:#fff;border-radius:6px;padding:7px 12px;font:700 15px/1.2 Roboto,sans-serif;box-shadow:0 2px 8px rgba(15,32,108,.25)}
 .coach.on{display:flex}
 .coach small{display:block;font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#96AFFF}
@@ -701,10 +703,18 @@ async function swapTo(p) {
   if (!MODELS[key]) { try { await loadChar(key); } catch (e) {} }
   if (onStage === p) showModel(MODELS[key] ? key : 'dale');
 }
+// a new meeting waits for the learner: show a "your turn" cue until someone speaks
+let lastClient = null;
+function showCue() {
+  bubble.innerHTML = '<b>Your turn.</b> Review the finding sheet, then open the meeting whenever you\'re ready.';
+  bubble.classList.add('on', 'cue');
+}
+function clearCue() { if (bubble.classList.contains('cue')) { bubble.classList.remove('on', 'cue'); bubble.textContent = ''; } }
 function setPersona(p) {
   markSeen(p);
   persona = PERSONAS[p] ? p : 'coach'; showCoach();
   if (p === 'coach') { setCaption(p); return; }
+  if (p !== lastClient) { lastClient = p; setTimeout(showCue, 0); }
   if (!titleEl.classList.contains('off')) { showTitle(false); setCaption(persona); swapTo(persona); return; }
   if (onStage === null || onStage === persona) { swapTo(persona); setCaption(persona); return; }
   const next = persona;
@@ -795,7 +805,7 @@ goBtn.disabled = false;
 goBtn.addEventListener('click', async () => {
   if (conv) { goBtn.disabled = true; try { await conv.endSession(); } catch (e) {} return; }
   stopTest();
-  goBtn.disabled = true; statusEl.textContent = 'Connecting…'; introHeard = false; introQuiet = 0; skipIntroText = true; showTitle(true); live = true; persona = 'coach'; showCoach();
+  goBtn.disabled = true; statusEl.textContent = 'Connecting…'; introHeard = false; introQuiet = 0; skipIntroText = true; lastClient = null; showTitle(true); live = true; persona = 'coach'; showCoach();
   try {
     await navigator.mediaDevices.getUserMedia({ audio: true });
     // shuffle the active attendees for this session (Fisher-Yates), so every run starts somewhere different
@@ -826,12 +836,13 @@ goBtn.addEventListener('click', async () => {
       },
       onInterruption: () => { timeline = []; },
       onMessage: ({ source, message }) => {
+        if (source === 'user') clearCue();
         if (source === 'ai' && message && skipIntroText) { skipIntroText = false; addSegments(message); return; }
         if (source === 'ai' && message) {
           addSegments(message);
           // strip voice tags like <Paul>...</Paul> so the attendee's name never shows on screen
           const clean = message.replace(/<\/?[A-Za-z][\w-]*>/g, '').replace(/\[[^\]]{1,30}\]/g, '').replace(/\*[^*]{1,30}\*/g, '').replace(/\s+/g, ' ').trim();
-          if (clean) { bubble.textContent = clean; bubble.classList.add('on'); }
+          if (clean) { bubble.classList.remove('cue'); bubble.textContent = clean; bubble.classList.add('on'); }
         }
       },
     });
