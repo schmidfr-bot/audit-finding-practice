@@ -71,6 +71,15 @@ button.alt{background:var(--cream);color:var(--ink)}
 .sheet .foot{margin-top:8px;font-size:12px;color:#5a5560;font-style:italic}
 button.alt[aria-pressed="true"]{background:#e2dccb}
 @media(max-width:600px){.sheet{left:14px;top:64px;width:auto;max-height:calc(100% - 150px);transform:none}.panel.sheet-on canvas{transform:none}.panel.sheet-on .bubble{right:14px}}
+/* follow-up questions after the coach's feedback */
+.followups{display:none;flex-direction:column;gap:8px;background:var(--bg);border:3px solid var(--ink);border-radius:6px;box-shadow:4px 4px 0 var(--ink);padding:10px 12px 12px}
+.followups.on{display:flex}
+.followups h3{margin:0;font:700 14px/1.3 "Inter Tight",sans-serif;color:var(--cream)}
+.followups h3 small{font:500 12px Inter,sans-serif;color:var(--muted);margin-left:6px}
+.followups .qs{display:flex;flex-wrap:wrap;gap:8px}
+.followups button{min-height:40px;font:600 14px/1.25 Inter,sans-serif;padding:8px 12px;text-align:left;background:var(--cream);color:var(--ink);box-shadow:2px 2px 0 var(--ink);border-width:2px}
+.followups button.next{background:var(--teal);color:#fff}
+.followups button.asked{opacity:.55}
 @media(max-width:600px){.panel{min-height:62vh}.cap{font-size:14px}.bubble{left:14px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}.fade,.title{transition:none}}
 </style>
@@ -86,6 +95,7 @@ button.alt[aria-pressed="true"]{background:#e2dccb}
     <section class="sheet" id="sheet" aria-label="Finding sheet" aria-live="polite"></section>
     <div class="coach" id="coach" aria-live="polite"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Coach<small>Narrator voice</small></span></div>
   </div>
+  <div class="followups" id="followups" aria-live="polite"><h3>Ask the coach<small>tap a question, or just ask out loud</small></h3><div class="qs" id="fq"></div></div>
   <div class="bar">
     <button id="go" disabled>Start practice</button>
     <button id="sheetBtn" class="alt" aria-pressed="false" aria-controls="sheet" disabled>Finding sheet</button>
@@ -696,6 +706,31 @@ function setFinding(p) {
 }
 sheetBtn.addEventListener('click', () => showSheet(!sheetEl.classList.contains('on')));
 
+
+// ---------- follow-up questions: shown when the coach finishes feedback (agent calls show_followups) ----------
+const FOLLOWUPS = {
+  controller: ["What if she says there's no one qualified to review her entries?", "How do I make it clear it's not about her integrity without sounding fake?", "What if she says the CFO is too busy to review entries?"],
+  cfo: ["If he admits he's worried about EBITDA and telling the owner, how do I handle that?", "What if he keeps insisting the amount isn't material?", "What would count as good support for keeping the reserve lower?"],
+  owner: ["How do I explain the coverage ratio without jargon?", "What if he asks me straight out whether the bank will call the loan?", "What if he starts blaming his team?"],
+  staff: ["How do I reassure her without making the issue sound minor?", "Should I tell the controller she was never trained?", "What if she just says she'll fix it and shuts down?"],
+  committee: ["What should my first two sentences be?", "What if she asks whether management is really on top of this?", "How much detail on the adjustment does she need?"],
+};
+const fuEl = document.getElementById('followups'), fqEl = document.getElementById('fq');
+function hideFollowups() { fuEl.classList.remove('on'); fqEl.textContent = ''; }
+function askCoach(text, btn) {
+  if (!conv) return;
+  try { conv.sendUserMessage(text); } catch (e) { console.warn('send', e); return; }
+  if (btn) btn.classList.add('asked');
+}
+function showFollowups(p) {
+  const qs = FOLLOWUPS[p]; if (!qs) return;
+  fqEl.textContent = '';
+  for (const q of qs) { const b = document.createElement('button'); b.textContent = q; b.addEventListener('click', () => askCoach(q, b)); fqEl.append(b); }
+  const n = document.createElement('button'); n.className = 'next'; n.textContent = 'Start next meeting →';
+  n.addEventListener('click', () => { askCoach("I'm ready for the next meeting."); hideFollowups(); }); fqEl.append(n);
+  fuEl.classList.add('on');
+}
+
 // ---------- conversation ----------
 statusEl.textContent = 'Ready. Press Start and allow the microphone.';
 goBtn.disabled = false;
@@ -719,9 +754,12 @@ goBtn.addEventListener('click', async () => {
       agentId: AGENT_ID,
       dynamicVariables: { round_order: ATTENDEES.join(', '), first_briefing: BRIEFS[ATTENDEES[0]] },
       connectionType: 'websocket',
-      clientTools: { set_persona: ({ persona }) => { setPersona(persona); return 'ok'; } },
+      clientTools: {
+        set_persona: ({ persona }) => { if (persona !== 'coach') hideFollowups(); setPersona(persona); return 'ok'; },
+        show_followups: ({ persona }) => { showFollowups(persona); return 'ok'; },
+      },
       onConnect: () => { live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then open the meeting.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
-      onDisconnect: () => { conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); showSheet(false); sheetFor = null; sheetBtn.disabled = true; showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
+      onDisconnect: () => { conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); showSheet(false); sheetFor = null; sheetBtn.disabled = true; showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
       onError: (m) => { statusEl.textContent = 'Error: ' + (typeof m === 'string' ? m : 'connection problem'); },
       onModeChange: ({ mode }) => { speaking = mode === 'speaking'; statusEl.textContent = speaking ? 'Speaking…' : 'Listening…'; },
       onAudioAlignmentPlayback: ({ alignment }) => {
@@ -795,7 +833,7 @@ $('file').addEventListener('change', async (ev) => {
 // offline stepping for recording test clips
 async function recordPrep() { showTitle(false); lineEnv = await loadLine(); manualClock = 0; startLine(0); }
 function recordStep(ms) { manualClock += ms; step(performance.now(), ms / 1000); }
-window.__dale = { face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
+window.__dale = { showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
 }
 </script>
 </body>
