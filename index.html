@@ -683,7 +683,7 @@ function introCard(first) {
 }
 function resetTitle() { titleCard.innerHTML = TITLE_HTML; titleEl.classList.remove('intro-on'); }
 // the title card stays up through the coach's welcome; once the welcome finishes, the first attendee appears
-let introHeard = false, introQuiet = 0;
+let introHeard = false, introQuiet = 0, skipIntroText = false;   // the welcome is shown as the intro card, never in the bubble
 function introWatch(dt) {
   if (titleEl.classList.contains('off')) return;
   if (level > 0.08) introHeard = true;
@@ -795,7 +795,7 @@ goBtn.disabled = false;
 goBtn.addEventListener('click', async () => {
   if (conv) { goBtn.disabled = true; try { await conv.endSession(); } catch (e) {} return; }
   stopTest();
-  goBtn.disabled = true; statusEl.textContent = 'Connecting…'; introHeard = false; introQuiet = 0; showTitle(true); live = true; persona = 'coach'; showCoach();
+  goBtn.disabled = true; statusEl.textContent = 'Connecting…'; introHeard = false; introQuiet = 0; skipIntroText = true; showTitle(true); live = true; persona = 'coach'; showCoach();
   try {
     await navigator.mediaDevices.getUserMedia({ audio: true });
     // shuffle the active attendees for this session (Fisher-Yates), so every run starts somewhere different
@@ -826,6 +826,7 @@ goBtn.addEventListener('click', async () => {
       },
       onInterruption: () => { timeline = []; },
       onMessage: ({ source, message }) => {
+        if (source === 'ai' && message && skipIntroText) { skipIntroText = false; addSegments(message); return; }
         if (source === 'ai' && message) {
           addSegments(message);
           // strip voice tags like <Paul>...</Paul> so the attendee's name never shows on screen
