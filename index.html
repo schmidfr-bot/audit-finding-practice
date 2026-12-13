@@ -381,11 +381,12 @@ void main(){
     float on = step(0.42, h21(id + 9.1)) * (1.0 - smoothstep(edge - 0.035, edge, r));
     col = mix(col, vec3(0.93, 0.93, 0.90), on * 0.92);
   }
-  if (uPrint > 2.5 && uPrint < 3.5) {   // knit: columns of small V stitches, drawn as slightly darker lines
-    vec2 q = vec2(vW.x + vW.z * 0.5, vW.y) * vec2(150.0, 110.0); float fx = abs(fract(q.x) - 0.5);
-    float v = fract(q.y + fx * 1.1);
-    float line = (1.0 - smoothstep(0.0, 0.22, v)) + (1.0 - smoothstep(0.0, 0.10, 0.5 - fx)) * 0.7;
-    col *= 1.0 - 0.20 * min(line, 1.0);
+  if (uPrint > 2.5 && uPrint < 3.5) {   // knit: columns of V stitches with dark grooves and a light crest on each strand
+    vec2 q = vec2(vW.x + vW.z * 0.5, vW.y) * vec2(105.0, 80.0); float fx = abs(fract(q.x) - 0.5);
+    float v = fract(q.y + fx * 1.3);
+    float groove = max(1.0 - smoothstep(0.0, 0.26, min(v, 1.0 - v) * 2.0), (1.0 - smoothstep(0.0, 0.09, 0.5 - fx)) * 0.9);
+    float crest = smoothstep(0.30, 0.50, v) * (1.0 - smoothstep(0.50, 0.72, v)) * smoothstep(0.08, 0.22, 0.5 - fx);
+    col *= 1.0 - 0.36 * groove; col = mix(col, min(col * 1.22 + 0.03, vec3(1.0)), crest * 0.55);
   }
   if (uShine > 0.0) {   // soft sheen on the hair where it faces the key light
     float s = smoothstep(0.62, 0.95, dot(n, normalize(vec3(-0.35, 0.78, 0.52))));
