@@ -392,11 +392,22 @@ void main(){
     vec2 c2 = vec2(vW.x + vW.z * 0.5, vW.y);
     if (uPrint < 4.5) { float f = fract(c2.x * 190.0); col *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.34, min(f, 1.0 - f) * 2.0)); }
     else if (uPrint < 5.5) { vec2 q = c2 * 62.0; float dir = mod(floor(q.x), 2.0) * 2.0 - 1.0; float d = fract(q.y * 3.5 + dir * fract(q.x) * 1.8);
-      float fx = fract(q.x); col *= 1.0 - 0.20 * (1.0 - smoothstep(0.0, 0.42, min(d, 1.0 - d) * 2.0)) - 0.10 * (1.0 - smoothstep(0.0, 0.07, min(fx, 1.0 - fx))); }
+      float fx = fract(q.x); col *= 1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.42, min(d, 1.0 - d) * 2.0)) - 0.14 * (1.0 - smoothstep(0.0, 0.07, min(fx, 1.0 - fx))); }
     else if (uPrint < 6.5) { float f = fract(c2.x * 46.0); col = mix(col, min(col * 1.5 + 0.12, vec3(1.0)), 0.6 * (1.0 - smoothstep(0.035, 0.075, abs(f - 0.5)))); }
-    else if (uPrint < 7.5) { float d = fract((c2.x + c2.y) * 210.0); col *= 1.0 - 0.17 * (1.0 - smoothstep(0.0, 0.5, min(d, 1.0 - d) * 2.0)); }
+    else if (uPrint < 7.5) { float d = fract((c2.x + c2.y) * 150.0); col *= 1.0 - 0.27 * (1.0 - smoothstep(0.0, 0.5, min(d, 1.0 - d) * 2.0)); }
     else if (uPrint < 8.5) { float d = fract((c2.x + c2.y) * 52.0); col = mix(col, min(col * 1.7 + 0.14, vec3(1.0)), 0.62 * (smoothstep(0.0, 0.05, d) - smoothstep(0.30, 0.35, d))); }
-    else { vec2 q = vec2(c2.x + c2.y, c2.x - c2.y) * 62.0; vec2 f = fract(q) - 0.5; col = mix(col, min(col * 1.8 + 0.16, vec3(1.0)), 0.7 * (1.0 - smoothstep(0.15, 0.21, length(f)))); }
+    else if (uPrint < 9.5) { vec2 q = vec2(c2.x + c2.y, c2.x - c2.y) * 62.0; vec2 f = fract(q) - 0.5; col = mix(col, min(col * 1.8 + 0.16, vec3(1.0)), 0.7 * (1.0 - smoothstep(0.15, 0.21, length(f)))); }
+    else if (uPrint < 10.5) {   // cable knit: twisted ropes between ribbed gaps
+      float fx = fract(c2.x * 36.0); float u = (fx - 0.5) * 4.4; float inside = 1.0 - smoothstep(0.95, 1.15, abs(u));
+      float sy = sin(c2.y * 150.0); float d = min(abs(u - sy * 0.75), abs(u + sy * 0.75));
+      col *= 1.0 - 0.34 * inside * (1.0 - smoothstep(0.10, 0.34, d)) - 0.30 * (1.0 - smoothstep(0.0, 0.14, abs(abs(u) - 1.3)));
+      col = mix(col, min(col * 1.16 + 0.02, vec3(1.0)), inside * smoothstep(0.34, 0.6, d) * 0.5);
+      float fr = fract(c2.x * 180.0); col *= 1.0 - 0.16 * (1.0 - inside) * (1.0 - smoothstep(0.0, 0.4, min(fr, 1.0 - fr) * 2.0)); }
+    else if (uPrint < 11.5) { float f = abs(fract(c2.x * 72.0) - 0.5) * 2.0; col *= 1.0 - 0.34 * smoothstep(0.55, 0.95, f); col = mix(col, min(col * 1.16 + 0.02, vec3(1.0)), (1.0 - smoothstep(0.0, 0.5, f)) * 0.5); }   // wide rib
+    else if (uPrint < 12.5) { vec2 f = abs(fract(c2 * 88.0) - 0.5); float e = max(smoothstep(0.30, 0.48, f.x), smoothstep(0.30, 0.48, f.y)); col *= 1.0 - 0.30 * (1.0 - e); col = mix(col, min(col * 1.14 + 0.02, vec3(1.0)), e * 0.5); }   // waffle
+    else if (uPrint < 13.5) { vec2 q = c2 * vec2(125.0, 125.0); vec2 id = floor(q); float ck = mod(id.x + id.y, 2.0); float b = ck * (1.0 - smoothstep(0.22, 0.46, length(fract(q) - 0.5))); col = mix(col * 0.80, min(col * 1.16 + 0.02, vec3(1.0)), b); }   // seed stitch
+    else if (uPrint < 14.5) { float f = fract(c2.y * 92.0 + sin(c2.x * 420.0) * 0.07); col *= 1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.42, min(f, 1.0 - f) * 2.0)); col = mix(col, min(col * 1.14 + 0.02, vec3(1.0)), smoothstep(0.3, 0.5, f) * (1.0 - smoothstep(0.5, 0.7, f)) * 0.5); }   // garter ridges
+    else { vec2 f = abs(fract(c2 * 27.0) - 0.5); float l = max(1.0 - smoothstep(0.0, 0.04, f.x), 1.0 - smoothstep(0.0, 0.04, f.y)); col = mix(col, min(col * 1.4 + 0.10, vec3(1.0)), l * 0.5); }   // windowpane check
   }
   if (uShine > 0.0) {   // soft sheen on the hair where it faces the key light
     float s = smoothstep(0.62, 0.95, dot(n, normalize(vec3(-0.35, 0.78, 0.52))));
@@ -423,12 +434,13 @@ void main(){
   #include <colorspace_fragment>
 }`;
 // cloth texture per person (Frank, 2026-12-13): 3 knit, 4 fine rib, 5 herringbone, 6 pinstripe, 7 twill weave, 8 striped tie, 9 dotted tie. ?tex=0 turns it off.
-const KNIT = { Shirt_v2: 3, Rib_M: 4 }, KNIT_F = { Top_F: 3 };
-const PRINTS = new URLSearchParams(location.search).get('tex') === '0' ? {} : {
-  kyle6: KNIT, marcus4: KNIT, omar: KNIT, ben: KNIT, sam: KNIT, daniel: KNIT, luis: { Shirt_v2: 3, Rib_M: 4, Coat_v1: 7 },
-  dale3: { Coat_v1: 7, Tie_v3: 8 }, paul3: { Coat_v1: 6, Tie_v3: 9 }, henry: { Coat_v1: 5, Tie_v3: 8 },
-  jess2: KNIT_F, emma: KNIT_F, tasha: KNIT_F, linda4: { Coat_v1: 7 }, priya: { Coat_v1: 5 }, carol: { Coat_v1: 6 },
+const K = (m) => ({ Shirt_v2: m, Rib_M: 4, Top_F: m });   // a knit pattern on the body, fine rib on the collar
+const PRINTS = new URLSearchParams(location.search).get('tex') === '0' ? {} : {   // no pattern on more than two people (Frank)
+  kyle6: K(10), tasha: K(10), omar: K(11), jess2: K(11), marcus4: K(12), ben: K(12), sam: K(13), daniel: K(14), emma: K(3),
+  luis: { Shirt_v2: 4, Rib_M: 4, Coat_v1: 7 }, linda4: { Coat_v1: 7 }, dale3: { Coat_v1: 15, Tie_v3: 8 }, paul3: { Coat_v1: 6, Tie_v3: 9 }, carol: { Coat_v1: 6 },
+  henry: { Coat_v1: 5, Tie_v3: 8 }, priya: { Coat_v1: 5 },
 };
+// patterns: 3 V knit, 4 fine rib, 5 herringbone, 6 pinstripe, 7 twill, 8 striped tie, 9 dotted tie, 10 cable, 11 wide rib, 12 waffle, 13 seed stitch, 14 garter ridges, 15 windowpane check
 function toonMat(name, mode = 0, vertexColors = false, key = '') {
   const P = PAL[key] || {}, ov = P.mat && P.mat[name];
   const t = ov ? [...ov, ...(TOON[name] || [0, 0, 0, .60, .20]).slice(3)] : TOON[name], f = FLAT[name] || (name === 'Iris_v14' ? srgb(52,78,98) : undefined);
