@@ -347,7 +347,7 @@ void main(){
     float line = smoothstep(0.30, 0.42, fract(sx)) * (1.0 - smoothstep(0.58, 0.70, fract(sx)));
     col = mix(col, col * 0.62, line * dash * 0.85);
     #ifdef USE_COLOR
-    col = mix(col, col * 0.38, smoothstep(0.3, 0.75, vColor.r) * 0.75);
+    col = mix(col, col * 0.5, smoothstep(0.3, 0.75, vColor.r) * 0.45);
     #endif
   }
   gl_FragColor = vec4(col, 1.0);
