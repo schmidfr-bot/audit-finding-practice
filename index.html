@@ -248,7 +248,7 @@ PAL.nina2.mat.Skin_Face_F = [[228,176,140],[186,130,98],[124,82,64]];
 PAL.jess2 = JSON.parse(JSON.stringify(PAL.jess));
 Object.assign(PAL.jess2.mat, {"Skin_Face_F":[[224,170,134],[184,126,94],[124,82,62]], "Top_F":[[64,70,84],[44,48,58],[28,30,37]], HairF:[[58,38,30],[40,26,21],[24,16,13]], HairF_Hi:[[120,82,58],[84,57,40],[50,34,24]], HairF_Lo:[[42,28,22],[29,20,15],[17,12,9]], HairF_Deep:[[26,17,14],[18,12,10],[11,7,6]], Brow_F:[[44,30,24],[30,21,16],[19,13,10]]});
 const LIPS = { lipTint: [.66,.14,.17], lipTintSh: [.46,.09,.12], lipTintK: .45 };   // a touch of red on the women's lips
-for (const k of (new URLSearchParams(location.search).get('lips') || 'jess2,nina2,rachel2,linda2,linda3').split(',')) if (PAL[k]) PAL[k].paint = Object.assign({}, PAL[k].paint, LIPS);
+for (const k of (new URLSearchParams(location.search).get('lips') || 'jess2').split(',')) if (PAL[k]) PAL[k].paint = Object.assign({}, PAL[k].paint, LIPS);
 const FLAT = {
   Ink_Line: lin(0.022,0.018,0.022), MouthInside: lin(0.09,0.025,0.03), Teeth: lin(0.78,0.74,0.66),
   BadgeBand: srgb(22,40,108), Txt_White: srgb(250,250,250), Txt_Dark: srgb(30,30,36),
@@ -284,7 +284,7 @@ void main(){
 const FRAG = `
 uniform vec3 uBase, uShadow, uDeep, uL0, uL1, uL2, uE; uniform float uT1, uT2, uMode, uPol;
 uniform vec3 uIrisC; uniform vec3 cTop, cLow, cRing, cPupil;
-uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh, uLip, uLipSh, uLipTint, uLipTintSh; uniform float uStubK, uLipK, uLipTintK;
+uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh, uLip, uLipSh, uLipTint, uLipTintSh; uniform float uStubK, uLipK, uLipTintK, uLipOn;
 varying vec3 vN; varying vec3 vW;
 #include <color_pars_fragment>
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
@@ -305,9 +305,9 @@ void main(){
     if (uMode > 0.5 && uMode < 1.5) {   // skin paint: stubble / bags / ruddy nose
       vec3 p = vColor.rgb;
       base = mix(base, uStub, p.r*uStubK); base = mix(base, uLip, p.g*uLipK); float lipM = 1.0 - smoothstep(1.578, 1.585, vW.y);   // the blue paint channel covers cheeks and lips; below the nose it is the lips
-      float lipW = smoothstep(.45, .85, p.b);   // only the core of the lip paint, so the tint stays inside the lips
-      base = mix(base, mix(uBlush, uLipTint, lipM), mix(p.b*.35, max(p.b*.35, lipW*uLipTintK), lipM));
-      sh = mix(sh, uStubSh, p.r*uStubK); sh = mix(sh, uLipSh, p.g*uLipK); sh = mix(sh, mix(uBlushSh, uLipTintSh, lipM), mix(p.b*.3, max(p.b*.3, lipW*uLipTintK), lipM));
+      float lipW = smoothstep(.74, .845, p.b);   // only the core of the lip paint, so the tint stays inside the lips
+      base = mix(base, mix(uBlush, uLipTint, lipM), mix(p.b*.35, mix(p.b*.35, lipW*uLipTintK, uLipOn), lipM));
+      sh = mix(sh, uStubSh, p.r*uStubK); sh = mix(sh, uLipSh, p.g*uLipK); sh = mix(sh, mix(uBlushSh, uLipTintSh, lipM), mix(p.b*.3, mix(p.b*.3, lipW*uLipTintK, uLipOn), lipM));
     }
     #endif
     if (uPol > 0.5) {
@@ -355,7 +355,7 @@ function toonMat(name, mode = 0, vertexColors = false, key = '') {
       uIrisC: { value: new THREE.Vector3() },
       cTop: { value: iris[0] }, cLow: { value: iris[1] }, cRing: { value: iris[2] }, cPupil: { value: srgb(10,10,14) },
       uStub: { value: v3(pt.stub, [.47,.42,.42]) }, uStubSh: { value: v3(pt.stubSh, [.30,.26,.28]) }, uDot: { value: v3(pt.dot, [.16,.13,.14]) },
-      uLipTint: { value: v3(pt.lipTint, pt.blush || [.80,.42,.36]) }, uLipTintSh: { value: v3(pt.lipTintSh, pt.blushSh || [.55,.25,.22]) }, uLipTintK: { value: pt.lipTintK ?? .35 },
+      uLipTint: { value: v3(pt.lipTint, pt.blush || [.80,.42,.36]) }, uLipTintSh: { value: v3(pt.lipTintSh, pt.blushSh || [.55,.25,.22]) }, uLipTintK: { value: pt.lipTintK ?? .35 }, uLipOn: { value: pt.lipTint ? 1 : 0 },
       uLip: { value: new THREE.Vector3(...(pt.lip || [.55,.36,.38])) }, uLipSh: { value: new THREE.Vector3(...(pt.lipSh || [.33,.20,.25])) }, uLipK: { value: pt.lipK ?? .6 },
       uBlush: { value: v3(pt.blush, [.80,.42,.36]) }, uBlushSh: { value: v3(pt.blushSh, [.55,.25,.22]) }, uStubK: { value: pt.k ?? .22 },
     },
