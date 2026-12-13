@@ -30,6 +30,19 @@ body{margin:0;background:var(--light);color:var(--text);font:16px/1.5 Roboto,sys
 .cap small{display:block;font:400 13px/1.3 Roboto,sans-serif;color:var(--gray)}
 .bubble{position:absolute;z-index:3;right:14px;bottom:26px;left:30%;max-height:40%;overflow:auto;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px rgba(15,32,108,.15);padding:8px 14px;font:400 15px/1.4 Roboto,sans-serif;display:none}
 .bubble.on{display:block}
+.panel .bubble.fb,.panel.sheet-on .bubble.fb{left:auto;right:14px}
+.bubble.fb{top:14px;bottom:14px;left:auto;right:14px;width:min(56%,400px);max-height:none;border-radius:8px;padding:0;border-top:3px solid var(--violet);z-index:4}
+.panel.fb-on .sheet{display:none}
+.panel.fb-on canvas{transform:translateX(-21%)}
+.bubble.fb .fbh{background:var(--navy);color:#fff;font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:8px 14px}
+.bubble.fb .fbr{padding:7px 14px;border-bottom:1px solid var(--line)}
+.bubble.fb dt{font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--blue)}
+.bubble.fb dd{margin:2px 0 0;font:400 14px/1.4 Roboto,sans-serif}
+.bubble.fb .try{background:#F3EEFF}
+.bubble.fb .try dt{color:var(--violet)}
+.bubble.fb .try dd{font-weight:500;color:var(--navy)}
+.bubble.fb .fbt{margin:0;padding:8px 14px;font:400 13px/1.4 Roboto,sans-serif;color:var(--gray);font-style:italic}
+@media(max-width:600px){.panel .bubble.fb,.panel.sheet-on .bubble.fb{left:14px;right:14px;top:64px;width:auto}.panel.fb-on canvas{transform:none}}
 .bubble.cue{background:#EEF1FC;border:1px dashed var(--blue);color:var(--navy)}
 .bubble.cue b{color:var(--blue)}
 .coach{position:absolute;z-index:3;left:14px;top:14px;display:none;align-items:center;gap:10px;background:var(--navy);color:#fff;border-radius:6px;padding:7px 12px;font:700 15px/1.2 Roboto,sans-serif;box-shadow:0 2px 8px rgba(15,32,108,.25)}
@@ -732,6 +745,7 @@ function setPersona(p) {
   markSeen(p);
   persona = PERSONAS[p] ? p : 'coach'; showCoach();
   if (p === 'coach') { setCaption(p); return; }
+  hideFeedback();
   if (p !== lastClient) { lastClient = p; setTimeout(showCue, 0); }
   if (!titleEl.classList.contains('off')) { showTitle(false); setCaption(persona); swapTo(persona); return; }
   if (onStage === null || onStage === persona) { swapTo(persona); setCaption(persona); return; }
@@ -780,6 +794,26 @@ const FINDINGS = {
 const sheetEl = document.getElementById('sheet'), sheetBtn = document.getElementById('sheetBtn');
 let sheetFor = null;
 function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+// coach feedback arrives as labeled parts ("Overall: ... Strength: ..."); show it as a structured card instead of a text block
+const FB_LABELS = ['Overall', 'Strength', 'To work on', 'Behind the scenes', 'Try saying', 'Next time'];
+const FB_RE = new RegExp('(?:^|\\s)(' + FB_LABELS.join('|') + '):\\s*', 'g');
+function showFeedback(text) {
+  const parts = []; let m, last = null;
+  FB_RE.lastIndex = 0;
+  while ((m = FB_RE.exec(text))) { if (last) last.body = text.slice(last.end, m.index); last = { label: m[1], end: FB_RE.lastIndex }; parts.push(last); }
+  if (parts.length < 3) return false;
+  last.body = text.slice(last.end);
+  let tail = '';
+  const t = last.body.search(/\b(Tap a question|Any questions|Ask me anything)/i);
+  if (t > 0) { tail = last.body.slice(t); last.body = last.body.slice(0, t); }
+  bubble.innerHTML = '<div class="fbh">Coach feedback</div>' + parts.map(p =>
+    `<div class="fbr${p.label === 'Try saying' ? ' try' : ''}"><dt>${esc(p.label)}</dt><dd>${esc(p.body.trim())}</dd></div>`).join('') +
+    (tail ? `<p class="fbt">${esc(tail.trim())}</p>` : '');
+  bubble.classList.add('fb'); panelEl.classList.add('fb-on');
+  return true;
+}
+function hideFeedback() { bubble.classList.remove('fb'); panelEl.classList.remove('fb-on'); }
+const panelEl = document.getElementById('panel');
 function showSheet(on) { sheetEl.classList.toggle('on', on); document.getElementById('panel').classList.toggle('sheet-on', on); sheetBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 function setFinding(p) {
   const f = FINDINGS[p]; if (!f || p === sheetFor) return;
@@ -845,7 +879,7 @@ goBtn.addEventListener('click', async () => {
         show_followups: ({ persona }) => { showFollowups(persona); return 'ok'; },
       },
       onConnect: () => { live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then open the meeting.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
-      onDisconnect: () => { conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
+      onDisconnect: () => { conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); hideFeedback(); showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
       onError: (m) => { statusEl.textContent = 'Error: ' + (typeof m === 'string' ? m : 'connection problem'); },
       onModeChange: ({ mode }) => { speaking = mode === 'speaking'; statusEl.textContent = speaking ? 'Speaking…' : 'Listening…'; },
       onAudioAlignmentPlayback: ({ alignment }) => {
@@ -860,7 +894,7 @@ goBtn.addEventListener('click', async () => {
           addSegments(message);
           // strip voice tags like <Paul>...</Paul> so the attendee's name never shows on screen
           const clean = message.replace(/<\/?[A-Za-z][\w-]*>/g, '').replace(/\[[^\]]{1,30}\]/g, '').replace(/\*[^*]{1,30}\*/g, '').replace(/\s+/g, ' ').trim();
-          if (clean) { bubble.classList.remove('cue'); bubble.textContent = clean; bubble.classList.add('on'); }
+          if (clean) { bubble.classList.remove('cue'); if (!showFeedback(clean)) { hideFeedback(); bubble.textContent = clean; } bubble.classList.add('on'); }
         }
       },
     });
@@ -921,7 +955,7 @@ $('file').addEventListener('change', async (ev) => {
 // offline stepping for recording test clips
 async function recordPrep() { showTitle(false); lineEnv = await loadLine(); manualClock = 0; startLine(0); }
 function recordStep(ms) { manualClock += ms; step(performance.now(), ms / 1000); }
-window.__dale = { loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
+window.__dale = { showFeedback, hideFeedback, loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
 }
 </script>
 </body>
