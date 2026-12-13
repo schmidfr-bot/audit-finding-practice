@@ -440,6 +440,7 @@ function prepModel(gltf, key) {
 }
 // which model each persona uses
 // reused from the DCPA26 pilot until the audit cast has its own models
+for (const [k, f] of [['dale3', 'dale2'], ['marcus4', 'marcus3'], ['linda4', 'linda3']]) PAL[k] = JSON.parse(JSON.stringify(PAL[f]));   // same people with glass in their glasses
 // the wider cast: twelve more people, each built from an existing character's parts and colours with changes
 const tone3 = (c, m = .70, d = .42) => [c, c.map(v => Math.round(v * m)), c.map(v => Math.round(v * d))];
 const skin3 = c => [c, [c[0] * .80, c[1] * .72, c[2] * .70].map(Math.round), [c[0] * .52, c[1] * .44, c[2] * .43].map(Math.round)];
@@ -465,7 +466,7 @@ for (const [k, c] of Object.entries(CAST2)) {
   if (c.hair) Object.assign(p.mat, hair4(c.hair, c.f));
   Object.assign(p.mat, c.mat); p.paint = Object.assign({}, p.paint, c.paint, c.lips);
 }
-const CHAR_OF = { controller: 'nina2', cfo: 'paul2', owner: 'dale2', staff: 'jess2', committee: 'rachel2' };
+const CHAR_OF = { controller: 'nina2', cfo: 'paul2', owner: 'dale3', staff: 'jess2', committee: 'rachel2' };
 // test of the new cast: ?new=1 plays the owner with M3 (Blender Studio Snow based, in a suit); without it the page is unchanged
 const NEW_CAST = new URLSearchParams(location.search).get('new') === '1';
 if (NEW_CAST) CHAR_OF.owner = 'm3';
