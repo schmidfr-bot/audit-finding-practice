@@ -488,8 +488,8 @@ const CAST2 = {
   tasha:  { from: 'jess',   f: 1, skin: [128,84,60],   hair: [34,28,28],    brow: [28,22,22],    iris: [[70,44,26],[28,18,10]],    mat: { Top_F: tone3([198,152,58]) }, lips: { lipTint: [.42,.10,.14], lipTintSh: [.28,.06,.09], lipTintK: .40 } },
   sofia:  { from: 'rachel', f: 1, skin: [214,160,122], hair: [112,64,42],   brow: [78,46,32],    iris: [[104,96,52],[52,48,24]],   mat: { Top_F: tone3([214,108,88]) }, lips: { lipTint: [.74,.24,.16], lipTintSh: [.52,.15,.10], lipTintK: .32 } },
 };
-// Grace with a silk scarf (test)
-CAST2.grace2 = Object.assign({}, CAST2.grace, { mat: Object.assign({}, CAST2.grace.mat, { Glasses_M: [[186,138,52],[132,90,30],[76,50,18]] }), lips: { lipTint: [.70,.22,.22], lipTintSh: [.50,.14,.15], lipTintK: .25 }, hi: [.92, 1, .52], soft: .4 });   // gold rims: bright, mid and deep gold so they catch the light
+// Grace: gold rims, light lip tint, extra skin tones on the lit side, gentler face shadow
+CAST2.grace = Object.assign({}, CAST2.grace, { mat: Object.assign({}, CAST2.grace.mat, { Glasses_M: [[186,138,52],[132,90,30],[76,50,18]] }), lips: { lipTint: [.70,.22,.22], lipTintSh: [.50,.14,.15], lipTintK: .25 }, hi: [.92, 1, .52], soft: .4 });   // gold rims: bright, mid and deep gold so they catch the light
 for (const [k, c] of Object.entries(CAST2)) {
   const p = PAL[k] = JSON.parse(JSON.stringify(PAL[c.from]));
   p.mat[c.f ? 'Skin_Face_F' : 'Skin_Face'] = skin3(c.skin); p.mat[c.f ? 'Brow_F' : 'Brow'] = tone3(c.brow); p.iris = c.iris;
