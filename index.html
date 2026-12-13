@@ -423,6 +423,10 @@ function prepModel(gltf, key) {
       m.material = new THREE.MeshBasicMaterial({ color: g ? 0xffffff : 0xcfe0f2, transparent: true, opacity: g ? .30 : .16, depthWrite: false, side: THREE.DoubleSide });
       m.renderOrder = g ? 5 : 4; continue;
     }
+    if (mname === 'Shade_M' || mname === 'Shade2_M') {   // soft cast shadow under an accessory (e.g. a scarf on a top)
+      m.material = new THREE.MeshBasicMaterial({ color: 0x0a1418, transparent: true, opacity: mname === 'Shade_M' ? .30 : .14, depthWrite: false, side: THREE.DoubleSide });
+      m.renderOrder = 3; continue;
+    }
     const node = m.parent && !m.parent.isScene && m.parent.userData?.outline !== undefined ? m.parent : m;
     const push = node.userData?.outline || 0;
     const mode = mname.startsWith('Skin_Face') ? 1 : mname === 'EyeWhite' ? 2 : mname === 'Iris_v14' ? 3 : 0;
