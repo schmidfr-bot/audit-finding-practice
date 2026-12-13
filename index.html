@@ -239,6 +239,8 @@ const PAL = {"linda":{"mat":{"Skin_Face_F":[[200,142,104],[152,98,70],[98,60,44]
 // v2 cast (Frank, 2026-12-12): smoother clothing shading for everyone, earrings for the women, a touch warmer skin for Nina. Originals stay in chars/.
 for (const k of ['nina', 'rachel', 'paul', 'dale', 'marcus', 'kyle', 'linda']) PAL[k + '2'] = JSON.parse(JSON.stringify(PAL[k]));   // marcus2, kyle2 and linda2 are ready for future scenarios
 PAL.kyle3 = JSON.parse(JSON.stringify(PAL.kyle));   // Kyle with a turtleneck
+PAL.kyle4 = JSON.parse(JSON.stringify(PAL.kyle)); PAL.kyle4.paint = { stub: [.56,.36,.17], stubSh: [.40,.24,.10], dot: [.34,.21,.09], k: 2.8 };   // test: short full beard
+PAL.kyle5 = JSON.parse(JSON.stringify(PAL.kyle4)); PAL.kyle5.mat.Mustache_M = [[150,112,68],[104,78,47],[64,48,29]];   // test: beard plus mustache
 PAL.linda3 = JSON.parse(JSON.stringify(PAL.linda)); PAL.linda3.mat.Coat_v1 = [[52,64,104],[36,45,74],[22,28,46]]; PAL.linda3.mat.Top_F = [[236,232,224],[190,184,174],[130,124,116]];   // Linda in a blazer
 PAL.marcus3 = JSON.parse(JSON.stringify(PAL.marcus));   // Marcus with broader shoulders
 PAL.paul2.mat.Tie_v3 = [[36,52,96],[25,36,67],[16,22,42]];   // Paul: his own hair mirrored (part on the other side) and taller, navy tie
@@ -305,10 +307,10 @@ void main(){
     #ifdef USE_COLOR
     if (uMode > 0.5 && uMode < 1.5) {   // skin paint: stubble / bags / ruddy nose
       vec3 p = vColor.rgb;
-      base = mix(base, uStub, p.r*uStubK); base = mix(base, uLip, p.g*uLipK); float lipM = 1.0 - smoothstep(1.578, 1.585, vW.y);   // the blue paint channel covers cheeks and lips; below the nose it is the lips
+      base = mix(base, uStub, min(p.r*uStubK, 1.)); base = mix(base, uLip, p.g*uLipK); float lipM = 1.0 - smoothstep(1.578, 1.585, vW.y);   // the blue paint channel covers cheeks and lips; below the nose it is the lips
       float lipW = smoothstep(.5, .82, p.b) * (1.0 - smoothstep(.014, .030, abs(vW.x)));   // fade toward the mouth corners   // only the core of the lip paint, so the tint stays inside the lips
       base = mix(base, mix(uBlush, uLipTint, lipM), mix(p.b*.35, mix(p.b*.35, lipW*uLipTintK, uLipOn), lipM));
-      sh = mix(sh, uStubSh, p.r*uStubK); sh = mix(sh, uLipSh, p.g*uLipK); sh = mix(sh, mix(uBlushSh, uLipTintSh, lipM), mix(p.b*.3, mix(p.b*.3, lipW*uLipTintK, uLipOn), lipM));
+      sh = mix(sh, uStubSh, min(p.r*uStubK, 1.)); sh = mix(sh, uLipSh, p.g*uLipK); sh = mix(sh, mix(uBlushSh, uLipTintSh, lipM), mix(p.b*.3, mix(p.b*.3, lipW*uLipTintK, uLipOn), lipM));
     }
     #endif
     if (uPol > 0.5) {
