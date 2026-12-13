@@ -292,7 +292,7 @@ void main(){
 const FRAG = `
 uniform vec3 uBase, uShadow, uDeep, uL0, uL1, uL2, uE; uniform float uT1, uT2, uMode, uPol;
 uniform vec3 uIrisC; uniform vec3 cTop, cLow, cRing, cPupil;
-uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh, uLip, uLipSh, uLipTint, uLipTintSh; uniform float uStubK, uLipK, uLipTintK, uLipOn; uniform float uHatch, uFleck, uPrint, uHiT, uHiK;
+uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh, uLip, uLipSh, uLipTint, uLipTintSh; uniform float uStubK, uLipK, uLipTintK, uLipOn; uniform float uHatch, uFleck, uPrint, uHiT, uHiK, uHiS;
 varying vec3 vN; varying vec3 vW;
 #include <color_pars_fragment>
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
@@ -323,10 +323,14 @@ void main(){
       float w1 = max(fwidth(lum) * 1.5, 0.012);
       col = mix(sh, base, smoothstep(uT1 - w1, uT1 + w1, lum));
       col = mix(uDeep, col, smoothstep(uT2 - w1, uT2 + w1, lum));
-      if (uHiK > 0.) col = mix(col, min(col * vec3(1.07, 1.05, 1.02) + vec3(.030, .022, .012), vec3(1.)), uHiK * smoothstep(uHiT - w1, uHiT + w1, lum));   // optional fourth tone: a soft lighter area on the side facing the key light
       // warm key, slightly cool shadows
       float lit = smoothstep(uT1 - w1, uT1 + w1, lum);
       col *= mix(vec3(0.97, 0.985, 1.03), vec3(1.025, 1.0, 0.975), lit);
+      if (uHiK > 0.) {   // optional extra skin tones on the lit side: a soft mid tone where the face turns away from the camera, and a lighter area facing the key light
+        float turn = 1.0 - smoothstep(uHiS - .14, uHiS + .14, max(dot(n, normalize(cameraPosition - vW)), 0.));
+        col = mix(col, mix(base, sh, .55), uHiK * turn * lit);
+        col = mix(col, min(col * vec3(1.07, 1.05, 1.02) + vec3(.030, .022, .012), vec3(1.)), uHiK * smoothstep(uHiT - w1, uHiT + w1, lum));
+      }
       // soft rim light from behind: separates the figure from the backdrop
       vec3 v = normalize(cameraPosition - vW);
       float rim = smoothstep(0.7, 0.97, 1.0 - max(dot(n, v), 0.0)) * smoothstep(-0.2, 0.6, dot(n, normalize(vec3(0.6, 0.5, -0.6))));   // only at true silhouettes, so seams don't sparkle
@@ -389,7 +393,7 @@ function toonMat(name, mode = 0, vertexColors = false, key = '') {
       uIrisC: { value: new THREE.Vector3() },
       cTop: { value: iris[0] }, cLow: { value: iris[1] }, cRing: { value: iris[2] }, cPupil: { value: srgb(10,10,14) },
       uStub: { value: v3(pt.stub, [.47,.42,.42]) }, uStubSh: { value: v3(pt.stubSh, [.30,.26,.28]) }, uDot: { value: v3(pt.dot, [.16,.13,.14]) },
-      uLipTint: { value: v3(pt.lipTint, pt.blush || [.80,.42,.36]) }, uLipTintSh: { value: v3(pt.lipTintSh, pt.blushSh || [.55,.25,.22]) }, uHatch: { value: name === 'Beard_M' ? 1 : 0 }, uFleck: { value: /^Hair/.test(name) ? (P.fleck || 0) : 0 }, uPrint: { value: name === 'Scarf_M' ? 1 : 0 }, uHiT: { value: P.hi ? P.hi[0] : 9 }, uHiK: { value: P.hi && /^Skin/.test(name) ? P.hi[1] : 0 }, uLipTintK: { value: pt.lipTintK ?? .35 }, uLipOn: { value: pt.lipTint ? 1 : 0 },
+      uLipTint: { value: v3(pt.lipTint, pt.blush || [.80,.42,.36]) }, uLipTintSh: { value: v3(pt.lipTintSh, pt.blushSh || [.55,.25,.22]) }, uHatch: { value: name === 'Beard_M' ? 1 : 0 }, uFleck: { value: /^Hair/.test(name) ? (P.fleck || 0) : 0 }, uPrint: { value: name === 'Scarf_M' ? 1 : 0 }, uHiT: { value: P.hi ? P.hi[0] : 9 }, uHiS: { value: P.hi && P.hi[2] !== undefined ? P.hi[2] : -1 }, uHiK: { value: P.hi && /^Skin/.test(name) ? P.hi[1] : 0 }, uLipTintK: { value: pt.lipTintK ?? .35 }, uLipOn: { value: pt.lipTint ? 1 : 0 },
       uLip: { value: new THREE.Vector3(...(pt.lip || [.55,.36,.38])) }, uLipSh: { value: new THREE.Vector3(...(pt.lipSh || [.33,.20,.25])) }, uLipK: { value: pt.lipK ?? .6 },
       uBlush: { value: v3(pt.blush, [.80,.42,.36]) }, uBlushSh: { value: v3(pt.blushSh, [.55,.25,.22]) }, uStubK: { value: pt.k ?? .22 },
     },
@@ -485,7 +489,7 @@ const CAST2 = {
   sofia:  { from: 'rachel', f: 1, skin: [214,160,122], hair: [112,64,42],   brow: [78,46,32],    iris: [[104,96,52],[52,48,24]],   mat: { Top_F: tone3([214,108,88]) }, lips: { lipTint: [.74,.24,.16], lipTintSh: [.52,.15,.10], lipTintK: .32 } },
 };
 // Grace with a silk scarf (test)
-CAST2.grace2 = Object.assign({}, CAST2.grace, { mat: Object.assign({}, CAST2.grace.mat, { Glasses_M: [[186,138,52],[132,90,30],[76,50,18]] }), lips: { lipTint: [.70,.22,.22], lipTintSh: [.50,.14,.15], lipTintK: .25 }, hi: [.80, 1] });   // gold rims: bright, mid and deep gold so they catch the light
+CAST2.grace2 = Object.assign({}, CAST2.grace, { mat: Object.assign({}, CAST2.grace.mat, { Glasses_M: [[186,138,52],[132,90,30],[76,50,18]] }), lips: { lipTint: [.70,.22,.22], lipTintSh: [.50,.14,.15], lipTintK: .25 }, hi: [.92, 1, .52] });   // gold rims: bright, mid and deep gold so they catch the light
 for (const [k, c] of Object.entries(CAST2)) {
   const p = PAL[k] = JSON.parse(JSON.stringify(PAL[c.from]));
   p.mat[c.f ? 'Skin_Face_F' : 'Skin_Face'] = skin3(c.skin); p.mat[c.f ? 'Brow_F' : 'Brow'] = tone3(c.brow); p.iris = c.iris;
