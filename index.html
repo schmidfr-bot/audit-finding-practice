@@ -305,7 +305,7 @@ void main(){
     if (uMode > 0.5 && uMode < 1.5) {   // skin paint: stubble / bags / ruddy nose
       vec3 p = vColor.rgb;
       base = mix(base, uStub, p.r*uStubK); base = mix(base, uLip, p.g*uLipK); float lipM = 1.0 - smoothstep(1.578, 1.585, vW.y);   // the blue paint channel covers cheeks and lips; below the nose it is the lips
-      float lipW = smoothstep(.5, .82, p.b);   // only the core of the lip paint, so the tint stays inside the lips
+      float lipW = smoothstep(.5, .82, p.b) * (1.0 - smoothstep(.014, .030, abs(vW.x)));   // fade toward the mouth corners   // only the core of the lip paint, so the tint stays inside the lips
       base = mix(base, mix(uBlush, uLipTint, lipM), mix(p.b*.35, mix(p.b*.35, lipW*uLipTintK, uLipOn), lipM));
       sh = mix(sh, uStubSh, p.r*uStubK); sh = mix(sh, uLipSh, p.g*uLipK); sh = mix(sh, mix(uBlushSh, uLipTintSh, lipM), mix(p.b*.3, mix(p.b*.3, lipW*uLipTintK, uLipOn), lipM));
     }
