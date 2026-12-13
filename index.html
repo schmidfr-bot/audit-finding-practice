@@ -25,7 +25,7 @@ body{margin:0;background:var(--light);color:var(--text);font:16px/1.5 Roboto,sys
 .wrap{width:min(100%,760px);flex:1;display:flex;flex-direction:column;padding:16px;gap:14px}
 .panel{position:relative;flex:1;min-height:420px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 10px rgba(15,32,108,.12);overflow:hidden}
 .panel canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.panel::after{content:'';position:absolute;z-index:1;left:0;right:0;bottom:0;height:16%;background:linear-gradient(to bottom,rgba(228,233,244,0),var(--bg) 85%);pointer-events:none}
+.panel::after{content:'';position:absolute;z-index:1;left:0;right:0;bottom:0;height:22%;background:linear-gradient(to bottom,rgba(233,235,238,0),#E9EBEE 62%);pointer-events:none}
 .cap{display:none;position:absolute;left:14px;top:14px;max-width:70%;background:#fff;color:var(--navy);border-left:4px solid var(--blue);border-radius:4px;box-shadow:0 1px 4px rgba(15,32,108,.15);padding:6px 12px 7px;font:700 15px/1.25 Roboto,sans-serif}
 .cap small{display:block;font:400 13px/1.3 Roboto,sans-serif;color:var(--gray)}
 .bubble{position:absolute;z-index:3;right:14px;bottom:26px;left:30%;max-height:40%;overflow:auto;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px rgba(15,32,108,.15);padding:8px 14px;font:400 15px/1.4 Roboto,sans-serif;display:none}
@@ -173,7 +173,15 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 panel.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#E4E9F4');
+const BG_FLAT = new THREE.Color('#E9EBEE'); let BG_STUDIO = null;
+scene.background = BG_FLAT;   // light grey studio (Frank, Dec 2026)
+{   // soft studio backdrop: brighter behind the head, gentle falloff to the edges
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512; const g = cv.getContext('2d');
+  const lg = g.createLinearGradient(0, 0, 0, 512); lg.addColorStop(0, '#E4E7EB'); lg.addColorStop(1, '#E9EBEE'); g.fillStyle = lg; g.fillRect(0, 0, 512, 512);
+  const rg = g.createRadialGradient(256, 190, 20, 256, 230, 330); rg.addColorStop(0, 'rgba(255,255,255,0.85)'); rg.addColorStop(0.55, 'rgba(255,255,255,0.25)'); rg.addColorStop(1, 'rgba(206,211,218,0.55)');
+  g.fillStyle = rg; g.fillRect(0, 0, 512, 512);
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; BG_STUDIO = tx;
+}
 // lights only reach the new Blender Studio based cast (W_ materials); the comic-ink cast ignores them
 { scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x4a3f3a, 1.1));
   const key = new THREE.DirectionalLight(0xfff1e0, 2.4); key.position.set(-1.2, 2.2, 2.0); scene.add(key);
@@ -223,16 +231,29 @@ const TOON = {
   Glasses_M:  [[40,36,40],[28,25,28],[17,15,17], .60, .20],
   Mustache_M: [[122,106,94],[85,74,65],[53,46,41], .60, .20],
   Rib_M:      [[120,120,120],[84,84,84],[52,52,52], .60, .20],
+  Barrette_M: [[226,190,110],[176,138,70],[110,82,40], .45, .15],
+  Silver_M:   [[236,238,242],[178,182,190],[116,120,128], .45, .15],
 };
 // each attendee's own colours: material overrides, iris colours and skin-paint tints (match the Blender files)
 const PAL = {"linda":{"mat":{"Skin_Face_F":[[200,142,104],[152,98,70],[98,60,44]],"HairF":[[56,40,34],[39,28,23],[23,16,14]],"HairF_Hi":[[104,76,62],[72,53,43],[43,31,26]],"HairF_Lo":[[40,29,25],[28,20,17],[16,12,10]],"HairF_Deep":[[25,18,16],[17,12,11],[10,7,6]],"Brow_F":[[44,31,27],[30,21,18],[19,13,11]],"Top_F":[[52,66,108],[36,46,75],[22,29,47]],"Glasses_M":[[58,40,34],[40,28,23],[25,17,14]]},"iris":[[92,58,34],[40,24,14]]},"nina":{"mat":{"Skin_Face_F":[[232,184,152],[190,136,108],[126,84,66]],"HairF":[[150,72,40],[105,50,28],[63,30,16]],"HairF_Hi":[[198,112,62],[138,78,43],[83,47,26]],"HairF_Lo":[[112,52,30],[78,36,21],[47,21,12]],"HairF_Deep":[[72,32,20],[50,22,14],[30,13,8]],"Brow_F":[[118,62,40],[82,43,28],[51,27,17]],"Top_F":[[46,96,70],[32,67,49],[20,42,30]]},"iris":[[88,128,82],[38,66,40]]},"rachel":{"mat":{"Skin_Face_F":[[178,120,86],[136,86,60],[88,54,40]],"HairF":[[66,44,34],[46,30,23],[27,18,14]],"HairF_Hi":[[146,100,64],[102,70,44],[61,42,26]],"HairF_Lo":[[48,32,26],[33,22,18],[20,13,10]],"HairF_Deep":[[28,19,16],[19,13,11],[11,7,6]],"Brow_F":[[44,30,24],[30,21,16],[19,13,10]],"Top_F":[[122,38,52],[85,26,36],[53,16,22]]},"iris":[[84,52,30],[36,22,12]]},"jess":{"mat":{"Skin_Face_F":[[236,198,170],[196,150,124],[132,94,78]],"HairF":[[30,28,32],[21,19,22],[12,11,13]],"HairF_Hi":[[84,84,100],[58,58,70],[35,35,42]],"HairF_Lo":[[22,20,24],[15,14,16],[9,8,10]],"HairF_Deep":[[12,11,13],[8,7,9],[5,4,5]],"Brow_F":[[34,30,32],[23,21,22],[14,13,14]],"Top_F":[[116,156,198],[81,109,138],[51,68,87]]},"iris":[[70,46,30],[30,20,12]]},"paul":{"mat":{"Skin_Face":[[232,182,150],[182,122,92],[120,76,58]],"Hair":[[128,112,100],[89,78,70],[53,47,42]],"HairHi":[[178,166,156],[124,116,109],[74,69,65]],"HairLo":[[92,80,72],[64,56,50],[38,33,30]],"HairDeep":[[62,54,50],[43,37,35],[26,22,21]],"Brow":[[96,80,70],[67,56,49],[42,35,30]],"Coat_v1":[[74,78,88],[51,54,61],[32,34,38]],"Shirt_v2":[[232,234,238],[171,173,176],[111,112,114]],"Tie_v3":[[120,36,52],[84,25,36],[52,15,22]],"Mustache_M":[[122,106,94],[85,74,65],[53,46,41]]},"iris":[[110,84,50],[56,40,24]],"paint":{"stub":[0.2,0.165,0.145],"stubSh":[0.2,0.165,0.145],"dot":[0.2,0.165,0.145],"k":0.25}},"marcus":{"mat":{"Skin_Face":[[146,98,70],[106,66,46],[66,40,30]],"Hair":[[40,36,36],[28,25,25],[16,15,15]],"HairHi":[[76,70,70],[53,49,49],[31,29,29]],"HairLo":[[30,27,27],[21,18,18],[12,11,11]],"HairDeep":[[19,17,17],[13,11,11],[7,7,7]],"Brow":[[36,30,28],[25,21,19],[15,13,12]],"Shirt_v2":[[176,136,60],[123,95,42],[77,59,26]],"Rib_M":[[144,111,49],[100,77,34],[63,48,21]],"Glasses_M":[[30,28,30],[21,19,21],[13,12,13]]},"iris":[[70,46,28],[30,20,12]],"paint":{"stub":[0.03,0.024,0.022],"stubSh":[0.03,0.024,0.022],"dot":[0.01,0.008,0.008],"k":0.8,"blush":[0.26,0.09,0.06],"blushSh":[0.17,0.05,0.035]}},"kyle":{"mat":{"Skin_Face":[[238,194,164],[190,136,108],[126,84,66]],"Hair":[[176,136,84],[123,95,58],[73,57,35]],"HairHi":[[214,180,124],[149,125,86],[89,75,52]],"HairLo":[[134,100,60],[93,70,42],[56,42,25]],"HairDeep":[[92,66,40],[64,46,28],[38,27,16]],"Brow":[[140,104,66],[98,72,46],[61,45,29]],"Shirt_v2":[[46,62,104],[32,43,72],[20,27,45]],"Rib_M":[[37,50,85],[25,35,59],[16,22,37]]},"iris":[[92,128,150],[52,78,98]]},"dale":{"mat":{}}};
+// v2 cast (Frank, 2026-12-12): smoother clothing shading for everyone, earrings for the women, a touch warmer skin for Nina. Originals stay in chars/.
+for (const k of ['nina', 'rachel', 'paul', 'dale']) PAL[k + '2'] = JSON.parse(JSON.stringify(PAL[k]));
+PAL.paul2.mat.Tie_v3 = [[36,52,96],[25,36,67],[16,22,42]];   // Paul: his own hair mirrored (part on the other side) and taller, navy tie
+PAL.dale2.mat.Glasses_M = [[70,60,56],[48,41,38],[30,26,24]];   // Dale: brown glasses (Marcus's frames)
+PAL.nina2.mat.Skin_Face_F = [[228,176,140],[186,130,98],[124,82,64]];
+// Jess v2 (Frank, 2026-12-12): warmer skin, dark-brown updo with a gold barrette, charcoal turtleneck. The old jess.glb stays for reference.
+PAL.jess2 = JSON.parse(JSON.stringify(PAL.jess));
+Object.assign(PAL.jess2.mat, {"Skin_Face_F":[[224,170,134],[184,126,94],[124,82,62]], "Top_F":[[64,70,84],[44,48,58],[28,30,37]], HairF:[[58,38,30],[40,26,21],[24,16,13]], HairF_Hi:[[120,82,58],[84,57,40],[50,34,24]], HairF_Lo:[[42,28,22],[29,20,15],[17,12,9]], HairF_Deep:[[26,17,14],[18,12,10],[11,7,6]], Brow_F:[[44,30,24],[30,21,16],[19,13,10]]});
 const FLAT = {
   Ink_Line: lin(0.022,0.018,0.022), MouthInside: lin(0.09,0.025,0.03), Teeth: lin(0.78,0.74,0.66),
   BadgeBand: srgb(22,40,108), Txt_White: srgb(250,250,250), Txt_Dark: srgb(30,30,36),
 };
+// Polish (Frank, 2026-12-12, approved on Jess then rolled out to the cast): soft band edges, warm key / cool shadow, rim light, studio backdrop. ?polish=0 turns it off.
+const POLISH_ON = new URLSearchParams(location.search).get('polish') !== '0', POLISH_KEYS = { has: () => true };
 const INK = lin(0.022,0.018,0.022);
 // Blender sun directions converted to three's Y-up (x, z, -y); vectors point toward the light
-const L = [ [new THREE.Vector3(-0.8, 0.52, 0.3).normalize(), 3.6],
+// Key light (Frank, 2026-12-13: improve the lighting): moved toward the camera so the shadow sits on the far cheek and jaw, not down the middle of the face. ?polish=0 keeps the old side key.
+const L = [ [(new URLSearchParams(location.search).get('polish') === '0' ? new THREE.Vector3(-0.8, 0.52, 0.3) : new THREE.Vector3(-0.6, 0.5, 0.58)).normalize(), 3.6],
             [new THREE.Vector3(0.788, 0.21, 0.578).normalize(), 0.99],
             [new THREE.Vector3(-0.1, -0.796, 0.597).normalize(), 0.95] ];
 
@@ -256,7 +277,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = `
-uniform vec3 uBase, uShadow, uDeep, uL0, uL1, uL2, uE; uniform float uT1, uT2, uMode;
+uniform vec3 uBase, uShadow, uDeep, uL0, uL1, uL2, uE; uniform float uT1, uT2, uMode, uPol;
 uniform vec3 uIrisC; uniform vec3 cTop, cLow, cRing, cPupil;
 uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh; uniform float uStubK;
 varying vec3 vN; varying vec3 vW;
@@ -282,8 +303,22 @@ void main(){
       sh = mix(sh, uStubSh, p.r*uStubK); sh = mix(sh, vec3(.33,.20,.25), p.g*.6); sh = mix(sh, uBlushSh, p.b*.3);
     }
     #endif
-    col = lum > uT1 ? base : sh;
-    if (lum < uT2) col = uDeep;
+    if (uPol > 0.5) {
+      // soft, anti-aliased band edges instead of hard pixel steps
+      float w1 = max(fwidth(lum) * 1.5, 0.012);
+      col = mix(sh, base, smoothstep(uT1 - w1, uT1 + w1, lum));
+      col = mix(uDeep, col, smoothstep(uT2 - w1, uT2 + w1, lum));
+      // warm key, slightly cool shadows
+      float lit = smoothstep(uT1 - w1, uT1 + w1, lum);
+      col *= mix(vec3(0.97, 0.985, 1.03), vec3(1.025, 1.0, 0.975), lit);
+      // soft rim light from behind: separates the figure from the backdrop
+      vec3 v = normalize(cameraPosition - vW);
+      float rim = smoothstep(0.7, 0.97, 1.0 - max(dot(n, v), 0.0)) * smoothstep(-0.2, 0.6, dot(n, normalize(vec3(0.6, 0.5, -0.6))));   // only at true silhouettes, so seams don't sparkle
+      col = mix(col, vec3(1.0, 0.98, 0.95), rim * 0.32);
+    } else {
+      col = lum > uT1 ? base : sh;
+      if (lum < uT2) col = uDeep;
+    }
     #ifdef USE_COLOR
     if (uMode > 0.5 && uMode < 1.5) {
       vec3 q = vW * 893.0; vec3 c = floor(q); vec3 f = fract(q) - 0.5;
@@ -307,7 +342,7 @@ function toonMat(name, mode = 0, vertexColors = false, key = '') {
     vertexShader: VERT, fragmentShader: FRAG, vertexColors, side: THREE.FrontSide,
     uniforms: {
       uBase: { value: c[0] }, uShadow: { value: c[1] }, uDeep: { value: c[2] },
-      uT1: { value: t ? t[3] : -1 }, uT2: { value: t ? t[4] : -2 }, uMode: { value: mode }, uPush: { value: 0 },
+      uT1: { value: t ? t[3] : -1 }, uT2: { value: t ? (POLISH_ON && POLISH_KEYS.has(key) && name === 'Top_F' ? 0.02 : t[4]) : -2 }, uMode: { value: mode }, uPush: { value: 0 }, uPol: { value: POLISH_ON && POLISH_KEYS.has(key) ? 1 : 0 },
       uL0: { value: L[0][0] }, uL1: { value: L[1][0] }, uL2: { value: L[2][0] },
       uE: { value: new THREE.Vector3(L[0][1], L[1][1], L[2][1]) },
       uIrisC: { value: new THREE.Vector3() },
@@ -328,10 +363,12 @@ function outlineMat(push) {
 // ---------- load the characters (one model per attendee) ----------
 const rig = new THREE.Group(); scene.add(rig);
 const morphMeshes = [];
+const PARTS = {};   // per model: irises (for eye glances) and brows (for brow lifts)
 const neckPivot = new THREE.Vector3(0, 1.50, -0.03);
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);   // new-cast models are meshopt-compressed
 function prepModel(gltf, key) {
-  const holders = [];
+  const holders = [], parts = { irises: [], brows: [] }, eyeC = {};
+  gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse(o => { if (o.isMesh) holders.push(o); });
   for (const m of holders) {
     const mname = m.material?.name || '';
@@ -352,20 +389,29 @@ function prepModel(gltf, key) {
     // clean mouth shape draws over the lip gap; face ink then draws on top of it
     if (m.name.startsWith('X_MouthShape') || m.parent?.name?.startsWith('X_MouthShape')) { m.renderOrder = 1; m.material.depthWrite = false; m.material.side = THREE.DoubleSide; }
     if (m.name.startsWith('X_InkLines_Face') || m.parent?.name?.startsWith('X_InkLines_Face')) m.renderOrder = 2;
+    let o = null;
     if (push > 0 && mname !== 'MouthInside') {
-      const o = new THREE.Mesh(m.geometry, outlineMat(push));
+      o = new THREE.Mesh(m.geometry, outlineMat(push));
       if (m.morphTargetInfluences) o.morphTargetInfluences = m.morphTargetInfluences;
       o.morphTargetDictionary = m.morphTargetDictionary;
       m.parent.add(o); o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale);
     }
+    // eyes and brows, for gentle glances and brow lifts
+    const side = /_L$/.test(node.name) ? 'L' : /_R$/.test(node.name) ? 'R' : '';
+    if (mode === 2 && side) { const b = new THREE.Box3().setFromObject(m); eyeC[side] = b.getCenter(new THREE.Vector3()); }
+    if (mode === 3 && side) parts.irises.push({ m, side, local: m.geometry.boundingSphere.center.clone(), M0: m.matrix.clone() });
+    if (mname.startsWith('Brow')) parts.brows.push(...[m, o].filter(Boolean).map(x => ({ x, y0: x.position.y, z0: x.position.z })));
   }
+  for (const ir of parts.irises) { ir.c = eyeC[ir.side]; ir.m.matrixAutoUpdate = false; }
+  parts.irises = parts.irises.filter(ir => ir.c);
+  PARTS[key] = parts;
   gltf.scene.position.sub(neckPivot);
   rig.add(gltf.scene);
   return gltf.scene;
 }
 // which model each persona uses
 // reused from the DCPA26 pilot until the audit cast has its own models
-const CHAR_OF = { controller: 'nina', cfo: 'paul', owner: 'dale', staff: 'jess', committee: 'rachel' };
+const CHAR_OF = { controller: 'nina2', cfo: 'paul2', owner: 'dale2', staff: 'jess2', committee: 'rachel2' };
 // test of the new cast: ?new=1 plays the owner with M3 (Blender Studio Snow based, in a suit); without it the page is unchanged
 const NEW_CAST = new URLSearchParams(location.search).get('new') === '1';
 if (NEW_CAST) CHAR_OF.owner = 'm3';
@@ -376,11 +422,11 @@ function loadChar(key, onProgress) {
   return LOADING[key];
 }
 let shown = null;
-function showModel(key) { shown = key; for (const k in MODELS) MODELS[k].visible = k === key; }
+function showModel(key) { shown = key; for (const k in MODELS) MODELS[k].visible = k === key; scene.background = POLISH_ON && POLISH_KEYS.has(key) ? BG_STUDIO : BG_FLAT; }
 await loadChar(FIRST, e => { const el = $('load'); if (el && e.total) el.textContent = `Loading… ${Math.round(e.loaded / e.total * 100)}%`; });
 showModel(FIRST);
 // the other four load quietly in the background, one at a time
-(async () => { for (const k of ['nina', 'paul', 'jess', 'rachel', 'dale'].filter(k => k !== FIRST)) { try { await loadChar(k); if (shown === k) showModel(k); } catch (e) { console.warn('model', k, e); } } })();
+(async () => { for (const k of ['nina2', 'paul2', 'jess2', 'rachel2', 'dale2'].filter(k => k !== FIRST)) { try { await loadChar(k); if (shown === k) showModel(k); } catch (e) { console.warn('model', k, e); } } })();
 $('load').remove();
 rig.position.copy(neckPivot);
 resize();
@@ -595,12 +641,53 @@ function updateMouth(tClock, dt) {
   // ease toward the target: closures snap in fast, openings ease, releases relax
   for (const k of KEYS) {
     const cur = face[k], tgt = mtarget[k];
-    let rate = tgt > cur ? 20 : 13;               // quicker attack so short sounds reach their full shape
+    let rate = tgt > cur ? 16 : 11;               // quicker attack so short sounds reach their full shape
     if ((k === 'mouthPress' || k === 'mouthFV') && tgt > cur) rate = 28;
     if (k === 'jawOpen' && (mtarget.mouthPress > 0.5 || mtarget.mouthFV > 0.5)) rate = 24;
     if (e && e.v === 'rest' && tgt < cur) rate = 16;   // settle into pauses promptly
     face[k] = cur + (tgt - cur) * (1 - Math.exp(-dt * rate));
   }
+}
+
+// ---------- idle life: gentle eye glances, brow lifts, small nods (kept small and slow on purpose) ----------
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const gaze = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };     // eye angles in radians
+let brow = 0, browT = 0, nod = 0, talkLevel = 0, userLevel = 0;
+const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t = new THREE.Matrix4(), _e = new THREE.Euler();
+function readUserLevel() { if (conv) { try { return conv.getInputVolume(); } catch (e) {} } return 0; }
+function idleLife(now, dt, tb) {
+  const attendeeTalking = speaker !== 'coach' && level > 0.05 && (!!conv || !!testSrc);
+  // eyes: rest on the learner, now and then drift a little to the side and back
+  if (now > gaze.next) {
+    const away = Math.random() < (attendeeTalking ? 0.45 : 0.25);
+    gaze.tx = away ? (Math.random() < 0.5 ? -1 : 1) * (0.04 + Math.random() * 0.04) : (Math.random() - 0.5) * 0.02;
+    gaze.ty = away ? (Math.random() < 0.6 ? -0.03 : 0.015) * Math.random() : (Math.random() - 0.5) * 0.01;
+    gaze.next = now + (away ? 900 + Math.random() * 900 : 2200 + Math.random() * 3000);
+    if (away && Math.random() < 0.3 && blinkStart < 0) nextBlink = now;
+  }
+  const g = 1 - Math.exp(-dt * 6);                        // slow, soft eye moves
+  gaze.x += (gaze.tx - gaze.x) * g; gaze.y += (gaze.ty - gaze.y) * g;
+  const P = PARTS[shown];
+  if (P) {
+    for (const ir of P.irises) {
+      _e.set(-gaze.y, gaze.x, 0); _r.makeRotationFromEuler(_e);
+      _m.makeTranslation(ir.c.x, ir.c.y, ir.c.z).multiply(_r).multiply(_t.makeTranslation(-ir.c.x, -ir.c.y, -ir.c.z)).multiply(ir.M0);
+      ir.m.matrix.copy(_m); ir.m.matrixWorldNeedsUpdate = true;
+    }
+    talkLevel += ((attendeeTalking ? level : 0) - talkLevel) * (1 - Math.exp(-dt * 4));
+    browT = Math.max(browT - dt * 0.6, 0);
+    if (attendeeTalking && level > 0.6 && Math.random() < dt * 0.8) browT = 1;
+    brow += (Math.min(1, browT * 0.6 + talkLevel * 0.25) - brow) * (1 - Math.exp(-dt * 5));
+    for (const b of P.brows) { b.x.position.y = b.y0 + brow * 0.0018; b.x.position.z = b.z0 - brow * 0.0005; }
+  }
+  // head: small nods on emphasis, slow nods while the learner talks
+  const listenNod = !attendeeTalking && !!conv && speaker !== 'coach' ? 0.005 * Math.sin(tb * 2 * Math.PI / 2.8) * Math.min(1, userLevel * 4) : 0;
+  nod += ((attendeeTalking ? talkLevel * 0.01 : 0) + listenNod - nod) * (1 - Math.exp(-dt * 4));
+  const k = REDUCED ? 0 : 1;
+  rig.rotation.x += k * nod;
+  rig.rotation.y += k * (gaze.x * 0.04);
+  rig.updateMatrixWorld(true);
+  if (P) for (const ir of P.irises) ir.m.material.uniforms.uIrisC.value.copy(ir.local).applyMatrix4(ir.m.matrixWorld);
 }
 
 // ---------- animation loop ----------
@@ -610,8 +697,8 @@ function step(now, dt) {
   updateMouth(lipClock(), dt);
   if (now > nextBlink && blinkStart < 0) blinkStart = now;
   if (blinkStart >= 0) {
-    const t = (now - blinkStart) / 150;
-    face.blink = t < 1 ? Math.sin(Math.PI * t) : 0;
+    const t = (now - blinkStart) / 200;
+    face.blink = t < 1 ? Math.pow(Math.sin(Math.PI * t), 0.8) : 0;
     if (t >= 1) { blinkStart = -1; nextBlink = now + 2200 + Math.random() * 3800; }
   }
   // subtle idle life: slow breathing and a gentle weight shift (kept tiny on purpose)
@@ -620,6 +707,8 @@ function step(now, dt) {
   rig.rotation.x = 0.0035 * Math.sin(tb * 2 * Math.PI / 4.2 + 0.6);
   rig.rotation.z = 0.0045 * Math.sin(tb * 2 * Math.PI / 9.5) + 0.002 * Math.sin(tb * 2 * Math.PI / 5.3);
   rig.rotation.y = 0.006 * Math.sin(tb * 2 * Math.PI / 12.7);
+  userLevel += (readUserLevel() - userLevel) * (1 - Math.exp(-dt * 5));
+  idleLife(now, dt, tb);
   if (window.__dale?.hold) Object.assign(face, window.__dale.hold);
   applyFace();
   renderer.render(scene, camera);
@@ -959,7 +1048,7 @@ $('file').addEventListener('change', async (ev) => {
 });
 // offline stepping for recording test clips
 async function recordPrep() { showTitle(false); lineEnv = await loadLine(); manualClock = 0; startLine(0); }
-function recordStep(ms) { manualClock += ms; step(performance.now(), ms / 1000); }
+let recNow = 0; function recordStep(ms) { manualClock += ms; recNow = (recNow || performance.now()) + ms; step(recNow, ms / 1000); }   // recordings run on their own clock
 window.__dale = { showFeedback, hideFeedback, loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
 }
 </script>
