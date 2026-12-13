@@ -401,6 +401,11 @@ function prepModel(gltf, key) {
       m.material.roughness = Math.max(.5, m.material.roughness ?? .6); m.material.metalness = 0;
       continue;
     }
+    if (mname === 'Lens_M' || mname === 'LensGlint_M') {   // glass in the glasses: a faint tint and a soft glint, drawn over the eyes
+      const g = mname === 'LensGlint_M';
+      m.material = new THREE.MeshBasicMaterial({ color: g ? 0xffffff : 0xcfe0f2, transparent: true, opacity: g ? .30 : .16, depthWrite: false, side: THREE.DoubleSide });
+      m.renderOrder = g ? 5 : 4; continue;
+    }
     const node = m.parent && !m.parent.isScene && m.parent.userData?.outline !== undefined ? m.parent : m;
     const push = node.userData?.outline || 0;
     const mode = mname.startsWith('Skin_Face') ? 1 : mname === 'EyeWhite' ? 2 : mname === 'Iris_v14' ? 3 : 0;
