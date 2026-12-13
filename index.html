@@ -175,10 +175,13 @@ panel.prepend(renderer.domElement);
 // ---------- 2D portrait test (?portrait=1): a film-look picture with blended eye and mouth patches, driven by the same face values as the 3D cast ----------
 const PORTRAIT = new URLSearchParams(location.search).get('portrait') === '1';
 const PORTRAIT_FOR = new Set(['nina2', 'jess2', 'rachel2']);      // test: the women's roles are played by the Grace portrait
+// mouth pictures and the face values each one stands for: [jawOpen, mouthWide, mouthRound, mouthPress, mouthFV]; '' is the closed mouth of the base picture
+const PT_MOUTHS = { '': [0, 0, 0, 0, 0], m_mbp: [0, 0, 0, 1, 0], m_fv: [.1, 0, 0, 0, 1], m_parted: [.15, 0, 0, 0, 0], m_uh: [.38, .1, 0, 0, 0], m_oh: [.68, 0, .25, 0, 0], m_ah: [1, 0, 0, 0, 0],
+  m_s: [.16, .6, 0, 0, 0], m_eh: [.45, .75, 0, 0, 0], m_sh: [.2, 0, .5, 0, 0], m_w: [.1, 0, 1, 0, 0], m_open: [.55, 0, 1, 0, 0] };
 const PT = { img: {}, ready: false, cv: null, g: null, EYE: [190, 235], MOUTH: [195, 338], W: 672, H: 1240 };
 if (PORTRAIT) {
   PT.cv = document.createElement('canvas'); PT.cv.style.display = 'none'; renderer.domElement.after(PT.cv); PT.g = PT.cv.getContext('2d');
-  const names = ['base', 'closed', 'half', 'lookL', 'lookR', 'm_open', 'm_ee', 'm_ah', 'm_smile'];
+  const names = ['base', 'closed', 'half', 'lookL', 'lookR', ...Object.keys(PT_MOUTHS).filter(n => n)];
   Promise.all(names.map(n => new Promise(r => { const i = new Image(); i.onload = () => { PT.img[n] = i; r(); }; i.src = './portrait/grace/' + n + '.webp'; }))).then(() => { PT.ready = true; });
 }
 function drawPortrait(tb, face, gaze, on) {
@@ -194,13 +197,12 @@ function drawPortrait(tb, face, gaze, on) {
   const cl = x => Math.max(0, Math.min(1, x)), put = (n, o, a) => { if (a > .02) { g.globalAlpha = cl(a); g.drawImage(PT.img[n], o[0], o[1]); g.globalAlpha = 1; } };
   put('lookL', PT.EYE, cl(-gaze.x / .05)); put('lookR', PT.EYE, cl(gaze.x / .05));
   put('half', PT.EYE, cl(face.blink / .35)); put('closed', PT.EYE, cl((face.blink - .45) / .3));
-  const j = face.jawOpen * (1 - .7 * Math.max(face.mouthPress, face.mouthFV)), w = face.mouthWide, r = face.mouthRound;
-  const oo = cl(Math.max(r * (.45 + j), j / .3) ), ee = cl(w * (.35 + j) * 1.5), ah = cl((j - .3) / .45) * (1 - .85 * Math.max(w, r));
-  // Cross-fading mouth pictures looks blurred, so switch between whole pictures instead, as hand-drawn lip sync does:
-  // pick the best matching shape, hold each one for at least 90 ms, and never draw two mouths at once.
-  const M = PT.m || (PT.m = { cur: '', since: 0 }), sc = { m_open: oo * (1 - .6 * ee) * .9, m_ee: ee * .95, m_ah: ah * 1.1 };
-  let want = ''; let best = .38; for (const n in sc) if (sc[n] > best) { best = sc[n]; want = n; }
-  if (want !== M.cur && (tb < M.since || tb - M.since > .09)) { M.cur = want; M.since = tb; }
+  // Cross-fading mouth pictures looks blurred, so show one whole picture at a time, as hand-drawn lip sync does:
+  // pick the picture whose shape is nearest to the current face values and hold each one for at least 80 ms.
+  const M = PT.m || (PT.m = { cur: '', since: 0 }), fv = [face.jawOpen, face.mouthWide, face.mouthRound, face.mouthPress, face.mouthFV], wt = [1, 1.1, 1.1, 1.6, 1.6];
+  let want = '', best = 1e9;
+  for (const n in PT_MOUTHS) { let d = n === M.cur ? -.004 : 0; for (let q = 0; q < 5; q++) d += wt[q] * (fv[q] - PT_MOUTHS[n][q]) ** 2; if (d < best) { best = d; want = n; } }
+  if (want !== M.cur && (tb < M.since || tb - M.since > .08)) { M.cur = want; M.since = tb; }
   if (M.cur) put(M.cur, PT.MOUTH, 1);
   g.restore();
 }
