@@ -526,7 +526,7 @@ const CAST2 = {
 // Grace: gold rims, light lip tint, extra skin tones on the lit side, gentler face shadow
 CAST2.grace = Object.assign({}, CAST2.grace, { mat: Object.assign({}, CAST2.grace.mat, { Glasses_M: [[186,138,52],[132,90,30],[76,50,18]] }), lips: { lipTint: [.70,.22,.22], lipTintSh: [.50,.14,.15], lipTintK: .25 }, hi: [.92, 1, .52], soft: .4 });   // gold rims: bright, mid and deep gold so they catch the light
 // test: Grace restyled after the Gemini film-look picture (green knit sweater, navy scarf with white stars, rosier cheeks, hair sheen, pearl studs)
-CAST2.grace3 = Object.assign({}, CAST2.grace, { mat: Object.assign({}, CAST2.grace.mat, { Top_F: tone3([36,108,94]), Scarf_M: [[70,100,156],[50,74,122],[30,46,82], .55, .20] }), print: { Scarf_M: 2, Top_F: 3 }, shine: .9, film: 1, paint: { blush: [.88,.36,.34], blushSh: [.62,.24,.24] } });
+CAST2.grace3 = Object.assign({}, CAST2.grace, { mat: Object.assign({}, CAST2.grace.mat, { Top_F: tone3([36,108,94]), Scarf_M: [[70,100,156],[50,74,122],[30,46,82], .55, .20] }), print: { Scarf_M: 2, Top_F: 3 }, shine: .28, film: 1, brow: [66,48,42], paint: { blush: [.88,.36,.34], blushSh: [.62,.24,.24] } });
 for (const [k, c] of Object.entries(CAST2)) {
   const p = PAL[k] = JSON.parse(JSON.stringify(PAL[c.from]));
   p.mat[c.f ? 'Skin_Face_F' : 'Skin_Face'] = skin3(c.skin); p.mat[c.f ? 'Brow_F' : 'Brow'] = tone3(c.brow); p.iris = c.iris;
