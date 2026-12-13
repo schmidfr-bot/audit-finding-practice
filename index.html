@@ -81,8 +81,10 @@ button.alt:hover:not(:disabled){background:#E8EDFB}
 .title .intro .first p.goal{margin-top:8px;color:var(--navy)}
 .intro .goal,.sheet .goal{margin:8px 0 0;padding:6px 10px;background:#EEF1FC;border-left:3px solid var(--blue);border-radius:3px;font:400 14px/1.35 Roboto,sans-serif;color:var(--navy)}
 .sheet .goal{font-size:13px;margin:0 0 4px}
-.title:not(.off) ~ .bubble,.title.intro-on:not(.off) ~ .coach{display:none}
-@media(max-width:600px){.intro .steps{grid-template-columns:1fr 1fr}.title.intro-on .card{padding:14px;align-items:flex-start;overflow:auto}.intro .role{font-size:15px}}
+.title:not(.off) ~ .bubble{display:none}
+.title.intro-on:not(.off) ~ .coach{z-index:3;background:rgba(255,255,255,.1);border:1px solid rgba(150,175,255,.35);box-shadow:none}
+.title.intro-on .card{padding-top:64px}
+@media(max-width:600px){.intro .steps{grid-template-columns:1fr 1fr}.title.intro-on .card{padding:72px 14px 14px;align-items:flex-start;overflow:auto}.intro .role{font-size:15px}}
 /* finding sheet: a workpaper page beside the character */
 .sheet{position:absolute;z-index:3;right:14px;top:14px;width:min(46%,330px);max-height:calc(100% - 28px);overflow:auto;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(15,32,108,.18);font:400 13px/1.4 Roboto,sans-serif;display:none}
 .sheet.on{display:block}
