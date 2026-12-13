@@ -489,12 +489,12 @@ const CAST2 = {
   sofia:  { from: 'rachel', f: 1, skin: [214,160,122], hair: [112,64,42],   brow: [78,46,32],    iris: [[104,96,52],[52,48,24]],   mat: { Top_F: tone3([214,108,88]) }, lips: { lipTint: [.74,.24,.16], lipTintSh: [.52,.15,.10], lipTintK: .32 } },
 };
 // Grace with a silk scarf (test)
-CAST2.grace2 = Object.assign({}, CAST2.grace, { mat: Object.assign({}, CAST2.grace.mat, { Glasses_M: [[186,138,52],[132,90,30],[76,50,18]] }), lips: { lipTint: [.70,.22,.22], lipTintSh: [.50,.14,.15], lipTintK: .25 }, hi: [.92, 1, .52] });   // gold rims: bright, mid and deep gold so they catch the light
+CAST2.grace2 = Object.assign({}, CAST2.grace, { mat: Object.assign({}, CAST2.grace.mat, { Glasses_M: [[186,138,52],[132,90,30],[76,50,18]] }), lips: { lipTint: [.70,.22,.22], lipTintSh: [.50,.14,.15], lipTintK: .25 }, hi: [.92, 1, .52], soft: .4 });   // gold rims: bright, mid and deep gold so they catch the light
 for (const [k, c] of Object.entries(CAST2)) {
   const p = PAL[k] = JSON.parse(JSON.stringify(PAL[c.from]));
   p.mat[c.f ? 'Skin_Face_F' : 'Skin_Face'] = skin3(c.skin); p.mat[c.f ? 'Brow_F' : 'Brow'] = tone3(c.brow); p.iris = c.iris;
   if (c.hair) Object.assign(p.mat, hair4(c.hair, c.f));
-  Object.assign(p.mat, c.mat); p.paint = Object.assign({}, p.paint, c.paint, c.lips); if (c.fleck) p.fleck = c.fleck; if (c.hi) p.hi = c.hi;
+  Object.assign(p.mat, c.mat); p.paint = Object.assign({}, p.paint, c.paint, c.lips); if (c.fleck) p.fleck = c.fleck; if (c.hi) p.hi = c.hi; if (c.soft) { const sk = p.mat[c.f ? 'Skin_Face_F' : 'Skin_Face']; p.mat[c.f ? 'Skin_Face_F' : 'Skin_Face'] = [sk[0], sk[1].map((v, i) => Math.round(v + (sk[0][i] - v) * c.soft)), sk[2].map((v, i) => Math.round(v + (sk[1][i] - v) * c.soft))]; }   // soft: gentler face shadow (shadow tones pulled toward the lighter ones)
 }
 const CHAR_OF = { controller: 'nina2', cfo: 'paul3', owner: 'dale3', staff: 'jess2', committee: 'rachel2' };
 // test of the new cast: ?new=1 plays the owner with M3 (Blender Studio Snow based, in a suit); without it the page is unchanged
