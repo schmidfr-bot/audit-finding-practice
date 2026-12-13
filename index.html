@@ -37,7 +37,7 @@ body{margin:0;background:var(--light);color:var(--text);font:16px/1.5 Roboto,sys
 .panel.fb-on canvas{transform:translateX(-21%)}
 .bubble.fb .fbh{background:var(--navy);color:#fff;font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:8px 14px}
 .bubble.fb .fbr{padding:6px 14px;border-bottom:1px solid var(--line)}
-.bubble.fb .fbr:last-child{border-bottom:0}
+.bubble.fb .fbr:last-child{border-bottom:0;padding-bottom:12px}
 .bubble.fb.more{-webkit-mask-image:linear-gradient(#000 88%,transparent);mask-image:linear-gradient(#000 88%,transparent)}
 .bubble.fb dt{font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--blue)}
 .bubble.fb dd{margin:1px 0 0;font:400 13.5px/1.38 Roboto,sans-serif}
@@ -45,7 +45,7 @@ body{margin:0;background:var(--light);color:var(--text);font:16px/1.5 Roboto,sys
 .bubble.fb .try dt{color:var(--violet)}
 .bubble.fb .try dd{font-weight:500;color:var(--navy)}
 .bubble.fb .fbt{margin:0;padding:8px 14px;font:400 13px/1.4 Roboto,sans-serif;color:var(--gray);font-style:italic}
-@media(max-width:600px){.panel .bubble.fb,.panel.sheet-on .bubble.fb{left:14px;right:14px;top:64px;width:auto}.panel.fb-on canvas{transform:none}}
+@media(max-width:600px){.panel .bubble.fb,.panel.sheet-on .bubble.fb{left:14px;max-height:calc(100% - 78px);right:14px;top:64px;width:auto}.panel.fb-on canvas{transform:none}}
 .bubble.cue{background:#EEF1FC;border:1px dashed var(--blue);color:var(--navy)}
 .bubble.cue b{color:var(--blue)}
 .coach{position:absolute;z-index:3;left:14px;top:14px;display:none;align-items:center;gap:10px;background:var(--navy);color:#fff;border-radius:6px;padding:7px 12px;font:700 15px/1.2 Roboto,sans-serif;box-shadow:0 2px 8px rgba(15,32,108,.25)}
@@ -1052,10 +1052,13 @@ function showFeedback(text) {
   bubble.innerHTML = '<div class="fbh">Coach feedback</div>' + parts.map(p =>
     `<div class="fbr${p.label === 'Try saying' ? ' try' : ''}"><dt>${esc(p.label)}</dt><dd>${esc(p.body.trim())}</dd></div>`).join('') +
     '';
-  requestAnimationFrame(() => bubble.classList.toggle('more', bubble.scrollHeight > bubble.clientHeight + 4));
+  bubble.scrollTop = 0; requestAnimationFrame(fbFade);
   bubble.classList.add('fb'); panelEl.classList.add('fb-on');
   return true;
 }
+// fade the bottom edge only while there is more to scroll to, so the last lines are never hidden
+function fbFade() { bubble.classList.toggle('more', bubble.classList.contains('fb') && bubble.scrollTop + bubble.clientHeight < bubble.scrollHeight - 4); }
+bubble.addEventListener('scroll', fbFade, { passive: true });
 function hideFeedback() { bubble.classList.remove('fb', 'more'); panelEl.classList.remove('fb-on'); }
 const panelEl = document.getElementById('panel');
 function showSheet(on) { sheetEl.classList.toggle('on', on); document.getElementById('panel').classList.toggle('sheet-on', on); sheetBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
