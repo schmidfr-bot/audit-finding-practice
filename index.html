@@ -230,20 +230,31 @@ const TOON = {
   // extras some attendees wear (each attendee's own colours come from PAL below)
   Glasses_M:  [[40,36,40],[28,25,28],[17,15,17], .60, .20],
   Mustache_M: [[122,106,94],[85,74,65],[53,46,41], .60, .20],
+  Beard_M:    [[122,106,94],[85,74,65],[53,46,41], .60, .20],
   Rib_M:      [[120,120,120],[84,84,84],[52,52,52], .60, .20],
   Barrette_M: [[226,190,110],[176,138,70],[110,82,40], .45, .15],
+  Pearl_M:    [[252,248,240],[212,190,192],[146,126,142], .64, .34],   // pearl: warm white with a soft rose-grey shaded side
   Silver_M:   [[236,238,242],[178,182,190],[116,120,128], .45, .15],
+  PinPetal_M: [[214,96,120],[160,64,88],[100,38,56], .50, .18],
+  Scarf_M:    [[72,108,146],[52,80,110],[32,50,70], .55, .20],
 };
 // each attendee's own colours: material overrides, iris colours and skin-paint tints (match the Blender files)
 const PAL = {"linda":{"mat":{"Skin_Face_F":[[200,142,104],[152,98,70],[98,60,44]],"HairF":[[56,40,34],[39,28,23],[23,16,14]],"HairF_Hi":[[104,76,62],[72,53,43],[43,31,26]],"HairF_Lo":[[40,29,25],[28,20,17],[16,12,10]],"HairF_Deep":[[25,18,16],[17,12,11],[10,7,6]],"Brow_F":[[44,31,27],[30,21,18],[19,13,11]],"Top_F":[[52,66,108],[36,46,75],[22,29,47]],"Glasses_M":[[58,40,34],[40,28,23],[25,17,14]]},"iris":[[92,58,34],[40,24,14]]},"nina":{"mat":{"Skin_Face_F":[[232,184,152],[190,136,108],[126,84,66]],"HairF":[[150,72,40],[105,50,28],[63,30,16]],"HairF_Hi":[[198,112,62],[138,78,43],[83,47,26]],"HairF_Lo":[[112,52,30],[78,36,21],[47,21,12]],"HairF_Deep":[[72,32,20],[50,22,14],[30,13,8]],"Brow_F":[[118,62,40],[82,43,28],[51,27,17]],"Top_F":[[46,96,70],[32,67,49],[20,42,30]]},"iris":[[88,128,82],[38,66,40]]},"rachel":{"mat":{"Skin_Face_F":[[178,120,86],[136,86,60],[88,54,40]],"HairF":[[66,44,34],[46,30,23],[27,18,14]],"HairF_Hi":[[146,100,64],[102,70,44],[61,42,26]],"HairF_Lo":[[48,32,26],[33,22,18],[20,13,10]],"HairF_Deep":[[28,19,16],[19,13,11],[11,7,6]],"Brow_F":[[44,30,24],[30,21,16],[19,13,10]],"Top_F":[[122,38,52],[85,26,36],[53,16,22]]},"iris":[[84,52,30],[36,22,12]]},"jess":{"mat":{"Skin_Face_F":[[236,198,170],[196,150,124],[132,94,78]],"HairF":[[30,28,32],[21,19,22],[12,11,13]],"HairF_Hi":[[84,84,100],[58,58,70],[35,35,42]],"HairF_Lo":[[22,20,24],[15,14,16],[9,8,10]],"HairF_Deep":[[12,11,13],[8,7,9],[5,4,5]],"Brow_F":[[34,30,32],[23,21,22],[14,13,14]],"Top_F":[[116,156,198],[81,109,138],[51,68,87]]},"iris":[[70,46,30],[30,20,12]]},"paul":{"mat":{"Skin_Face":[[232,182,150],[182,122,92],[120,76,58]],"Hair":[[128,112,100],[89,78,70],[53,47,42]],"HairHi":[[178,166,156],[124,116,109],[74,69,65]],"HairLo":[[92,80,72],[64,56,50],[38,33,30]],"HairDeep":[[62,54,50],[43,37,35],[26,22,21]],"Brow":[[96,80,70],[67,56,49],[42,35,30]],"Coat_v1":[[74,78,88],[51,54,61],[32,34,38]],"Shirt_v2":[[232,234,238],[171,173,176],[111,112,114]],"Tie_v3":[[120,36,52],[84,25,36],[52,15,22]],"Mustache_M":[[122,106,94],[85,74,65],[53,46,41]]},"iris":[[110,84,50],[56,40,24]],"paint":{"stub":[0.2,0.165,0.145],"stubSh":[0.2,0.165,0.145],"dot":[0.2,0.165,0.145],"k":0.25}},"marcus":{"mat":{"Skin_Face":[[146,98,70],[106,66,46],[66,40,30]],"Hair":[[40,36,36],[28,25,25],[16,15,15]],"HairHi":[[76,70,70],[53,49,49],[31,29,29]],"HairLo":[[30,27,27],[21,18,18],[12,11,11]],"HairDeep":[[19,17,17],[13,11,11],[7,7,7]],"Brow":[[36,30,28],[25,21,19],[15,13,12]],"Shirt_v2":[[176,136,60],[123,95,42],[77,59,26]],"Rib_M":[[144,111,49],[100,77,34],[63,48,21]],"Glasses_M":[[30,28,30],[21,19,21],[13,12,13]]},"iris":[[70,46,28],[30,20,12]],"paint":{"stub":[0.03,0.024,0.022],"stubSh":[0.03,0.024,0.022],"dot":[0.01,0.008,0.008],"k":0.8,"blush":[0.26,0.09,0.06],"blushSh":[0.17,0.05,0.035]}},"kyle":{"mat":{"Skin_Face":[[238,194,164],[190,136,108],[126,84,66]],"Hair":[[176,136,84],[123,95,58],[73,57,35]],"HairHi":[[214,180,124],[149,125,86],[89,75,52]],"HairLo":[[134,100,60],[93,70,42],[56,42,25]],"HairDeep":[[92,66,40],[64,46,28],[38,27,16]],"Brow":[[140,104,66],[98,72,46],[61,45,29]],"Shirt_v2":[[46,62,104],[32,43,72],[20,27,45]],"Rib_M":[[37,50,85],[25,35,59],[16,22,37]]},"iris":[[92,128,150],[52,78,98]]},"dale":{"mat":{}}};
 // v2 cast (Frank, 2026-12-12): smoother clothing shading for everyone, earrings for the women, a touch warmer skin for Nina. Originals stay in chars/.
 for (const k of ['nina', 'rachel', 'paul', 'dale', 'marcus', 'kyle', 'linda']) PAL[k + '2'] = JSON.parse(JSON.stringify(PAL[k]));   // marcus2, kyle2 and linda2 are ready for future scenarios
+PAL.kyle3 = JSON.parse(JSON.stringify(PAL.kyle));   // Kyle with a turtleneck
+PAL.kyle6 = JSON.parse(JSON.stringify(PAL.kyle)); PAL.kyle6.mat.Beard_M = [[158,118,70],[112,84,50],[70,52,31]];   // Kyle with the solid full beard
+PAL.linda3 = JSON.parse(JSON.stringify(PAL.linda)); PAL.linda3.mat.Coat_v1 = [[52,64,104],[36,45,74],[22,28,46]]; PAL.linda3.mat.Top_F = [[236,232,224],[190,184,174],[130,124,116]];   // Linda in a blazer
+PAL.marcus3 = JSON.parse(JSON.stringify(PAL.marcus));   // Marcus with broader shoulders
 PAL.paul2.mat.Tie_v3 = [[36,52,96],[25,36,67],[16,22,42]];   // Paul: his own hair mirrored (part on the other side) and taller, navy tie
 PAL.dale2.mat.Glasses_M = [[70,60,56],[48,41,38],[30,26,24]];   // Dale: brown glasses (Marcus's frames)
 PAL.nina2.mat.Skin_Face_F = [[228,176,140],[186,130,98],[124,82,64]];
 // Jess v2 (Frank, 2026-12-12): warmer skin, dark-brown updo with a gold barrette, charcoal turtleneck. The old jess.glb stays for reference.
 PAL.jess2 = JSON.parse(JSON.stringify(PAL.jess));
 Object.assign(PAL.jess2.mat, {"Skin_Face_F":[[224,170,134],[184,126,94],[124,82,62]], "Top_F":[[64,70,84],[44,48,58],[28,30,37]], HairF:[[58,38,30],[40,26,21],[24,16,13]], HairF_Hi:[[120,82,58],[84,57,40],[50,34,24]], HairF_Lo:[[42,28,22],[29,20,15],[17,12,9]], HairF_Deep:[[26,17,14],[18,12,10],[11,7,6]], Brow_F:[[44,30,24],[30,21,16],[19,13,10]]});
+// a touch of colour on the women's lips, a slightly different shade each; Linda wears none
+const LIPS = { jess2: { lipTint: [.66,.14,.17], lipTintSh: [.46,.09,.12], lipTintK: .32 }, nina2: { lipTint: [.74,.24,.16], lipTintSh: [.52,.15,.10], lipTintK: .32 }, rachel2: { lipTint: [.52,.10,.20], lipTintSh: [.34,.06,.13], lipTintK: .36 } };
+for (const k in LIPS) if (PAL[k]) PAL[k].paint = Object.assign({}, PAL[k].paint, LIPS[k]);
 const FLAT = {
   Ink_Line: lin(0.022,0.018,0.022), MouthInside: lin(0.09,0.025,0.03), Teeth: lin(0.78,0.74,0.66),
   BadgeBand: srgb(22,40,108), Txt_White: srgb(250,250,250), Txt_Dark: srgb(30,30,36),
@@ -279,7 +290,7 @@ void main(){
 const FRAG = `
 uniform vec3 uBase, uShadow, uDeep, uL0, uL1, uL2, uE; uniform float uT1, uT2, uMode, uPol;
 uniform vec3 uIrisC; uniform vec3 cTop, cLow, cRing, cPupil;
-uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh; uniform float uStubK;
+uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh, uLip, uLipSh, uLipTint, uLipTintSh; uniform float uStubK, uLipK, uLipTintK, uLipOn; uniform float uHatch, uFleck, uPrint, uShine, uFilm, uHiT, uHiK, uHiS;
 varying vec3 vN; varying vec3 vW;
 #include <color_pars_fragment>
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
@@ -299,8 +310,10 @@ void main(){
     #ifdef USE_COLOR
     if (uMode > 0.5 && uMode < 1.5) {   // skin paint: stubble / bags / ruddy nose
       vec3 p = vColor.rgb;
-      base = mix(base, uStub, p.r*uStubK); base = mix(base, vec3(.55,.36,.38), p.g*.6); base = mix(base, uBlush, p.b*.35);
-      sh = mix(sh, uStubSh, p.r*uStubK); sh = mix(sh, vec3(.33,.20,.25), p.g*.6); sh = mix(sh, uBlushSh, p.b*.3);
+      base = mix(base, uStub, min(p.r*uStubK, 1.)); base = mix(base, uLip, p.g*uLipK); float lipM = 1.0 - smoothstep(1.578, 1.585, vW.y);   // the blue paint channel covers cheeks and lips; below the nose it is the lips
+      float lipW = smoothstep(.5, .82, p.b) * (1.0 - smoothstep(.014, .030, abs(vW.x)));   // fade toward the mouth corners   // only the core of the lip paint, so the tint stays inside the lips
+      base = mix(base, mix(uBlush, uLipTint, lipM), mix(p.b*.35, mix(p.b*.35, lipW*uLipTintK, uLipOn), lipM));
+      sh = mix(sh, uStubSh, min(p.r*uStubK, 1.)); sh = mix(sh, uLipSh, p.g*uLipK); sh = mix(sh, mix(uBlushSh, uLipTintSh, lipM), mix(p.b*.3, mix(p.b*.3, lipW*uLipTintK, uLipOn), lipM));
     }
     #endif
     if (uPol > 0.5) {
@@ -311,6 +324,28 @@ void main(){
       // warm key, slightly cool shadows
       float lit = smoothstep(uT1 - w1, uT1 + w1, lum);
       col *= mix(vec3(0.97, 0.985, 1.03), vec3(1.025, 1.0, 0.975), lit);
+      if (uHiK > 0.) {   // optional extra skin tones on the lit side: a soft mid tone where the face turns away from the camera, and a lighter area facing the key light
+        float turn = 1.0 - smoothstep(uHiS - .14, uHiS + .14, max(dot(n, normalize(cameraPosition - vW)), 0.));
+        col = mix(col, mix(base, sh, .55), uHiK * turn * lit * smoothstep(.034, .056, abs(vW.x)));   // outer face only, not beside the nose
+        col = mix(col, min(col * vec3(1.07, 1.05, 1.02) + vec3(.030, .022, .012), vec3(1.)), uHiK * smoothstep(uHiT - w1, uHiT + w1, lum));
+      }
+      if (uFilm > 0.) {   // film-like shading: a continuous light falloff over the bands, sky and ground tint, warm skin shadows, cheek colour, darker toward the bottom
+        float g = smoothstep(uT2 - .06, uT1 + .30, lum);
+        vec3 ramp = mix(uDeep, sh, smoothstep(0., .42, g)); ramp = mix(ramp, base, smoothstep(.34, .78, g)); ramp = mix(ramp, min(base * 1.07 + .025, vec3(1.)), smoothstep(.80, 1., g));
+        col = mix(col, ramp, uFilm * .9);
+        float kl = max(dot(n, normalize(vec3(-.5, .55, .67))), 0.);   // broad soft highlight facing the key light
+        col = mix(col, min(col * vec3(1.16, 1.13, 1.08) + vec3(.045, .035, .02), vec3(1.)), uFilm * smoothstep(.78, .99, kl) * .8);
+        vec3 vv = normalize(cameraPosition - vW); float fr = pow(1. - max(dot(n, vv), 0.), 2.2);
+        col = mix(col, col * vec3(.80, .84, .98), uFilm * fr * .55 * (1. - lit * .5));   // cool, darker turn-away toward the edges
+        col *= mix(vec3(1.), mix(vec3(.82, .80, .90), vec3(1.05, 1.035, 1.0), n.y * .5 + .5), uFilm);
+        if (uMode > 0.5 && uMode < 1.5) {
+          col = mix(col, col * vec3(1.20, .90, .80), uFilm * (1. - lit) * .8);
+          vec2 ck = vec2((abs(vW.x) - .040) / .020, (vW.y - 1.603) / .015); vec2 ns = vec2(vW.x / .011, (vW.y - 1.600) / .010);
+          col = mix(col, col * vec3(1.06, .80, .78), uFilm * (.75 * exp(-dot(ck, ck)) + .40 * exp(-dot(ns, ns))));
+        } else {
+          col *= 1. - uFilm * .34 * (1. - smoothstep(1.02, 1.44, vW.y));
+        }
+      }
       // soft rim light from behind: separates the figure from the backdrop
       vec3 v = normalize(cameraPosition - vW);
       float rim = smoothstep(0.7, 0.97, 1.0 - max(dot(n, v), 0.0)) * smoothstep(-0.2, 0.6, dot(n, normalize(vec3(0.6, 0.5, -0.6))));   // only at true silhouettes, so seams don't sparkle
@@ -328,9 +363,82 @@ void main(){
     #endif
     if (uMode > 1.5 && uMode < 2.5 && vW.y > 1.6395) col = mix(col, vec3(.29,.25,.23), 1.0); // eye-white lid shadow
   }
+  if (uPrint > 0.5 && uPrint < 1.5) {   // printed silk: small cream flowers scattered over the scarf
+    vec2 q = vec2(vW.x + vW.z * 0.5, vW.y) * 75.0; vec2 id = floor(q), f = fract(q);
+    vec2 c = vec2(h21(id + 1.7), h21(id + 5.3)) * 0.5 + 0.25; float r = length(f - c);
+    float petal = 0.20 + 0.06 * cos(5.0 * atan(f.y - c.y, f.x - c.x));
+    float on = step(0.40, h21(id + 9.1)) * (1.0 - smoothstep(petal - 0.04, petal, r));
+    col = mix(col, mix(vec3(0.93, 0.89, 0.78), col, 0.15), on);
+    col = mix(col, vec3(0.86, 0.66, 0.30), on * (1.0 - smoothstep(0.03, 0.06, r)));
+  }
+  if (uPrint > 1.5 && uPrint < 2.5) {   // small white stars scattered over the scarf
+    vec2 q = vec2(vW.x + vW.z * 0.5, vW.y) * 62.0; vec2 id = floor(q), f = fract(q);
+    vec2 c = vec2(h21(id + 1.7), h21(id + 5.3)) * 0.4 + 0.3; vec2 d = f - c; float r = length(d);
+    float a = atan(d.y, d.x) + h21(id + 3.1) * 6.28;
+    float edge = 0.10 + 0.13 * pow(0.5 + 0.5 * cos(5.0 * a), 1.6);
+    float on = step(0.42, h21(id + 9.1)) * (1.0 - smoothstep(edge - 0.035, edge, r));
+    col = mix(col, vec3(0.93, 0.93, 0.90), on * 0.92);
+  }
+  if (uPrint > 2.5 && uPrint < 3.5) {   // knit: columns of V stitches with dark grooves and a light crest on each strand
+    vec2 q = vec2(vW.x + vW.z * 0.5, vW.y) * vec2(105.0, 80.0); float fx = abs(fract(q.x) - 0.5);
+    float v = fract(q.y + fx * 1.3);
+    float groove = max(1.0 - smoothstep(0.0, 0.26, min(v, 1.0 - v) * 2.0), (1.0 - smoothstep(0.0, 0.09, 0.5 - fx)) * 0.9);
+    float crest = smoothstep(0.30, 0.50, v) * (1.0 - smoothstep(0.50, 0.72, v)) * smoothstep(0.08, 0.22, 0.5 - fx);
+    col *= 1.0 - 0.36 * groove; col = mix(col, min(col * 1.22 + 0.03, vec3(1.0)), crest * 0.55);
+  }
+  if (uPrint > 3.5) {   // cloth patterns: 4 fine rib, 5 herringbone, 6 pinstripe, 7 twill weave, 8 diagonal tie stripes, 9 tie dots
+    vec2 c2 = vec2(vW.x + vW.z * 0.5, vW.y);
+    if (uPrint < 4.5) { float f = fract(c2.x * 190.0); col *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.34, min(f, 1.0 - f) * 2.0)); }
+    else if (uPrint < 5.5) { vec2 q = c2 * 62.0; float dir = mod(floor(q.x), 2.0) * 2.0 - 1.0; float d = fract(q.y * 3.5 + dir * fract(q.x) * 1.8);
+      float fx = fract(q.x); col *= 1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.42, min(d, 1.0 - d) * 2.0)) - 0.14 * (1.0 - smoothstep(0.0, 0.07, min(fx, 1.0 - fx))); }
+    else if (uPrint < 6.5) { float f = fract(c2.x * 46.0); col = mix(col, min(col * 1.5 + 0.12, vec3(1.0)), 0.6 * (1.0 - smoothstep(0.035, 0.075, abs(f - 0.5)))); }
+    else if (uPrint < 7.5) { float d = fract((c2.x + c2.y) * 150.0); col *= 1.0 - 0.27 * (1.0 - smoothstep(0.0, 0.5, min(d, 1.0 - d) * 2.0)); }
+    else if (uPrint < 8.5) { float d = fract((c2.x + c2.y) * 52.0); col = mix(col, min(col * 1.7 + 0.14, vec3(1.0)), 0.62 * (smoothstep(0.0, 0.05, d) - smoothstep(0.30, 0.35, d))); }
+    else if (uPrint < 9.5) { vec2 q = vec2(c2.x + c2.y, c2.x - c2.y) * 62.0; vec2 f = fract(q) - 0.5; col = mix(col, min(col * 1.8 + 0.16, vec3(1.0)), 0.7 * (1.0 - smoothstep(0.15, 0.21, length(f)))); }
+    else if (uPrint < 10.5) {   // cable knit: twisted ropes between ribbed gaps
+      float fx = fract(c2.x * 36.0); float u = (fx - 0.5) * 4.4; float inside = 1.0 - smoothstep(0.95, 1.15, abs(u));
+      float sy = sin(c2.y * 150.0); float d = min(abs(u - sy * 0.75), abs(u + sy * 0.75));
+      col *= 1.0 - 0.34 * inside * (1.0 - smoothstep(0.10, 0.34, d)) - 0.30 * (1.0 - smoothstep(0.0, 0.14, abs(abs(u) - 1.3)));
+      col = mix(col, min(col * 1.16 + 0.02, vec3(1.0)), inside * smoothstep(0.34, 0.6, d) * 0.5);
+      float fr = fract(c2.x * 180.0); col *= 1.0 - 0.16 * (1.0 - inside) * (1.0 - smoothstep(0.0, 0.4, min(fr, 1.0 - fr) * 2.0)); }
+    else if (uPrint < 11.5) { float f = abs(fract(c2.x * 72.0) - 0.5) * 2.0; col *= 1.0 - 0.34 * smoothstep(0.55, 0.95, f); col = mix(col, min(col * 1.16 + 0.02, vec3(1.0)), (1.0 - smoothstep(0.0, 0.5, f)) * 0.5); }   // wide rib
+    else if (uPrint < 12.5) { vec2 f = abs(fract(c2 * 88.0) - 0.5); float e = max(smoothstep(0.30, 0.48, f.x), smoothstep(0.30, 0.48, f.y)); col *= 1.0 - 0.30 * (1.0 - e); col = mix(col, min(col * 1.14 + 0.02, vec3(1.0)), e * 0.5); }   // waffle
+    else if (uPrint < 13.5) { vec2 q = c2 * vec2(125.0, 125.0); vec2 id = floor(q); float ck = mod(id.x + id.y, 2.0); float b = ck * (1.0 - smoothstep(0.22, 0.46, length(fract(q) - 0.5))); col = mix(col * 0.80, min(col * 1.16 + 0.02, vec3(1.0)), b); }   // seed stitch
+    else if (uPrint < 14.5) { float f = fract(c2.y * 92.0 + sin(c2.x * 420.0) * 0.07); col *= 1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.42, min(f, 1.0 - f) * 2.0)); col = mix(col, min(col * 1.14 + 0.02, vec3(1.0)), smoothstep(0.3, 0.5, f) * (1.0 - smoothstep(0.5, 0.7, f)) * 0.5); }   // garter ridges
+    else { vec2 f = abs(fract(c2 * 27.0) - 0.5); float l = max(1.0 - smoothstep(0.0, 0.04, f.x), 1.0 - smoothstep(0.0, 0.04, f.y)); col = mix(col, min(col * 1.4 + 0.10, vec3(1.0)), l * 0.5); }   // windowpane check
+  }
+  if (uShine > 0.0) {   // soft sheen on the hair where it faces the key light
+    float s = smoothstep(0.62, 0.95, dot(n, normalize(vec3(-0.35, 0.78, 0.52))));
+    col = mix(col, col * 1.6 + vec3(0.24, 0.20, 0.19), uShine * s);
+  }
+  if (uFleck > 0.0) {   // salt-and-pepper hair: fine light strands scattered through dark hair
+    float sx = vW.x * 520.0 + sin(vW.y * 45.0 + vW.z * 30.0) * 1.2; float id = floor(sx);
+    float cy = (vW.y - vW.z * 0.6) * 70.0 + h21(vec2(id, 7.3)) * 9.0;
+    float dash = step(0.45, h21(vec2(id, floor(cy)))) * smoothstep(0.0, 0.25, fract(cy)) * (1.0 - smoothstep(0.75, 1.0, fract(cy)));
+    float line = smoothstep(0.28, 0.42, fract(sx)) * (1.0 - smoothstep(0.58, 0.72, fract(sx)));
+    col = mix(col, mix(col, vec3(0.62, 0.62, 0.66), 0.75), line * dash * uFleck);
+  }
+  if (uHatch > 0.5) {   // beard: short hair strokes, like the lines in the mustache, and a light edge line
+    float sx = vW.x * 300.0 + sin(vW.y * 60.0) * 0.8; float id = floor(sx);
+    float cy = vW.y * 95.0 + h21(vec2(id, 3.1)) * 7.0;
+    float dash = step(0.5, h21(vec2(id, floor(cy)))) * smoothstep(0.0, 0.2, fract(cy)) * (1.0 - smoothstep(0.8, 1.0, fract(cy)));   // short separate strokes, not full-length lines
+    float line = smoothstep(0.30, 0.42, fract(sx)) * (1.0 - smoothstep(0.58, 0.70, fract(sx)));
+    col = mix(col, col * 0.62, line * dash * 0.85);
+    #ifdef USE_COLOR
+    col = mix(col, col * 0.5, smoothstep(0.3, 0.75, vColor.r) * 0.45);
+    #endif
+  }
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
+// cloth texture per person (Frank, 2026-12-13): 3 knit, 4 fine rib, 5 herringbone, 6 pinstripe, 7 twill weave, 8 striped tie, 9 dotted tie. ?tex=0 turns it off.
+const K = (m) => ({ Shirt_v2: m, Rib_M: 4, Top_F: m });   // a knit pattern on the body, fine rib on the collar
+const PRINTS = new URLSearchParams(location.search).get('tex') === '0' ? {} : {   // no pattern on more than two people (Frank)
+  kyle6: K(10), tasha: K(10), omar: K(11), jess2: K(11), marcus4: K(12), ben: K(12), sam: K(13), daniel: K(14), emma: K(3),
+  luis: { Shirt_v2: 4, Rib_M: 4, Coat_v1: 7 }, linda4: { Coat_v1: 7 }, dale3: { Coat_v1: 15, Tie_v3: 8 }, paul3: { Coat_v1: 6, Tie_v3: 9 }, carol: { Coat_v1: 6 },
+  henry: { Coat_v1: 5, Tie_v3: 8 }, priya: { Coat_v1: 5 },
+};
+// patterns: 3 V knit, 4 fine rib, 5 herringbone, 6 pinstripe, 7 twill, 8 striped tie, 9 dotted tie, 10 cable, 11 wide rib, 12 waffle, 13 seed stitch, 14 garter ridges, 15 windowpane check
 function toonMat(name, mode = 0, vertexColors = false, key = '') {
   const P = PAL[key] || {}, ov = P.mat && P.mat[name];
   const t = ov ? [...ov, ...(TOON[name] || [0, 0, 0, .60, .20]).slice(3)] : TOON[name], f = FLAT[name] || (name === 'Iris_v14' ? srgb(52,78,98) : undefined);
@@ -348,6 +456,8 @@ function toonMat(name, mode = 0, vertexColors = false, key = '') {
       uIrisC: { value: new THREE.Vector3() },
       cTop: { value: iris[0] }, cLow: { value: iris[1] }, cRing: { value: iris[2] }, cPupil: { value: srgb(10,10,14) },
       uStub: { value: v3(pt.stub, [.47,.42,.42]) }, uStubSh: { value: v3(pt.stubSh, [.30,.26,.28]) }, uDot: { value: v3(pt.dot, [.16,.13,.14]) },
+      uLipTint: { value: v3(pt.lipTint, pt.blush || [.80,.42,.36]) }, uLipTintSh: { value: v3(pt.lipTintSh, pt.blushSh || [.55,.25,.22]) }, uHatch: { value: name === 'Beard_M' ? 1 : 0 }, uFleck: { value: /^Hair/.test(name) ? (P.fleck || 0) : 0 }, uPrint: { value: (PRINTS[key] && PRINTS[key][name]) ?? (P.print && P.print[name]) ?? (name === 'Scarf_M' ? 1 : 0) }, uFilm: { value: (P.film || 0) * (/^Hair/.test(name) ? .3 : /^Skin/.test(name) ? (P.filmSkin ?? 1) : 1) }, uShine: { value: /^Hair/.test(name) ? (P.shine || 0) : 0 }, uHiT: { value: P.hi ? P.hi[0] : 9 }, uHiS: { value: P.hi && P.hi[2] !== undefined ? P.hi[2] : -1 }, uHiK: { value: P.hi && /^Skin/.test(name) ? P.hi[1] : 0 }, uLipTintK: { value: pt.lipTintK ?? .35 }, uLipOn: { value: pt.lipTint ? 1 : 0 },
+      uLip: { value: new THREE.Vector3(...(pt.lip || [.55,.36,.38])) }, uLipSh: { value: new THREE.Vector3(...(pt.lipSh || [.33,.20,.25])) }, uLipK: { value: pt.lipK ?? .6 },
       uBlush: { value: v3(pt.blush, [.80,.42,.36]) }, uBlushSh: { value: v3(pt.blushSh, [.55,.25,.22]) }, uStubK: { value: pt.k ?? .22 },
     },
   });
@@ -377,10 +487,19 @@ function prepModel(gltf, key) {
       m.material.roughness = Math.max(.5, m.material.roughness ?? .6); m.material.metalness = 0;
       continue;
     }
+    if (mname === 'Lens_M' || mname === 'LensGlint_M') {   // glass in the glasses: a faint tint and a soft glint, drawn over the eyes
+      const g = mname === 'LensGlint_M';
+      m.material = new THREE.MeshBasicMaterial({ color: g ? 0xffffff : 0xcfe0f2, transparent: true, opacity: g ? .30 : .16, depthWrite: false, side: THREE.DoubleSide });
+      m.renderOrder = g ? 5 : 4; continue;
+    }
+    if (mname === 'Shade_M' || mname === 'Shade2_M') {   // soft cast shadow under an accessory (e.g. a scarf on a top)
+      m.material = new THREE.MeshBasicMaterial({ color: 0x0a1418, transparent: true, opacity: mname === 'Shade_M' ? .30 : .14, depthWrite: false, side: THREE.DoubleSide });
+      m.renderOrder = 3; continue;
+    }
     const node = m.parent && !m.parent.isScene && m.parent.userData?.outline !== undefined ? m.parent : m;
     const push = node.userData?.outline || 0;
     const mode = mname.startsWith('Skin_Face') ? 1 : mname === 'EyeWhite' ? 2 : mname === 'Iris_v14' ? 3 : 0;
-    const hasCol = !!m.geometry.attributes.color && mode === 1;
+    const hasCol = !!m.geometry.attributes.color && (mode === 1 || mname === 'Beard_M');
     m.material = toonMat(mname, mode, hasCol, key);
     if (mode === 3) { m.geometry.computeBoundingSphere(); m.material.uniforms.uIrisC.value.copy(m.geometry.boundingSphere.center); }
     if (mname === 'Teeth') { m.visible = false; continue; }
@@ -411,7 +530,38 @@ function prepModel(gltf, key) {
 }
 // which model each persona uses
 // reused from the DCPA26 pilot until the audit cast has its own models
-const CHAR_OF = { controller: 'nina2', cfo: 'paul2', owner: 'dale2', staff: 'jess2', committee: 'rachel2' };
+PAL.paul3 = JSON.parse(JSON.stringify(PAL.paul2));   // Paul with a silver lapel pin
+for (const [k, f] of [['dale3', 'dale2'], ['marcus4', 'marcus3'], ['linda4', 'linda3']]) PAL[k] = JSON.parse(JSON.stringify(PAL[f]));   // same people with glass in their glasses
+// the wider cast: twelve more people, each built from an existing character's parts and colours with changes
+const tone3 = (c, m = .70, d = .42) => [c, c.map(v => Math.round(v * m)), c.map(v => Math.round(v * d))];
+const skin3 = c => [c, [c[0] * .80, c[1] * .72, c[2] * .70].map(Math.round), [c[0] * .52, c[1] * .44, c[2] * .43].map(Math.round)];
+const hair4 = (c, f) => { const n = f ? ['HairF', 'HairF_Hi', 'HairF_Lo', 'HairF_Deep'] : ['Hair', 'HairHi', 'HairLo', 'HairDeep'];
+  return { [n[0]]: tone3(c), [n[1]]: tone3(c.map(v => Math.min(255, Math.round(v * 1.3 + 16)))), [n[2]]: tone3(c.map(v => Math.round(v * .75))), [n[3]]: tone3(c.map(v => Math.round(v * .5))) }; };
+const CAST2 = {
+  omar:   { from: 'kyle',   skin: [198,146,108], hair: [34,30,30],    brow: [30,26,26],    iris: [[82,54,32],[36,22,12]],    mat: { Beard_M: tone3([44,38,36]), Shirt_v2: tone3([112,40,50]) } },
+  henry:  { from: 'paul',   skin: [128,86,62],   hair: [176,176,180], brow: [120,118,118], iris: [[76,50,30],[32,20,12]],    mat: { Mustache_M: tone3([168,166,168]), Coat_v1: tone3([98,76,58]), Shirt_v2: tone3([238,232,216]), Tie_v3: tone3([40,84,62]), Glasses_M: tone3([36,32,32]) }, paint: { stub: [.30,.29,.29], stubSh: [.24,.23,.23], dot: [.4,.4,.4], k: .35, blush: [.26,.09,.06], blushSh: [.17,.05,.035] } },
+  ben:    { from: 'kyle',   skin: [240,200,172], hair: [156,82,44],   brow: [132,74,44],   iris: [[92,132,88],[40,70,44]],   mat: { Mustache_M: tone3([140,72,40]), Shirt_v2: tone3([52,92,70]), Rib_M: tone3([42,76,57]) }, paint: { stub: [.40,.17,.08], stubSh: [.28,.11,.05], dot: [.26,.11,.05], k: 3.2 } },
+  daniel: { from: 'paul',   skin: [230,184,146], hair: [30,28,32],    brow: [34,30,32],    iris: [[70,46,30],[30,20,12]],    mat: { Coat_v1: tone3([44,56,92]), Shirt_v2: tone3([34,70,54]), Glasses_M: tone3([28,28,32]), Hair: tone3([52,52,58]), HairHi: tone3([150,150,158]), HairLo: tone3([38,38,44]), HairDeep: tone3([22,22,26]), Brow: tone3([40,38,42]) }, paint: { k: 0 }, fleck: .8 },
+  sam:    { from: 'marcus', skin: [230,178,146], brow: [112,84,62],   iris: [[96,124,140],[50,72,88]],  mat: { Shirt_v2: tone3([92,106,124]), Rib_M: tone3([76,88,104]) }, paint: { stub: [.42,.30,.22], stubSh: [.32,.22,.16], dot: [.30,.21,.15], k: .75, blush: [.80,.42,.36], blushSh: [.62,.30,.26] } },
+  luis:   { from: 'kyle',   skin: [208,152,114], hair: [62,42,32],    brow: [50,34,26],    iris: [[98,66,36],[44,28,14]],    mat: { Coat_v1: tone3([72,74,82]), Shirt_v2: tone3([44,44,50]), Rib_M: tone3([44,44,50]) }, paint: { stub: [.34,.23,.17], stubSh: [.26,.17,.12], dot: [.22,.14,.10], k: 2.2 } },
+  priya:  { from: 'rachel', f: 1, skin: [188,130,92],  hair: [32,26,26],    brow: [30,24,24],    iris: [[72,46,28],[30,18,10]],    mat: { Coat_v1: tone3([116,38,54]), Top_F: tone3([44,44,52]), PinPetal_M: tone3([236,226,206], .80, .58) }, lips: { lipTint: [.50,.10,.18], lipTintSh: [.33,.06,.12], lipTintK: .36 } },
+  emma:   { from: 'nina',   f: 1, skin: [240,200,172], hair: [214,176,108], brow: [150,116,70],  iris: [[96,136,164],[52,82,106]], mat: { Top_F: tone3([234,226,208], .78, .54) }, lips: { lipTint: [.70,.20,.22], lipTintSh: [.50,.13,.15], lipTintK: .30 } },
+  grace:  { from: 'nina',   f: 1, skin: [234,188,152], hair: [30,28,32],    brow: [34,30,32],    iris: [[66,44,28],[28,18,10]],    mat: { Top_F: tone3([38,112,116]), Glasses_M: tone3([30,28,32]) } },
+  carol:  { from: 'linda',  f: 1, skin: [228,180,150], hair: [178,178,184], brow: [128,124,124], iris: [[100,124,140],[52,72,88]], mat: { Coat_v1: tone3([86,88,98]), Top_F: tone3([112,54,94]), PinPetal_M: tone3([226,120,150]) }, lips: { lipTint: [.62,.20,.24], lipTintSh: [.44,.13,.16], lipTintK: .28 } },
+  tasha:  { from: 'jess',   f: 1, skin: [128,84,60],   hair: [34,28,28],    brow: [28,22,22],    iris: [[70,44,26],[28,18,10]],    mat: { Top_F: tone3([198,152,58]) }, lips: { lipTint: [.42,.10,.14], lipTintSh: [.28,.06,.09], lipTintK: .40 } },
+  sofia:  { from: 'rachel', f: 1, skin: [214,160,122], hair: [112,64,42],   brow: [78,46,32],    iris: [[104,96,52],[52,48,24]],   mat: { Top_F: tone3([214,108,88]) }, lips: { lipTint: [.74,.24,.16], lipTintSh: [.52,.15,.10], lipTintK: .32 } },
+};
+// Grace: gold rims, light lip tint, extra skin tones on the lit side, gentler face shadow
+CAST2.grace = Object.assign({}, CAST2.grace, { mat: Object.assign({}, CAST2.grace.mat, { Glasses_M: [[186,138,52],[132,90,30],[76,50,18]] }), lips: { lipTint: [.70,.22,.22], lipTintSh: [.50,.14,.15], lipTintK: .25 }, hi: [.92, 1, .52], soft: .4 });   // gold rims: bright, mid and deep gold so they catch the light
+// Grace, final (Frank, 2026-12-13): green knit sweater, navy scarf with white stars, soft hair sheen, pearl studs, thin tapered brows; film-style shading on clothes only
+CAST2.grace = Object.assign({}, CAST2.grace, { mat: Object.assign({}, CAST2.grace.mat, { Top_F: tone3([36,108,94]), Scarf_M: [[70,100,156],[50,74,122],[30,46,82], .55, .20] }), print: { Scarf_M: 2, Top_F: 3 }, shine: .28, film: 1, filmSkin: 0 });
+for (const [k, c] of Object.entries(CAST2)) {
+  const p = PAL[k] = JSON.parse(JSON.stringify(PAL[c.from]));
+  p.mat[c.f ? 'Skin_Face_F' : 'Skin_Face'] = skin3(c.skin); p.mat[c.f ? 'Brow_F' : 'Brow'] = tone3(c.brow); p.iris = c.iris;
+  if (c.hair) Object.assign(p.mat, hair4(c.hair, c.f));
+  Object.assign(p.mat, c.mat); p.paint = Object.assign({}, p.paint, c.paint, c.lips); if (c.fleck) p.fleck = c.fleck; if (c.print) p.print = c.print; if (c.shine) p.shine = c.shine; if (c.film) p.film = c.film; if (c.filmSkin !== undefined) p.filmSkin = c.filmSkin; if (c.hi) p.hi = c.hi; if (c.soft) { const sk = p.mat[c.f ? 'Skin_Face_F' : 'Skin_Face']; p.mat[c.f ? 'Skin_Face_F' : 'Skin_Face'] = [sk[0], sk[1].map((v, i) => Math.round(v + (sk[0][i] - v) * c.soft)), sk[2].map((v, i) => Math.round(v + (sk[1][i] - v) * c.soft))]; }   // soft: gentler face shadow (shadow tones pulled toward the lighter ones)
+}
+const CHAR_OF = { controller: 'nina2', cfo: 'paul3', owner: 'dale3', staff: 'jess2', committee: 'rachel2' };
 // test of the new cast: ?new=1 plays the owner with M3 (Blender Studio Snow based, in a suit); without it the page is unchanged
 const NEW_CAST = new URLSearchParams(location.search).get('new') === '1';
 if (NEW_CAST) CHAR_OF.owner = 'm3';
