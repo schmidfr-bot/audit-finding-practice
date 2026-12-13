@@ -143,7 +143,7 @@ button.alt[aria-pressed="true"]{background:var(--sky)}
 </div>
 <script type="module">
 {
-const { THREE, GLTFLoader, Conversation } = await import('./vendor.js');
+const [{ THREE, GLTFLoader, Conversation }, { MeshoptDecoder }] = await Promise.all([import('./vendor.js'), import('./meshopt_decoder.mjs')]);
 const AGENT_ID = 'agent_2901m9nz1nk2ewg9gj345d47s6cn';
 const $ = id => document.getElementById(id);
 const panel = $('panel'), statusEl = $('status'), goBtn = $('go'), cap = $('cap'), bubble = $('bubble');
@@ -155,6 +155,11 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 panel.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#E4E9F4');
+// lights only reach the new Blender Studio based cast (W_ materials); the comic-ink cast ignores them
+{ scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x4a3f3a, 1.1));
+  const key = new THREE.DirectionalLight(0xfff1e0, 2.4); key.position.set(-1.2, 2.2, 2.0); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xbcd2ff, 1.4); rim.position.set(1.5, 1.8, -1.5); scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.6); fill.position.set(1.2, 1.2, 2.0); scene.add(fill); }
 const camera = new THREE.PerspectiveCamera(28.8, 1, 0.01, 20);
 const target = new THREE.Vector3(0, 1.45, 0.04);
 camera.position.set(0, 1.56, 1.34); camera.lookAt(target);
@@ -305,12 +310,17 @@ function outlineMat(push) {
 const rig = new THREE.Group(); scene.add(rig);
 const morphMeshes = [];
 const neckPivot = new THREE.Vector3(0, 1.50, -0.03);
-const loader = new GLTFLoader();
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);   // new-cast models are meshopt-compressed
 function prepModel(gltf, key) {
   const holders = [];
   gltf.scene.traverse(o => { if (o.isMesh) holders.push(o); });
   for (const m of holders) {
     const mname = m.material?.name || '';
+    if (mname.startsWith('W_')) {   // new cast (Blender Studio Snow based): keep its own smooth textured material
+      if (m.morphTargetDictionary) { morphMeshes.push(m); m.morphTargetInfluences.fill(0); }
+      m.material.roughness = Math.max(.5, m.material.roughness ?? .6); m.material.metalness = 0;
+      continue;
+    }
     const node = m.parent && !m.parent.isScene && m.parent.userData?.outline !== undefined ? m.parent : m;
     const push = node.userData?.outline || 0;
     const mode = mname.startsWith('Skin_Face') ? 1 : mname === 'EyeWhite' ? 2 : mname === 'Iris_v14' ? 3 : 0;
@@ -337,6 +347,10 @@ function prepModel(gltf, key) {
 // which model each persona uses
 // reused from the DCPA26 pilot until the audit cast has its own models
 const CHAR_OF = { controller: 'nina', cfo: 'paul', owner: 'dale', staff: 'jess', committee: 'rachel' };
+// test of the new cast: ?new=1 plays the owner with M3 (Blender Studio Snow based, in a suit); without it the page is unchanged
+const NEW_CAST = new URLSearchParams(location.search).get('new') === '1';
+if (NEW_CAST) CHAR_OF.owner = 'm3';
+const FIRST = CHAR_OF.owner;
 const MODELS = {}, LOADING = {};
 function loadChar(key, onProgress) {
   if (!LOADING[key]) LOADING[key] = loader.loadAsync(`./chars/${key}.glb`, onProgress).then(g => { const sc = prepModel(g, key); sc.visible = false; MODELS[key] = sc; return sc; });
@@ -344,19 +358,21 @@ function loadChar(key, onProgress) {
 }
 let shown = null;
 function showModel(key) { shown = key; for (const k in MODELS) MODELS[k].visible = k === key; }
-await loadChar('dale', e => { const el = $('load'); if (el && e.total) el.textContent = `Loading… ${Math.round(e.loaded / e.total * 100)}%`; });
-showModel('dale');
+await loadChar(FIRST, e => { const el = $('load'); if (el && e.total) el.textContent = `Loading… ${Math.round(e.loaded / e.total * 100)}%`; });
+showModel(FIRST);
 // the other four load quietly in the background, one at a time
-(async () => { for (const k of ['nina', 'paul', 'jess', 'rachel']) { try { await loadChar(k); if (shown === k) showModel(k); } catch (e) { console.warn('model', k, e); } } })();
+(async () => { for (const k of ['nina', 'paul', 'jess', 'rachel', 'dale'].filter(k => k !== FIRST)) { try { await loadChar(k); if (shown === k) showModel(k); } catch (e) { console.warn('model', k, e); } } })();
 $('load').remove();
 rig.position.copy(neckPivot);
 resize();
 
 // ---------- face controls ----------
 const face = { jawOpen: 0, mouthWide: 0, mouthRound: 0, mouthPress: 0, mouthFV: 0, blink: 0 };
+const BASE_MORPH = { relax: 0.55 };   // resting expression on models that have these keys (new cast: half-relaxed lids)
 function applyFace() {
   for (const m of morphMeshes) {
     const d = m.morphTargetDictionary, inf = m.morphTargetInfluences;
+    for (const k in BASE_MORPH) if (d[k] !== undefined) inf[d[k]] = BASE_MORPH[k] * (1 - face.blink);
     for (const k in face) if (d[k] !== undefined) inf[d[k]] = face[k];
   }
 }
@@ -903,7 +919,7 @@ $('file').addEventListener('change', async (ev) => {
 // offline stepping for recording test clips
 async function recordPrep() { showTitle(false); lineEnv = await loadLine(); manualClock = 0; startLine(0); }
 function recordStep(ms) { manualClock += ms; step(performance.now(), ms / 1000); }
-window.__dale = { introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
+window.__dale = { loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
 }
 </script>
 </body>
