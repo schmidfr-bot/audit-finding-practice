@@ -289,7 +289,7 @@ void main(){
 const FRAG = `
 uniform vec3 uBase, uShadow, uDeep, uL0, uL1, uL2, uE; uniform float uT1, uT2, uMode, uPol;
 uniform vec3 uIrisC; uniform vec3 cTop, cLow, cRing, cPupil;
-uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh, uLip, uLipSh, uLipTint, uLipTintSh; uniform float uStubK, uLipK, uLipTintK, uLipOn; uniform float uHatch;
+uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh, uLip, uLipSh, uLipTint, uLipTintSh; uniform float uStubK, uLipK, uLipTintK, uLipOn; uniform float uHatch, uFleck;
 varying vec3 vN; varying vec3 vW;
 #include <color_pars_fragment>
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
@@ -340,6 +340,13 @@ void main(){
     #endif
     if (uMode > 1.5 && uMode < 2.5 && vW.y > 1.6395) col = mix(col, vec3(.29,.25,.23), 1.0); // eye-white lid shadow
   }
+  if (uFleck > 0.0) {   // salt-and-pepper hair: fine light strands scattered through dark hair
+    float sx = vW.x * 520.0 + sin(vW.y * 45.0 + vW.z * 30.0) * 1.2; float id = floor(sx);
+    float cy = (vW.y - vW.z * 0.6) * 70.0 + h21(vec2(id, 7.3)) * 9.0;
+    float dash = step(0.45, h21(vec2(id, floor(cy)))) * smoothstep(0.0, 0.25, fract(cy)) * (1.0 - smoothstep(0.75, 1.0, fract(cy)));
+    float line = smoothstep(0.28, 0.42, fract(sx)) * (1.0 - smoothstep(0.58, 0.72, fract(sx)));
+    col = mix(col, mix(col, vec3(0.62, 0.62, 0.66), 0.75), line * dash * uFleck);
+  }
   if (uHatch > 0.5) {   // beard: short hair strokes, like the lines in the mustache, and a light edge line
     float sx = vW.x * 300.0 + sin(vW.y * 60.0) * 0.8; float id = floor(sx);
     float cy = vW.y * 95.0 + h21(vec2(id, 3.1)) * 7.0;
@@ -370,7 +377,7 @@ function toonMat(name, mode = 0, vertexColors = false, key = '') {
       uIrisC: { value: new THREE.Vector3() },
       cTop: { value: iris[0] }, cLow: { value: iris[1] }, cRing: { value: iris[2] }, cPupil: { value: srgb(10,10,14) },
       uStub: { value: v3(pt.stub, [.47,.42,.42]) }, uStubSh: { value: v3(pt.stubSh, [.30,.26,.28]) }, uDot: { value: v3(pt.dot, [.16,.13,.14]) },
-      uLipTint: { value: v3(pt.lipTint, pt.blush || [.80,.42,.36]) }, uLipTintSh: { value: v3(pt.lipTintSh, pt.blushSh || [.55,.25,.22]) }, uHatch: { value: name === 'Beard_M' ? 1 : 0 }, uLipTintK: { value: pt.lipTintK ?? .35 }, uLipOn: { value: pt.lipTint ? 1 : 0 },
+      uLipTint: { value: v3(pt.lipTint, pt.blush || [.80,.42,.36]) }, uLipTintSh: { value: v3(pt.lipTintSh, pt.blushSh || [.55,.25,.22]) }, uHatch: { value: name === 'Beard_M' ? 1 : 0 }, uFleck: { value: /^Hair/.test(name) ? (P.fleck || 0) : 0 }, uLipTintK: { value: pt.lipTintK ?? .35 }, uLipOn: { value: pt.lipTint ? 1 : 0 },
       uLip: { value: new THREE.Vector3(...(pt.lip || [.55,.36,.38])) }, uLipSh: { value: new THREE.Vector3(...(pt.lipSh || [.33,.20,.25])) }, uLipK: { value: pt.lipK ?? .6 },
       uBlush: { value: v3(pt.blush, [.80,.42,.36]) }, uBlushSh: { value: v3(pt.blushSh, [.55,.25,.22]) }, uStubK: { value: pt.k ?? .22 },
     },
@@ -450,7 +457,7 @@ const CAST2 = {
   omar:   { from: 'kyle',   skin: [198,146,108], hair: [34,30,30],    brow: [30,26,26],    iris: [[82,54,32],[36,22,12]],    mat: { Beard_M: tone3([44,38,36]), Shirt_v2: tone3([112,40,50]) } },
   henry:  { from: 'paul',   skin: [128,86,62],   hair: [176,176,180], brow: [120,118,118], iris: [[76,50,30],[32,20,12]],    mat: { Mustache_M: tone3([168,166,168]), Coat_v1: tone3([98,76,58]), Shirt_v2: tone3([238,232,216]), Tie_v3: tone3([40,84,62]), Glasses_M: tone3([36,32,32]) }, paint: { stub: [.30,.29,.29], stubSh: [.24,.23,.23], dot: [.4,.4,.4], k: .35, blush: [.26,.09,.06], blushSh: [.17,.05,.035] } },
   ben:    { from: 'kyle',   skin: [240,200,172], hair: [156,82,44],   brow: [132,74,44],   iris: [[92,132,88],[40,70,44]],   mat: { Mustache_M: tone3([140,72,40]), Shirt_v2: tone3([52,92,70]), Rib_M: tone3([42,76,57]) }, paint: { stub: [.40,.17,.08], stubSh: [.28,.11,.05], dot: [.26,.11,.05], k: 3.2 } },
-  daniel: { from: 'paul',   skin: [230,184,146], hair: [30,28,32],    brow: [34,30,32],    iris: [[70,46,30],[30,20,12]],    mat: { Coat_v1: tone3([44,56,92]), Shirt_v2: tone3([240,242,246], .74, .48), Glasses_M: tone3([28,28,32]) }, paint: { k: 0 } },
+  daniel: { from: 'paul',   skin: [230,184,146], hair: [30,28,32],    brow: [34,30,32],    iris: [[70,46,30],[30,20,12]],    mat: { Coat_v1: tone3([44,56,92]), Shirt_v2: tone3([150,154,164]), Glasses_M: tone3([28,28,32]), Hair: tone3([52,52,58]), HairHi: tone3([150,150,158]), HairLo: tone3([38,38,44]), HairDeep: tone3([22,22,26]), Brow: tone3([40,38,42]) }, paint: { k: 0 }, fleck: .8 },
   sam:    { from: 'marcus', skin: [230,178,146], brow: [112,84,62],   iris: [[96,124,140],[50,72,88]],  mat: { Shirt_v2: tone3([92,106,124]), Rib_M: tone3([76,88,104]) }, paint: { stub: [.42,.30,.22], stubSh: [.32,.22,.16], dot: [.30,.21,.15], k: .75, blush: [.80,.42,.36], blushSh: [.62,.30,.26] } },
   luis:   { from: 'kyle',   skin: [208,152,114], hair: [62,42,32],    brow: [50,34,26],    iris: [[98,66,36],[44,28,14]],    mat: { Coat_v1: tone3([72,74,82]), Shirt_v2: tone3([44,44,50]), Rib_M: tone3([44,44,50]) }, paint: { stub: [.34,.23,.17], stubSh: [.26,.17,.12], dot: [.22,.14,.10], k: 2.2 } },
   priya:  { from: 'rachel', f: 1, skin: [188,130,92],  hair: [32,26,26],    brow: [30,24,24],    iris: [[72,46,28],[30,18,10]],    mat: { Coat_v1: tone3([116,38,54]), Top_F: tone3([44,44,52]) }, lips: { lipTint: [.50,.10,.18], lipTintSh: [.33,.06,.12], lipTintK: .36 } },
@@ -464,7 +471,7 @@ for (const [k, c] of Object.entries(CAST2)) {
   const p = PAL[k] = JSON.parse(JSON.stringify(PAL[c.from]));
   p.mat[c.f ? 'Skin_Face_F' : 'Skin_Face'] = skin3(c.skin); p.mat[c.f ? 'Brow_F' : 'Brow'] = tone3(c.brow); p.iris = c.iris;
   if (c.hair) Object.assign(p.mat, hair4(c.hair, c.f));
-  Object.assign(p.mat, c.mat); p.paint = Object.assign({}, p.paint, c.paint, c.lips);
+  Object.assign(p.mat, c.mat); p.paint = Object.assign({}, p.paint, c.paint, c.lips); if (c.fleck) p.fleck = c.fleck;
 }
 const CHAR_OF = { controller: 'nina2', cfo: 'paul2', owner: 'dale3', staff: 'jess2', committee: 'rachel2' };
 // test of the new cast: ?new=1 plays the owner with M3 (Blender Studio Snow based, in a suit); without it the page is unchanged
