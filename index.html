@@ -334,14 +334,18 @@ void main(){
       if (uFilm > 0.) {   // film-like shading: a continuous light falloff over the bands, sky and ground tint, warm skin shadows, cheek colour, darker toward the bottom
         float g = smoothstep(uT2 - .06, uT1 + .30, lum);
         vec3 ramp = mix(uDeep, sh, smoothstep(0., .42, g)); ramp = mix(ramp, base, smoothstep(.34, .78, g)); ramp = mix(ramp, min(base * 1.07 + .025, vec3(1.)), smoothstep(.80, 1., g));
-        col = mix(col, ramp, uFilm * .65);
-        col *= mix(vec3(1.), mix(vec3(.90, .88, .93), vec3(1.035, 1.025, 1.0), n.y * .5 + .5), uFilm);
+        col = mix(col, ramp, uFilm * .9);
+        float kl = max(dot(n, normalize(vec3(-.5, .55, .67))), 0.);   // broad soft highlight facing the key light
+        col = mix(col, min(col * vec3(1.16, 1.13, 1.08) + vec3(.045, .035, .02), vec3(1.)), uFilm * smoothstep(.78, .99, kl) * .8);
+        vec3 vv = normalize(cameraPosition - vW); float fr = pow(1. - max(dot(n, vv), 0.), 2.2);
+        col = mix(col, col * vec3(.80, .84, .98), uFilm * fr * .55 * (1. - lit * .5));   // cool, darker turn-away toward the edges
+        col *= mix(vec3(1.), mix(vec3(.82, .80, .90), vec3(1.05, 1.035, 1.0), n.y * .5 + .5), uFilm);
         if (uMode > 0.5 && uMode < 1.5) {
-          col = mix(col, col * vec3(1.12, .93, .86), uFilm * (1. - lit) * .55);
+          col = mix(col, col * vec3(1.20, .90, .80), uFilm * (1. - lit) * .8);
           vec2 ck = vec2((abs(vW.x) - .040) / .020, (vW.y - 1.603) / .015); vec2 ns = vec2(vW.x / .011, (vW.y - 1.600) / .010);
-          col = mix(col, col * vec3(1.06, .80, .78), uFilm * (.42 * exp(-dot(ck, ck)) + .22 * exp(-dot(ns, ns))));
+          col = mix(col, col * vec3(1.06, .80, .78), uFilm * (.75 * exp(-dot(ck, ck)) + .40 * exp(-dot(ns, ns))));
         } else {
-          col *= 1. - uFilm * .22 * (1. - smoothstep(1.05, 1.42, vW.y));
+          col *= 1. - uFilm * .34 * (1. - smoothstep(1.02, 1.44, vW.y));
         }
       }
       // soft rim light from behind: separates the figure from the backdrop
@@ -384,8 +388,8 @@ void main(){
     col *= 1.0 - 0.20 * min(line, 1.0);
   }
   if (uShine > 0.0) {   // soft sheen on the hair where it faces the key light
-    float s = smoothstep(0.80, 0.97, dot(n, normalize(vec3(-0.35, 0.78, 0.52))));
-    col = mix(col, col * 1.5 + vec3(0.17, 0.15, 0.16), uShine * s);
+    float s = smoothstep(0.62, 0.95, dot(n, normalize(vec3(-0.35, 0.78, 0.52))));
+    col = mix(col, col * 1.6 + vec3(0.24, 0.20, 0.19), uShine * s);
   }
   if (uFleck > 0.0) {   // salt-and-pepper hair: fine light strands scattered through dark hair
     float sx = vW.x * 520.0 + sin(vW.y * 45.0 + vW.z * 30.0) * 1.2; float id = floor(sx);
