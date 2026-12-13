@@ -172,6 +172,33 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 panel.prepend(renderer.domElement);
+// ---------- 2D portrait test (?portrait=1): a film-look picture with blended eye and mouth patches, driven by the same face values as the 3D cast ----------
+const PORTRAIT = new URLSearchParams(location.search).get('portrait') === '1';
+const PORTRAIT_FOR = new Set(['nina2', 'jess2', 'rachel2']);      // test: the women's roles are played by the Grace portrait
+const PT = { img: {}, ready: false, cv: null, g: null, EYE: [190, 235], MOUTH: [195, 338], W: 672, H: 1240 };
+if (PORTRAIT) {
+  PT.cv = document.createElement('canvas'); PT.cv.style.display = 'none'; renderer.domElement.after(PT.cv); PT.g = PT.cv.getContext('2d');
+  const names = ['base', 'closed', 'half', 'lookL', 'lookR', 'm_open', 'm_ee', 'm_ah', 'm_smile'];
+  Promise.all(names.map(n => new Promise(r => { const i = new Image(); i.onload = () => { PT.img[n] = i; r(); }; i.src = './portrait/grace/' + n + '.webp'; }))).then(() => { PT.ready = true; });
+}
+function drawPortrait(tb, face, gaze, on) {
+  if (!PORTRAIT) return;
+  PT.cv.style.display = on && PT.ready ? 'block' : 'none'; if (!on || !PT.ready) return;
+  const dpr = Math.min(2, devicePixelRatio || 1), cw = Math.round(panel.clientWidth * dpr), ch = Math.round(panel.clientHeight * dpr), g = PT.g;
+  if (PT.cv.width !== cw || PT.cv.height !== ch) { PT.cv.width = cw; PT.cv.height = ch; }
+  const bg = g.createRadialGradient(cw / 2, ch * .38, ch * .06, cw / 2, ch * .45, ch * .85); bg.addColorStop(0, '#f4f6fb'); bg.addColorStop(1, '#d3dbea');
+  g.globalAlpha = 1; g.fillStyle = bg; g.fillRect(0, 0, cw, ch);
+  const k = ch * 1.5 / PT.H, br = Math.sin(tb * 2 * Math.PI / 4.2), sway = Math.sin(tb * 2 * Math.PI / 9.5) * 1.2;   // head and shoulders fill the panel; slow breathing and a tiny sway
+  g.save(); g.translate(cw / 2, ch * 1.2); g.scale(k * (1 + .0015 * br), k * (1 + .004 * br)); g.translate(-PT.W / 2 + sway, -(80 + ch * 1.16 / k));   // scaled about a point below the frame, so breathing lifts the shoulders; hair top sits near the top edge
+  g.drawImage(PT.img.base, 0, 0);
+  const cl = x => Math.max(0, Math.min(1, x)), put = (n, o, a) => { if (a > .02) { g.globalAlpha = cl(a); g.drawImage(PT.img[n], o[0], o[1]); g.globalAlpha = 1; } };
+  put('lookL', PT.EYE, cl(-gaze.x / .05)); put('lookR', PT.EYE, cl(gaze.x / .05));
+  put('half', PT.EYE, cl(face.blink / .35)); put('closed', PT.EYE, cl((face.blink - .45) / .3));
+  const j = face.jawOpen * (1 - .7 * Math.max(face.mouthPress, face.mouthFV)), w = face.mouthWide, r = face.mouthRound;
+  const oo = cl(Math.max(r * (.45 + j), j / .3) ), ee = cl(w * (.35 + j) * 1.5), ah = cl((j - .3) / .45) * (1 - .85 * Math.max(w, r));
+  put('m_open', PT.MOUTH, oo * (1 - .6 * ee)); put('m_ee', PT.MOUTH, ee); put('m_ah', PT.MOUTH, ah);
+  g.restore();
+}
 const scene = new THREE.Scene();
 const BG_FLAT = new THREE.Color('#E9EBEE'); let BG_STUDIO = null;
 scene.background = BG_FLAT;   // light grey studio (Frank, Dec 2026)
@@ -712,6 +739,7 @@ function step(now, dt) {
   if (window.__dale?.hold) Object.assign(face, window.__dale.hold);
   applyFace();
   renderer.render(scene, camera);
+  drawPortrait(tb, face, gaze, PORTRAIT_FOR.has(shown));
 }
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
