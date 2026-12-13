@@ -340,11 +340,15 @@ void main(){
     #endif
     if (uMode > 1.5 && uMode < 2.5 && vW.y > 1.6395) col = mix(col, vec3(.29,.25,.23), 1.0); // eye-white lid shadow
   }
-  if (uHatch > 0.5) {   // beard: short hair strokes, like the lines in the mustache
+  if (uHatch > 0.5) {   // beard: short hair strokes, like the lines in the mustache, and a light edge line
     float sx = vW.x * 300.0 + sin(vW.y * 60.0) * 0.8; float id = floor(sx);
-    float dash = step(0.35, h21(vec2(id, floor(vW.y * 55.0 + h21(vec2(id, 3.1)) * 7.0))));
+    float cy = vW.y * 95.0 + h21(vec2(id, 3.1)) * 7.0;
+    float dash = step(0.5, h21(vec2(id, floor(cy)))) * smoothstep(0.0, 0.2, fract(cy)) * (1.0 - smoothstep(0.8, 1.0, fract(cy)));   // short separate strokes, not full-length lines
     float line = smoothstep(0.30, 0.42, fract(sx)) * (1.0 - smoothstep(0.58, 0.70, fract(sx)));
     col = mix(col, col * 0.62, line * dash * 0.85);
+    #ifdef USE_COLOR
+    col = mix(col, col * 0.38, smoothstep(0.3, 0.75, vColor.r) * 0.75);
+    #endif
   }
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
@@ -400,7 +404,7 @@ function prepModel(gltf, key) {
     const node = m.parent && !m.parent.isScene && m.parent.userData?.outline !== undefined ? m.parent : m;
     const push = node.userData?.outline || 0;
     const mode = mname.startsWith('Skin_Face') ? 1 : mname === 'EyeWhite' ? 2 : mname === 'Iris_v14' ? 3 : 0;
-    const hasCol = !!m.geometry.attributes.color && mode === 1;
+    const hasCol = !!m.geometry.attributes.color && (mode === 1 || mname === 'Beard_M');
     m.material = toonMat(mname, mode, hasCol, key);
     if (mode === 3) { m.geometry.computeBoundingSphere(); m.material.uniforms.uIrisC.value.copy(m.geometry.boundingSphere.center); }
     if (mname === 'Teeth') { m.visible = false; continue; }
