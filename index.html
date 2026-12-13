@@ -173,7 +173,15 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 panel.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#E9EBEE');   // light grey studio (Frank, Dec 2026)
+const BG_FLAT = new THREE.Color('#E9EBEE'); let BG_STUDIO = null;
+scene.background = BG_FLAT;   // light grey studio (Frank, Dec 2026)
+{   // soft studio backdrop: brighter behind the head, gentle falloff to the edges
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512; const g = cv.getContext('2d');
+  const lg = g.createLinearGradient(0, 0, 0, 512); lg.addColorStop(0, '#E4E7EB'); lg.addColorStop(1, '#E9EBEE'); g.fillStyle = lg; g.fillRect(0, 0, 512, 512);
+  const rg = g.createRadialGradient(256, 190, 20, 256, 230, 330); rg.addColorStop(0, 'rgba(255,255,255,0.85)'); rg.addColorStop(0.55, 'rgba(255,255,255,0.25)'); rg.addColorStop(1, 'rgba(206,211,218,0.55)');
+  g.fillStyle = rg; g.fillRect(0, 0, 512, 512);
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; BG_STUDIO = tx;
+}
 // lights only reach the new Blender Studio based cast (W_ materials); the comic-ink cast ignores them
 { scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x4a3f3a, 1.1));
   const key = new THREE.DirectionalLight(0xfff1e0, 2.4); key.position.set(-1.2, 2.2, 2.0); scene.add(key);
@@ -234,6 +242,8 @@ const FLAT = {
   Ink_Line: lin(0.022,0.018,0.022), MouthInside: lin(0.09,0.025,0.03), Teeth: lin(0.78,0.74,0.66),
   BadgeBand: srgb(22,40,108), Txt_White: srgb(250,250,250), Txt_Dark: srgb(30,30,36),
 };
+// Polish test (Frank, 2026-12-12: try it on Jess only): soft band edges, warm key / cool shadow, rim light, studio backdrop. ?polish=0 turns it off.
+const POLISH_ON = new URLSearchParams(location.search).get('polish') !== '0', POLISH_KEYS = new Set(['jess2']);
 const INK = lin(0.022,0.018,0.022);
 // Blender sun directions converted to three's Y-up (x, z, -y); vectors point toward the light
 const L = [ [new THREE.Vector3(-0.8, 0.52, 0.3).normalize(), 3.6],
@@ -260,7 +270,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = `
-uniform vec3 uBase, uShadow, uDeep, uL0, uL1, uL2, uE; uniform float uT1, uT2, uMode;
+uniform vec3 uBase, uShadow, uDeep, uL0, uL1, uL2, uE; uniform float uT1, uT2, uMode, uPol;
 uniform vec3 uIrisC; uniform vec3 cTop, cLow, cRing, cPupil;
 uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh; uniform float uStubK;
 varying vec3 vN; varying vec3 vW;
@@ -286,8 +296,22 @@ void main(){
       sh = mix(sh, uStubSh, p.r*uStubK); sh = mix(sh, vec3(.33,.20,.25), p.g*.6); sh = mix(sh, uBlushSh, p.b*.3);
     }
     #endif
-    col = lum > uT1 ? base : sh;
-    if (lum < uT2) col = uDeep;
+    if (uPol > 0.5) {
+      // soft, anti-aliased band edges instead of hard pixel steps
+      float w1 = max(fwidth(lum) * 1.5, 0.012);
+      col = mix(sh, base, smoothstep(uT1 - w1, uT1 + w1, lum));
+      col = mix(uDeep, col, smoothstep(uT2 - w1, uT2 + w1, lum));
+      // warm key, slightly cool shadows
+      float lit = smoothstep(uT1 - w1, uT1 + w1, lum);
+      col *= mix(vec3(0.97, 0.985, 1.03), vec3(1.025, 1.0, 0.975), lit);
+      // soft rim light from behind: separates the figure from the backdrop
+      vec3 v = normalize(cameraPosition - vW);
+      float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0) * smoothstep(-0.2, 0.6, dot(n, normalize(vec3(0.6, 0.5, -0.6))));
+      col = mix(col, vec3(1.0, 0.98, 0.95), rim * 0.5);
+    } else {
+      col = lum > uT1 ? base : sh;
+      if (lum < uT2) col = uDeep;
+    }
     #ifdef USE_COLOR
     if (uMode > 0.5 && uMode < 1.5) {
       vec3 q = vW * 893.0; vec3 c = floor(q); vec3 f = fract(q) - 0.5;
@@ -311,7 +335,7 @@ function toonMat(name, mode = 0, vertexColors = false, key = '') {
     vertexShader: VERT, fragmentShader: FRAG, vertexColors, side: THREE.FrontSide,
     uniforms: {
       uBase: { value: c[0] }, uShadow: { value: c[1] }, uDeep: { value: c[2] },
-      uT1: { value: t ? t[3] : -1 }, uT2: { value: t ? t[4] : -2 }, uMode: { value: mode }, uPush: { value: 0 },
+      uT1: { value: t ? t[3] : -1 }, uT2: { value: t ? (POLISH_ON && POLISH_KEYS.has(key) && name === 'Top_F' ? 0.02 : t[4]) : -2 }, uMode: { value: mode }, uPush: { value: 0 }, uPol: { value: POLISH_ON && POLISH_KEYS.has(key) ? 1 : 0 },
       uL0: { value: L[0][0] }, uL1: { value: L[1][0] }, uL2: { value: L[2][0] },
       uE: { value: new THREE.Vector3(L[0][1], L[1][1], L[2][1]) },
       uIrisC: { value: new THREE.Vector3() },
@@ -391,7 +415,7 @@ function loadChar(key, onProgress) {
   return LOADING[key];
 }
 let shown = null;
-function showModel(key) { shown = key; for (const k in MODELS) MODELS[k].visible = k === key; }
+function showModel(key) { shown = key; for (const k in MODELS) MODELS[k].visible = k === key; scene.background = POLISH_ON && POLISH_KEYS.has(key) ? BG_STUDIO : BG_FLAT; }
 await loadChar(FIRST, e => { const el = $('load'); if (el && e.total) el.textContent = `Loading… ${Math.round(e.loaded / e.total * 100)}%`; });
 showModel(FIRST);
 // the other four load quietly in the background, one at a time
