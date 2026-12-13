@@ -31,13 +31,16 @@ body{margin:0;background:var(--light);color:var(--text);font:16px/1.5 Roboto,sys
 .bubble{position:absolute;z-index:3;right:14px;bottom:26px;left:30%;max-height:40%;overflow:auto;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px rgba(15,32,108,.15);padding:8px 14px;font:400 15px/1.4 Roboto,sans-serif;display:none}
 .bubble.on{display:block}
 .panel .bubble.fb,.panel.sheet-on .bubble.fb{left:auto;right:14px}
-.bubble.fb{top:14px;bottom:14px;left:auto;right:14px;width:min(56%,400px);max-height:none;border-radius:8px;padding:0;border-top:3px solid var(--violet);z-index:4}
+.bubble.fb{top:14px;bottom:auto;max-height:calc(100% - 28px);left:auto;right:14px;width:min(56%,400px);border-radius:8px;padding:0;border-top:3px solid var(--violet);z-index:4}
 .panel.fb-on .sheet{display:none}
+@media(min-width:601px){.panel.fb-on{min-height:600px}}
 .panel.fb-on canvas{transform:translateX(-21%)}
 .bubble.fb .fbh{background:var(--navy);color:#fff;font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:8px 14px}
-.bubble.fb .fbr{padding:7px 14px;border-bottom:1px solid var(--line)}
+.bubble.fb .fbr{padding:6px 14px;border-bottom:1px solid var(--line)}
+.bubble.fb .fbr:last-child{border-bottom:0}
+.bubble.fb.more{-webkit-mask-image:linear-gradient(#000 88%,transparent);mask-image:linear-gradient(#000 88%,transparent)}
 .bubble.fb dt{font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--blue)}
-.bubble.fb dd{margin:2px 0 0;font:400 14px/1.4 Roboto,sans-serif}
+.bubble.fb dd{margin:1px 0 0;font:400 13.5px/1.38 Roboto,sans-serif}
 .bubble.fb .try{background:#F3EEFF}
 .bubble.fb .try dt{color:var(--violet)}
 .bubble.fb .try dd{font-weight:500;color:var(--navy)}
@@ -809,11 +812,12 @@ function showFeedback(text) {
   if (t > 0) { tail = last.body.slice(t); last.body = last.body.slice(0, t); }
   bubble.innerHTML = '<div class="fbh">Coach feedback</div>' + parts.map(p =>
     `<div class="fbr${p.label === 'Try saying' ? ' try' : ''}"><dt>${esc(p.label)}</dt><dd>${esc(p.body.trim())}</dd></div>`).join('') +
-    (tail ? `<p class="fbt">${esc(tail.trim())}</p>` : '');
+    '';
+  requestAnimationFrame(() => bubble.classList.toggle('more', bubble.scrollHeight > bubble.clientHeight + 4));
   bubble.classList.add('fb'); panelEl.classList.add('fb-on');
   return true;
 }
-function hideFeedback() { bubble.classList.remove('fb'); panelEl.classList.remove('fb-on'); }
+function hideFeedback() { bubble.classList.remove('fb', 'more'); panelEl.classList.remove('fb-on'); }
 const panelEl = document.getElementById('panel');
 function showSheet(on) { sheetEl.classList.toggle('on', on); document.getElementById('panel').classList.toggle('sheet-on', on); sheetBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 function setFinding(p) {
