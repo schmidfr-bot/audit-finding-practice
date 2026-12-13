@@ -196,10 +196,12 @@ function drawPortrait(tb, face, gaze, on) {
   put('half', PT.EYE, cl(face.blink / .35)); put('closed', PT.EYE, cl((face.blink - .45) / .3));
   const j = face.jawOpen * (1 - .7 * Math.max(face.mouthPress, face.mouthFV)), w = face.mouthWide, r = face.mouthRound;
   const oo = cl(Math.max(r * (.45 + j), j / .3) ), ee = cl(w * (.35 + j) * 1.5), ah = cl((j - .3) / .45) * (1 - .85 * Math.max(w, r));
-  // pictures blend more slowly than 3D shapes can move, so smooth the three mouth weights a little more and keep them from snapping between extremes
-  const M = PT.m || (PT.m = { oo: 0, ee: 0, ah: 0, t: tb }), dtp = Math.min(.1, Math.max(0, tb - M.t)), sm = 1 - Math.exp(-dtp * 14); M.t = tb;
-  M.oo += (oo * (1 - .6 * ee) * .9 - M.oo) * sm; M.ee += (ee * .8 - M.ee) * sm; M.ah += (ah * .85 - M.ah) * sm;
-  put('m_open', PT.MOUTH, M.oo); put('m_ee', PT.MOUTH, M.ee); put('m_ah', PT.MOUTH, M.ah);
+  // Cross-fading mouth pictures looks blurred, so switch between whole pictures instead, as hand-drawn lip sync does:
+  // pick the best matching shape, hold each one for at least 90 ms, and never draw two mouths at once.
+  const M = PT.m || (PT.m = { cur: '', since: 0 }), sc = { m_open: oo * (1 - .6 * ee) * .9, m_ee: ee * .95, m_ah: ah * 1.1 };
+  let want = ''; let best = .38; for (const n in sc) if (sc[n] > best) { best = sc[n]; want = n; }
+  if (want !== M.cur && (tb < M.since || tb - M.since > .09)) { M.cur = want; M.since = tb; }
+  if (M.cur) put(M.cur, PT.MOUTH, 1);
   g.restore();
 }
 const scene = new THREE.Scene();
