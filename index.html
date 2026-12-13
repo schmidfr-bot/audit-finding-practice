@@ -328,7 +328,7 @@ void main(){
       col *= mix(vec3(0.97, 0.985, 1.03), vec3(1.025, 1.0, 0.975), lit);
       if (uHiK > 0.) {   // optional extra skin tones on the lit side: a soft mid tone where the face turns away from the camera, and a lighter area facing the key light
         float turn = 1.0 - smoothstep(uHiS - .14, uHiS + .14, max(dot(n, normalize(cameraPosition - vW)), 0.));
-        col = mix(col, mix(base, sh, .55), uHiK * turn * lit);
+        col = mix(col, mix(base, sh, .55), uHiK * turn * lit * smoothstep(.034, .056, abs(vW.x)));   // outer face only, not beside the nose
         col = mix(col, min(col * vec3(1.07, 1.05, 1.02) + vec3(.030, .022, .012), vec3(1.)), uHiK * smoothstep(uHiT - w1, uHiT + w1, lum));
       }
       // soft rim light from behind: separates the figure from the backdrop
