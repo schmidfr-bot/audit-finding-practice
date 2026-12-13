@@ -230,6 +230,7 @@ const TOON = {
   // extras some attendees wear (each attendee's own colours come from PAL below)
   Glasses_M:  [[40,36,40],[28,25,28],[17,15,17], .60, .20],
   Mustache_M: [[122,106,94],[85,74,65],[53,46,41], .60, .20],
+  Beard_M:    [[122,106,94],[85,74,65],[53,46,41], .60, .20],
   Rib_M:      [[120,120,120],[84,84,84],[52,52,52], .60, .20],
   Barrette_M: [[226,190,110],[176,138,70],[110,82,40], .45, .15],
   Silver_M:   [[236,238,242],[178,182,190],[116,120,128], .45, .15],
@@ -240,7 +241,7 @@ const PAL = {"linda":{"mat":{"Skin_Face_F":[[200,142,104],[152,98,70],[98,60,44]
 for (const k of ['nina', 'rachel', 'paul', 'dale', 'marcus', 'kyle', 'linda']) PAL[k + '2'] = JSON.parse(JSON.stringify(PAL[k]));   // marcus2, kyle2 and linda2 are ready for future scenarios
 PAL.kyle3 = JSON.parse(JSON.stringify(PAL.kyle));   // Kyle with a turtleneck
 PAL.kyle4 = JSON.parse(JSON.stringify(PAL.kyle)); PAL.kyle4.paint = { stub: [.56,.36,.17], stubSh: [.40,.24,.10], dot: [.34,.21,.09], k: 2.8 };   // test: short full beard
-PAL.kyle6 = JSON.parse(JSON.stringify(PAL.kyle)); PAL.kyle6.mat.Mustache_M = [[150,112,68],[104,78,47],[64,48,29]];   // test: solid full beard
+PAL.kyle6 = JSON.parse(JSON.stringify(PAL.kyle)); PAL.kyle6.mat.Beard_M = [[158,118,70],[112,84,50],[70,52,31]];   // test: solid full beard
 PAL.kyle5 = JSON.parse(JSON.stringify(PAL.kyle4)); PAL.kyle5.mat.Mustache_M = [[150,112,68],[104,78,47],[64,48,29]];   // test: beard plus mustache
 PAL.linda3 = JSON.parse(JSON.stringify(PAL.linda)); PAL.linda3.mat.Coat_v1 = [[52,64,104],[36,45,74],[22,28,46]]; PAL.linda3.mat.Top_F = [[236,232,224],[190,184,174],[130,124,116]];   // Linda in a blazer
 PAL.marcus3 = JSON.parse(JSON.stringify(PAL.marcus));   // Marcus with broader shoulders
@@ -288,7 +289,7 @@ void main(){
 const FRAG = `
 uniform vec3 uBase, uShadow, uDeep, uL0, uL1, uL2, uE; uniform float uT1, uT2, uMode, uPol;
 uniform vec3 uIrisC; uniform vec3 cTop, cLow, cRing, cPupil;
-uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh, uLip, uLipSh, uLipTint, uLipTintSh; uniform float uStubK, uLipK, uLipTintK, uLipOn;
+uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh, uLip, uLipSh, uLipTint, uLipTintSh; uniform float uStubK, uLipK, uLipTintK, uLipOn; uniform float uHatch;
 varying vec3 vN; varying vec3 vW;
 #include <color_pars_fragment>
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
@@ -339,6 +340,12 @@ void main(){
     #endif
     if (uMode > 1.5 && uMode < 2.5 && vW.y > 1.6395) col = mix(col, vec3(.29,.25,.23), 1.0); // eye-white lid shadow
   }
+  if (uHatch > 0.5) {   // beard: short hair strokes, like the lines in the mustache
+    float sx = vW.x * 300.0 + sin(vW.y * 60.0) * 0.8; float id = floor(sx);
+    float dash = step(0.35, h21(vec2(id, floor(vW.y * 55.0 + h21(vec2(id, 3.1)) * 7.0))));
+    float line = smoothstep(0.30, 0.42, fract(sx)) * (1.0 - smoothstep(0.58, 0.70, fract(sx)));
+    col = mix(col, col * 0.62, line * dash * 0.85);
+  }
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -359,7 +366,7 @@ function toonMat(name, mode = 0, vertexColors = false, key = '') {
       uIrisC: { value: new THREE.Vector3() },
       cTop: { value: iris[0] }, cLow: { value: iris[1] }, cRing: { value: iris[2] }, cPupil: { value: srgb(10,10,14) },
       uStub: { value: v3(pt.stub, [.47,.42,.42]) }, uStubSh: { value: v3(pt.stubSh, [.30,.26,.28]) }, uDot: { value: v3(pt.dot, [.16,.13,.14]) },
-      uLipTint: { value: v3(pt.lipTint, pt.blush || [.80,.42,.36]) }, uLipTintSh: { value: v3(pt.lipTintSh, pt.blushSh || [.55,.25,.22]) }, uLipTintK: { value: pt.lipTintK ?? .35 }, uLipOn: { value: pt.lipTint ? 1 : 0 },
+      uLipTint: { value: v3(pt.lipTint, pt.blush || [.80,.42,.36]) }, uLipTintSh: { value: v3(pt.lipTintSh, pt.blushSh || [.55,.25,.22]) }, uHatch: { value: name === 'Beard_M' ? 1 : 0 }, uLipTintK: { value: pt.lipTintK ?? .35 }, uLipOn: { value: pt.lipTint ? 1 : 0 },
       uLip: { value: new THREE.Vector3(...(pt.lip || [.55,.36,.38])) }, uLipSh: { value: new THREE.Vector3(...(pt.lipSh || [.33,.20,.25])) }, uLipK: { value: pt.lipK ?? .6 },
       uBlush: { value: v3(pt.blush, [.80,.42,.36]) }, uBlushSh: { value: v3(pt.blushSh, [.55,.25,.22]) }, uStubK: { value: pt.k ?? .22 },
     },
