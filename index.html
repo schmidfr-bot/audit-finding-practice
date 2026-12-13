@@ -388,6 +388,16 @@ void main(){
     float crest = smoothstep(0.30, 0.50, v) * (1.0 - smoothstep(0.50, 0.72, v)) * smoothstep(0.08, 0.22, 0.5 - fx);
     col *= 1.0 - 0.36 * groove; col = mix(col, min(col * 1.22 + 0.03, vec3(1.0)), crest * 0.55);
   }
+  if (uPrint > 3.5) {   // cloth patterns: 4 fine rib, 5 herringbone, 6 pinstripe, 7 twill weave, 8 diagonal tie stripes, 9 tie dots
+    vec2 c2 = vec2(vW.x + vW.z * 0.5, vW.y);
+    if (uPrint < 4.5) { float f = fract(c2.x * 190.0); col *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.34, min(f, 1.0 - f) * 2.0)); }
+    else if (uPrint < 5.5) { vec2 q = c2 * 62.0; float dir = mod(floor(q.x), 2.0) * 2.0 - 1.0; float d = fract(q.y * 3.5 + dir * fract(q.x) * 1.8);
+      float fx = fract(q.x); col *= 1.0 - 0.20 * (1.0 - smoothstep(0.0, 0.42, min(d, 1.0 - d) * 2.0)) - 0.10 * (1.0 - smoothstep(0.0, 0.07, min(fx, 1.0 - fx))); }
+    else if (uPrint < 6.5) { float f = fract(c2.x * 46.0); col = mix(col, min(col * 1.5 + 0.12, vec3(1.0)), 0.6 * (1.0 - smoothstep(0.035, 0.075, abs(f - 0.5)))); }
+    else if (uPrint < 7.5) { float d = fract((c2.x + c2.y) * 210.0); col *= 1.0 - 0.17 * (1.0 - smoothstep(0.0, 0.5, min(d, 1.0 - d) * 2.0)); }
+    else if (uPrint < 8.5) { float d = fract((c2.x + c2.y) * 52.0); col = mix(col, min(col * 1.7 + 0.14, vec3(1.0)), 0.62 * (smoothstep(0.0, 0.05, d) - smoothstep(0.30, 0.35, d))); }
+    else { vec2 q = vec2(c2.x + c2.y, c2.x - c2.y) * 62.0; vec2 f = fract(q) - 0.5; col = mix(col, min(col * 1.8 + 0.16, vec3(1.0)), 0.7 * (1.0 - smoothstep(0.15, 0.21, length(f)))); }
+  }
   if (uShine > 0.0) {   // soft sheen on the hair where it faces the key light
     float s = smoothstep(0.62, 0.95, dot(n, normalize(vec3(-0.35, 0.78, 0.52))));
     col = mix(col, col * 1.6 + vec3(0.24, 0.20, 0.19), uShine * s);
@@ -412,6 +422,13 @@ void main(){
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
+// cloth texture per person (Frank, 2026-12-13): 3 knit, 4 fine rib, 5 herringbone, 6 pinstripe, 7 twill weave, 8 striped tie, 9 dotted tie. ?tex=0 turns it off.
+const KNIT = { Shirt_v2: 3, Rib_M: 4 }, KNIT_F = { Top_F: 3 };
+const PRINTS = new URLSearchParams(location.search).get('tex') === '0' ? {} : {
+  kyle6: KNIT, marcus4: KNIT, omar: KNIT, ben: KNIT, sam: KNIT, daniel: KNIT, luis: { Shirt_v2: 3, Rib_M: 4, Coat_v1: 7 },
+  dale3: { Coat_v1: 7, Tie_v3: 8 }, paul3: { Coat_v1: 6, Tie_v3: 9 }, henry: { Coat_v1: 5, Tie_v3: 8 },
+  jess2: KNIT_F, emma: KNIT_F, tasha: KNIT_F, linda4: { Coat_v1: 7 }, priya: { Coat_v1: 5 }, carol: { Coat_v1: 6 },
+};
 function toonMat(name, mode = 0, vertexColors = false, key = '') {
   const P = PAL[key] || {}, ov = P.mat && P.mat[name];
   const t = ov ? [...ov, ...(TOON[name] || [0, 0, 0, .60, .20]).slice(3)] : TOON[name], f = FLAT[name] || (name === 'Iris_v14' ? srgb(52,78,98) : undefined);
@@ -429,7 +446,7 @@ function toonMat(name, mode = 0, vertexColors = false, key = '') {
       uIrisC: { value: new THREE.Vector3() },
       cTop: { value: iris[0] }, cLow: { value: iris[1] }, cRing: { value: iris[2] }, cPupil: { value: srgb(10,10,14) },
       uStub: { value: v3(pt.stub, [.47,.42,.42]) }, uStubSh: { value: v3(pt.stubSh, [.30,.26,.28]) }, uDot: { value: v3(pt.dot, [.16,.13,.14]) },
-      uLipTint: { value: v3(pt.lipTint, pt.blush || [.80,.42,.36]) }, uLipTintSh: { value: v3(pt.lipTintSh, pt.blushSh || [.55,.25,.22]) }, uHatch: { value: name === 'Beard_M' ? 1 : 0 }, uFleck: { value: /^Hair/.test(name) ? (P.fleck || 0) : 0 }, uPrint: { value: P.print && P.print[name] !== undefined ? P.print[name] : (name === 'Scarf_M' ? 1 : 0) }, uFilm: { value: (P.film || 0) * (/^Hair/.test(name) ? .3 : /^Skin/.test(name) ? (P.filmSkin ?? 1) : 1) }, uShine: { value: /^Hair/.test(name) ? (P.shine || 0) : 0 }, uHiT: { value: P.hi ? P.hi[0] : 9 }, uHiS: { value: P.hi && P.hi[2] !== undefined ? P.hi[2] : -1 }, uHiK: { value: P.hi && /^Skin/.test(name) ? P.hi[1] : 0 }, uLipTintK: { value: pt.lipTintK ?? .35 }, uLipOn: { value: pt.lipTint ? 1 : 0 },
+      uLipTint: { value: v3(pt.lipTint, pt.blush || [.80,.42,.36]) }, uLipTintSh: { value: v3(pt.lipTintSh, pt.blushSh || [.55,.25,.22]) }, uHatch: { value: name === 'Beard_M' ? 1 : 0 }, uFleck: { value: /^Hair/.test(name) ? (P.fleck || 0) : 0 }, uPrint: { value: (PRINTS[key] && PRINTS[key][name]) ?? (P.print && P.print[name]) ?? (name === 'Scarf_M' ? 1 : 0) }, uFilm: { value: (P.film || 0) * (/^Hair/.test(name) ? .3 : /^Skin/.test(name) ? (P.filmSkin ?? 1) : 1) }, uShine: { value: /^Hair/.test(name) ? (P.shine || 0) : 0 }, uHiT: { value: P.hi ? P.hi[0] : 9 }, uHiS: { value: P.hi && P.hi[2] !== undefined ? P.hi[2] : -1 }, uHiK: { value: P.hi && /^Skin/.test(name) ? P.hi[1] : 0 }, uLipTintK: { value: pt.lipTintK ?? .35 }, uLipOn: { value: pt.lipTint ? 1 : 0 },
       uLip: { value: new THREE.Vector3(...(pt.lip || [.55,.36,.38])) }, uLipSh: { value: new THREE.Vector3(...(pt.lipSh || [.33,.20,.25])) }, uLipK: { value: pt.lipK ?? .6 },
       uBlush: { value: v3(pt.blush, [.80,.42,.36]) }, uBlushSh: { value: v3(pt.blushSh, [.55,.25,.22]) }, uStubK: { value: pt.k ?? .22 },
     },
