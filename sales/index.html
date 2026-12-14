@@ -1007,8 +1007,9 @@ function setPersona(p) {
   if (p === 'coach') { setCaption(p); return; }
   hideFeedback();
   if (p !== lastClient) { lastClient = p; setTimeout(showCue, 0); }
-  if (!titleEl.classList.contains('off')) { showTitle(false); setCaption(persona); swapTo(persona); return; }
-  if (onStage === null || onStage === persona) { swapTo(persona); setCaption(persona); return; }
+  const back = reviewing; reviewing = false;
+  if (!titleEl.classList.contains('off')) { showTitle(false); setCaption(persona); swapTo(persona); if (back) fadeEl.classList.remove('on'); return; }
+  if (onStage === null || onStage === persona) { swapTo(persona); setCaption(persona); if (back) fadeEl.classList.remove('on'); return; }
   const next = persona;
   clearTimeout(fadeTimer);
   fadeEl.classList.add('on');
@@ -1087,11 +1088,15 @@ function showFeedback(text) {
     '';
   bubble.scrollTop = 0; requestAnimationFrame(fbFade);
   bubble.classList.add('fb'); panelEl.classList.add('fb-on');
+  review(true);
   return true;
 }
 // fade the bottom edge only while there is more to scroll to, so the last lines are never hidden
 function fbFade() { bubble.classList.toggle('more', bubble.classList.contains('fb') && bubble.scrollTop + bubble.clientHeight < bubble.scrollHeight - 4); }
 bubble.addEventListener('scroll', fbFade, { passive: true });
+// during feedback and follow-ups the customer steps off stage (the coach is talking to the learner, not the customer)
+let reviewing = false;
+function review(on) { reviewing = on; clearTimeout(fadeTimer); fadeEl.classList.toggle('on', on); }
 function hideFeedback() { bubble.classList.remove('fb', 'more'); panelEl.classList.remove('fb-on'); }
 const panelEl = document.getElementById('panel');
 function showSheet(on) { sheetEl.classList.toggle('on', on); document.getElementById('panel').classList.toggle('sheet-on', on); sheetBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
@@ -1127,7 +1132,7 @@ function showFollowups(p) {
   for (const q of qs) { const b = document.createElement('button'); b.textContent = q; b.addEventListener('click', () => askCoach(q, b)); fqEl.append(b); }
   const n = document.createElement('button'); n.className = 'next'; n.textContent = 'Next customer →';
   n.addEventListener('click', () => { askCoach("I'm ready for the next customer."); hideFollowups(); }); fqEl.append(n);
-  fuEl.classList.add('on');
+  fuEl.classList.add('on'); review(true);
 }
 
 // ---------- conversation ----------
@@ -1161,7 +1166,7 @@ goBtn.addEventListener('click', async () => {
         show_scorecard: (p) => { setScore(p); return 'ok'; },
       },
       onConnect: () => { live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then greet the customer.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
-      onDisconnect: () => { conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); hideFeedback(); score = null; showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
+      onDisconnect: () => { conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); hideFeedback(); review(false); score = null; showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
       onError: (m) => { statusEl.textContent = 'Error: ' + (typeof m === 'string' ? m : 'connection problem'); },
       onModeChange: ({ mode }) => { speaking = mode === 'speaking'; if (RTC && speaking) guessSpeaker(); statusEl.textContent = speaking ? 'Speaking…' : 'Listening…'; },
       onAudioAlignmentPlayback: ({ alignment }) => {
@@ -1176,6 +1181,8 @@ goBtn.addEventListener('click', async () => {
           addSegments(message);
           // strip voice tags like <Paul>...</Paul> so the attendee's name never shows on screen
           const clean = message.replace(/<\/?[A-Za-z][\w-]*>/g, '').replace(/\[[^\]]{1,30}\]/g, '').replace(/\*[^*]{1,30}\*/g, '').replace(/\s+/g, ' ').trim();
+          if (clean && fuEl.classList.contains('on') && !/product card|say hello/i.test(clean) && !showFeedback(clean)) return;   // a follow-up answer: heard, not shown
+          if (clean && fuEl.classList.contains('on')) hideFollowups();                                                            // the next briefing
           if (clean) { bubble.classList.remove('cue'); if (!showFeedback(clean)) { hideFeedback(); bubble.textContent = clean; } bubble.classList.add('on'); }
         }
       },
