@@ -847,14 +847,15 @@ function updateMouth(tClock, dt) {
   } else if (usingText) {
     const pose = e ? (V[e.v] || {}) : {};
     // loudness scales how far the jaw opens (emphasis), within limits
-    const loud = Math.min(MOUTH_MAX, 0.85 + level * 1.4);
-    for (const k in pose) mtarget[k] = k === 'jawOpen' ? pose[k] * loud : pose[k];
+    const loud = RTC ? Math.min(1.05, 0.8 + level * 0.6) : Math.min(MOUTH_MAX, 0.85 + level * 1.4);
+    const sub = RTC ? 0.68 : 1;                  // WebRTC timing is estimated, so keep the shapes subtle (Frank: subtle is better)
+    for (const k in pose) mtarget[k] = (k === 'jawOpen' ? pose[k] * loud : pose[k]) * (k === 'mouthPress' ? 1 : sub);
     // rest means rest: mouth closes and stays closed through the pause
   } else if (level > 0.04) {
     // fallback when no text timing arrives: loudness + tone, with gentle variation
     cen += (readCentroid() - cen) * (1 - Math.exp(-dt * 8));
     fbPhase += dt * (6 + 4 * level);
-    const open = Math.min(MOUTH_MAX, (level - 0.04) * 3.2) * (0.75 + 0.25 * Math.sin(fbPhase));
+    const open = Math.min(RTC ? 0.8 : MOUTH_MAX, (level - 0.04) * (RTC ? 2.2 : 3.2)) * (0.75 + 0.25 * Math.sin(fbPhase));
     mtarget.jawOpen = open;
     mtarget.mouthWide = Math.max(0, Math.min(0.8, (cen - 0.22) * 4)) * open;
     mtarget.mouthRound = Math.max(0, Math.min(0.9, (0.16 - cen) * 6)) * open;
