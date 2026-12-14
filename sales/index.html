@@ -1134,7 +1134,8 @@ goBtn.addEventListener('click', async () => {
   stopTest();
   goBtn.disabled = true; statusEl.textContent = 'Connecting…'; introHeard = false; introQuiet = 0; skipIntroText = true; lastClient = null; showTitle(true); live = true; persona = 'coach'; showCoach();
   try {
-    await navigator.mediaDevices.getUserMedia({ audio: true });
+    // ask for the mic once, then release it right away: the ElevenLabs client opens its own stream, and a second open stream can make phones re-route audio mid-sentence
+    (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop());
     // shuffle the active attendees for this session (Fisher-Yates), so every run starts somewhere different
     const ATTENDEES = ['ebike', 'airfryer', 'camera', 'feeder'];
     for (let i = ATTENDEES.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ATTENDEES[i], ATTENDEES[j]] = [ATTENDEES[j], ATTENDEES[i]]; }
