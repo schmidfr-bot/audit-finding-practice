@@ -1032,10 +1032,15 @@ function introCard(first) {
 function resetTitle() { titleCard.innerHTML = TITLE_HTML; titleEl.classList.remove('intro-on'); }
 // the title card stays up through the coach's welcome; once the welcome finishes, the first attendee appears
 let introHeard = false, introQuiet = 0, skipIntroText = false;   // the welcome is shown as the intro card, never in the bubble
+// the product card comes up when the coach reaches "First up" (estimated from how long the voice has been sounding)
+const FIRST_UP_MS = INTRO.indexOf('{b}') / 17 * 1000;
+let introActive = 0;
 function introWatch(dt) {
   if (titleEl.classList.contains('off')) return;
   if (level > 0.08) introHeard = true;
   if (!introHeard) return;
+  if (level > 0.06) introActive += dt * 1000;
+  if (introActive >= FIRST_UP_MS && sheetFor) { showTitle(false); showSheet(true); return; }
   introQuiet = level < 0.03 ? introQuiet + dt : 0;
   if (introQuiet > 0.9) showTitle(false);
 }
@@ -1192,12 +1197,20 @@ function showFollowups(p) {
 }
 
 // ---------- conversation ----------
+const PHONE = () => matchMedia('(max-width:600px)').matches;
+let userSpoke = false;
+const BRIEF_KEYS = { ebike: /strider|e-?bike|electric bike/i, airfryer: /crispwave|air fryer/i, camera: /porchlight|security camera/i, feeder: /pawtime|dog feeder/i };
+function briefFor(text) {
+  if (!/product card|say hello|walk over/i.test(text)) return null;                // only a briefing, not feedback or a follow-up answer
+  for (const p in BRIEF_KEYS) if (BRIEF_KEYS[p].test(text)) return p;
+  return null;
+}
 statusEl.textContent = 'Ready. Press Start and allow the microphone.';
 goBtn.disabled = false;
 goBtn.addEventListener('click', async () => {
   if (conv) { goBtn.disabled = true; try { await conv.endSession(); } catch (e) {} return; }
   stopTest();
-  goBtn.disabled = true; statusEl.textContent = 'Connecting…'; introHeard = false; introQuiet = 0; skipIntroText = true; lastClient = null; showTitle(true); live = true; persona = 'coach'; showCoach();
+  goBtn.disabled = true; statusEl.textContent = 'Connecting…'; introHeard = false; introQuiet = 0; introActive = 0; skipIntroText = true; lastClient = null; showTitle(true); live = true; persona = 'coach'; showCoach();
   try {
     // ask for the mic once, then release it right away: the ElevenLabs client opens its own stream, and a second open stream can make phones re-route audio mid-sentence
     (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop());
@@ -1230,7 +1243,8 @@ goBtn.addEventListener('click', async () => {
       },
       onInterruption: () => { timeline = []; },
       onMessage: ({ source, message }) => {
-        if (source === 'user') clearCue();
+        if (source === 'user') { clearCue(); if (PHONE() && sheetEl.classList.contains('on') && !userSpoke) { userSpoke = true; showSheet(false); } }   // on phones the card steps aside once the learner starts talking (the button brings it back)
+        if (source === 'ai' && message && !/<[A-Za-z]+>/.test(message)) { const b = briefFor(message); if (b) { userSpoke = false; setFinding(b); showSheet(true); } }
         if (source === 'ai' && message && RTC) rtcText(message);
         if (source === 'ai' && message && skipIntroText) { skipIntroText = false; addSegments(message); return; }
         if (source === 'ai' && message) {
