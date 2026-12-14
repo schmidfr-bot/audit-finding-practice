@@ -1151,7 +1151,8 @@ goBtn.addEventListener('click', async () => {
     conv = await Conversation.startSession({
       agentId: AGENT_ID,
       dynamicVariables: { round_order: ATTENDEES.join(', '), first_briefing: BRIEFS[ATTENDEES[0]], intro: INTRO.replace('{b}', BRIEFS[ATTENDEES[0]]) },
-      connectionType: 'websocket',
+      // ?rtc=1 test: WebRTC playback path instead of the websocket audio worklet (voice-change investigation)
+      connectionType: new URLSearchParams(location.search).get('rtc') === '1' ? 'webrtc' : 'websocket',
       clientTools: {
         set_persona: ({ persona }) => { if (persona !== 'coach') hideFollowups(); setPersona(persona); return 'ok'; },
         show_followups: ({ persona }) => { showFollowups(persona); return 'ok'; },
