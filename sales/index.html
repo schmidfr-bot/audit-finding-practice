@@ -901,6 +901,9 @@ const BRIEFS = {
   camera:   "First up, a customer is reading the box of the Porchlight Duo security camera. Your goal: find out what she needs, clear up any doubts, and agree on a next step.",
   feeder:   "First up, a customer is staring at the PawTime smart dog feeder. Your goal: find out what he needs, clear up any doubts, and agree on a next step.",
 };
+// the coach's whole welcome, sent as ONE variable so ElevenLabs speaks it in one piece
+// (with the briefing spliced into a fixed first message, the voice changed audibly where the briefing began)
+const INTRO = "Hi, I'm your coach. You're a sales associate at Lakeview Home and Outdoor. Each round, a customer is looking at one product. You lead: find out what they need, clear up any wrong ideas, and ask for a next step. Say coach for a hint, or done for your score. {b} Check the product card on screen, then walk over and say hello when you're ready.";
 // the same first customer, as short lines for the on-screen intro card and the product card
 const MEETS = {
   ebike:    { product: 'Strider C1 electric bike', finding: 'A shopper is circling the e-bike display.', goal: 'Find out what he needs, clear up any doubts, and agree on a next step, like a test ride.' },
@@ -1147,7 +1150,7 @@ goBtn.addEventListener('click', async () => {
     introCard(ATTENDEES[0]); swapTo(ATTENDEES[0]);                          // the first attendee is already standing there during the intro
     conv = await Conversation.startSession({
       agentId: AGENT_ID,
-      dynamicVariables: { round_order: ATTENDEES.join(', '), first_briefing: BRIEFS[ATTENDEES[0]] },
+      dynamicVariables: { round_order: ATTENDEES.join(', '), first_briefing: BRIEFS[ATTENDEES[0]], intro: INTRO.replace('{b}', BRIEFS[ATTENDEES[0]]) },
       connectionType: 'websocket',
       clientTools: {
         set_persona: ({ persona }) => { if (persona !== 'coach') hideFollowups(); setPersona(persona); return 'ok'; },
