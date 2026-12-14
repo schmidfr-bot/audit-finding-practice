@@ -597,6 +597,8 @@ $('load').remove();
 rig.position.copy(neckPivot);
 resize();
 
+// WebRTC by default (?rtc=0 = websocket); declared early because the draw loop reads it
+const RTC = new URLSearchParams(location.search).get('rtc') !== '0';
 // ---------- face controls ----------
 const face = { jawOpen: 0, mouthWide: 0, mouthRound: 0, mouthPress: 0, mouthFV: 0, blink: 0 };
 const BASE_MORPH = { relax: 0.55 };   // resting expression on models that have these keys (new cast: half-relaxed lids)
@@ -773,6 +775,57 @@ function readCentroid() {
   return tot > 0 ? ws / tot / n : 0.2;
 }
 
+
+// ---------- WebRTC lip sync: the line's text, paced by the voice ----------
+// WebRTC sends no word timings, so the customer's words are laid out at a typical speaking rate on a "text clock"
+// that only runs while the voice is sounding. Pauses in the audio re-align the text to the next comma or full stop.
+const RTC_CPS = 15;                                   // spoken characters per second (letters and spaces)
+const rtcLip = { tl: null, pauses: [], tt: 0, active: 0, quiet: 0, voice: false, hold: 0 };
+function rtcText(message) {
+  const parts = [...message.matchAll(/<([A-Za-z]+)>([\s\S]*?)<\/\1>/g)].map(m => m[2]);
+  const text = parts.join(' ').replace(/\[[^\]]{1,30}\]/g, '').replace(/\*[^*]{1,30}\*/g, '').replace(/\s+/g, ' ').trim();
+  if (!text) { rtcLip.tl = null; return; }
+  const chars = [], st = [], du = [], pauses = [];
+  let t = 0; const step = 1000 / RTC_CPS;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (/[.?!]/.test(c)) { chars.push(c); st.push(t); du.push(380); pauses.push({ at: t - LEAD_MS, resume: t + 380 }); t += 380; continue; }
+    if (/[,;:—]/.test(c)) { chars.push(c); st.push(t); du.push(200); pauses.push({ at: t - LEAD_MS, resume: t + 200 }); t += 200; continue; }
+    chars.push(c); st.push(t); du.push(step); t += step;
+  }
+  const save = timeline; timeline = [];
+  addAlignment(chars, st, du, 0);
+  rtcLip.tl = timeline; timeline = save; lastAlignAt = -1e9;
+  rtcLip.pauses = pauses; rtcLip.end = t; rtcLip.hold = 0;
+  rtcLip.tt = speaking ? rtcLip.active : 0;          // the voice may already have started before the text arrived
+}
+function rtcStep(dt) {
+  const L = rtcLip, ms = dt * 1000;
+  const wasQuiet = L.quiet;
+  if (level > 0.06) L.voice = true; else if (level < 0.03) L.voice = false;
+  if (!L.voice) { L.quiet += ms; return; }
+  L.quiet = 0; L.active += ms;
+  if (!L.tl) return;
+  if (wasQuiet > 200) {                               // the voice resumed after a pause: start the next phrase
+    const p = L.pauses.find(p => !p.done && p.resume > L.tt - 120);
+    if (p && p.at - L.tt < 1500) { L.tt = Math.max(L.tt, p.resume); p.done = true; }
+    L.hold = 0; return;
+  }
+  const ahead = L.pauses.find(p => !p.done && p.at <= L.tt && L.tt < p.resume);
+  if (ahead) {                                        // text reached a pause but the voice is still going: wait there
+    L.hold += ms;
+    if (L.hold < 600) return;
+    ahead.done = true; L.hold = 0; L.tt = ahead.resume; return;
+  }
+  L.tt += ms;
+}
+function rtcViseme() {
+  const L = rtcLip; if (!L.tl || L.tt > L.end + 300 || L.hold > 0) return undefined;   // waiting or out of text: loudness drives the mouth
+  let cur = null;
+  for (const e of L.tl) { if (e.t0 <= L.tt && L.tt < e.t1) cur = e; if (e.t0 > L.tt) break; }
+  return cur;
+}
+
 // ---------- mouth solver ----------
 const MOUTH_MAX = 1.5;      // loud syllables may open the jaw a little past the sculpted shape
 const mtarget = Object.fromEntries(KEYS.map(k => [k, 0]));
@@ -781,8 +834,10 @@ function updateMouth(tClock, dt) {
   const raw = readLevel(tClock);
   level += (raw - level) * (1 - Math.exp(-dt * (raw > level ? 30 : 12)));
   if (conv) introWatch(dt);
-  const e = visemeAt(tClock);
-  const usingText = tClock - lastAlignAt < 15000 && timeline.length > 0;
+  if (RTC && conv) rtcStep(dt);
+  const re = RTC && conv && speaker !== 'coach' ? rtcViseme() : undefined;
+  const e = re !== undefined ? re : visemeAt(tClock);
+  const usingText = re !== undefined || (tClock - lastAlignAt < 15000 && timeline.length > 0);
   for (const k of KEYS) mtarget[k] = 0;
   if (window.__mouthTest) { Object.assign(face, window.__mouthTest); return; }   // debug: hold a pose
   const coachTalking = (live || !!conv) && speaker === 'coach';
@@ -792,14 +847,15 @@ function updateMouth(tClock, dt) {
   } else if (usingText) {
     const pose = e ? (V[e.v] || {}) : {};
     // loudness scales how far the jaw opens (emphasis), within limits
-    const loud = Math.min(MOUTH_MAX, 0.85 + level * 1.4);
-    for (const k in pose) mtarget[k] = k === 'jawOpen' ? pose[k] * loud : pose[k];
+    const loud = RTC ? Math.min(1.05, 0.8 + level * 0.6) : Math.min(MOUTH_MAX, 0.85 + level * 1.4);
+    const sub = RTC ? 0.68 : 1;                  // WebRTC timing is estimated, so keep the shapes subtle (Frank: subtle is better)
+    for (const k in pose) mtarget[k] = (k === 'jawOpen' ? pose[k] * loud : pose[k]) * (k === 'mouthPress' ? 1 : sub);
     // rest means rest: mouth closes and stays closed through the pause
   } else if (level > 0.04) {
     // fallback when no text timing arrives: loudness + tone, with gentle variation
     cen += (readCentroid() - cen) * (1 - Math.exp(-dt * 8));
     fbPhase += dt * (6 + 4 * level);
-    const open = Math.min(MOUTH_MAX, (level - 0.04) * 3.2) * (0.75 + 0.25 * Math.sin(fbPhase));
+    const open = Math.min(RTC ? 0.8 : MOUTH_MAX, (level - 0.04) * (RTC ? 2.2 : 3.2)) * (0.75 + 0.25 * Math.sin(fbPhase));
     mtarget.jawOpen = open;
     mtarget.mouthWide = Math.max(0, Math.min(0.8, (cen - 0.22) * 4)) * open;
     mtarget.mouthRound = Math.max(0, Math.min(0.9, (0.16 - cen) * 6)) * open;
@@ -1136,7 +1192,6 @@ function showFollowups(p) {
 }
 
 // ---------- conversation ----------
-const RTC = new URLSearchParams(location.search).get('rtc') !== '0';
 statusEl.textContent = 'Ready. Press Start and allow the microphone.';
 goBtn.disabled = false;
 goBtn.addEventListener('click', async () => {
@@ -1168,7 +1223,7 @@ goBtn.addEventListener('click', async () => {
       onConnect: () => { live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then greet the customer.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
       onDisconnect: () => { conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); hideFeedback(); review(false); score = null; showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
       onError: (m) => { statusEl.textContent = 'Error: ' + (typeof m === 'string' ? m : 'connection problem'); },
-      onModeChange: ({ mode }) => { speaking = mode === 'speaking'; if (RTC && speaking) guessSpeaker(); statusEl.textContent = speaking ? 'Speaking…' : 'Listening…'; },
+      onModeChange: ({ mode }) => { const was = speaking; speaking = mode === 'speaking'; if (RTC && speaking && !was) { rtcLip.active = 0; guessSpeaker(); } statusEl.textContent = speaking ? 'Speaking…' : 'Listening…'; },
       onAudioAlignmentPlayback: ({ alignment }) => {
         if (alignment?.chars?.length) speakerFromAudio(alignment.chars);
         if (alignment?.chars?.length && speaker !== 'coach') addAlignment(alignment.chars, alignment.char_start_times_ms, alignment.char_durations_ms, performance.now());
@@ -1176,6 +1231,7 @@ goBtn.addEventListener('click', async () => {
       onInterruption: () => { timeline = []; },
       onMessage: ({ source, message }) => {
         if (source === 'user') clearCue();
+        if (source === 'ai' && message && RTC) rtcText(message);
         if (source === 'ai' && message && skipIntroText) { skipIntroText = false; addSegments(message); return; }
         if (source === 'ai' && message) {
           addSegments(message);
@@ -1244,7 +1300,7 @@ $('file').addEventListener('change', async (ev) => {
 // offline stepping for recording test clips
 async function recordPrep() { showTitle(false); lineEnv = await loadLine(); manualClock = 0; startLine(0); }
 let recNow = 0; function recordStep(ms) { manualClock += ms; recNow = (recNow || performance.now()) + ms; step(recNow, ms / 1000); }   // recordings run on their own clock
-window.__dale = { showFeedback, hideFeedback, setScore, loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
+window.__dale = { rtcText, rtcLip, showFeedback, hideFeedback, setScore, loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
 }
 </script>
 </body>
