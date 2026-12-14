@@ -1003,6 +1003,7 @@ function clearCue() { if (bubble.classList.contains('cue')) { bubble.classList.r
 function setPersona(p) {
   markSeen(p);
   persona = PERSONAS[p] ? p : 'coach'; showCoach();
+  if (RTC && conv) guessSpeaker();   // WebRTC sends no word timings, so who is talking follows set_persona
   if (p === 'coach') { setCaption(p); return; }
   hideFeedback();
   if (p !== lastClient) { lastClient = p; setTimeout(showCue, 0); }
@@ -1130,6 +1131,7 @@ function showFollowups(p) {
 }
 
 // ---------- conversation ----------
+const RTC = new URLSearchParams(location.search).get('rtc') !== '0';
 statusEl.textContent = 'Ready. Press Start and allow the microphone.';
 goBtn.disabled = false;
 goBtn.addEventListener('click', async () => {
@@ -1151,8 +1153,8 @@ goBtn.addEventListener('click', async () => {
     conv = await Conversation.startSession({
       agentId: AGENT_ID,
       dynamicVariables: { round_order: ATTENDEES.join(', '), first_briefing: BRIEFS[ATTENDEES[0]], intro: INTRO.replace('{b}', BRIEFS[ATTENDEES[0]]) },
-      // ?rtc=1 test: WebRTC playback path instead of the websocket audio worklet (voice-change investigation)
-      connectionType: new URLSearchParams(location.search).get('rtc') === '1' ? 'webrtc' : 'websocket',
+      // WebRTC by default: the websocket audio path changed the coach's voice mid-intro on phones and desktops (?rtc=0 goes back to it)
+      connectionType: RTC ? 'webrtc' : 'websocket',
       clientTools: {
         set_persona: ({ persona }) => { if (persona !== 'coach') hideFollowups(); setPersona(persona); return 'ok'; },
         show_followups: ({ persona }) => { showFollowups(persona); return 'ok'; },
@@ -1161,7 +1163,7 @@ goBtn.addEventListener('click', async () => {
       onConnect: () => { live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then greet the customer.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
       onDisconnect: () => { conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); hideFeedback(); score = null; showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
       onError: (m) => { statusEl.textContent = 'Error: ' + (typeof m === 'string' ? m : 'connection problem'); },
-      onModeChange: ({ mode }) => { speaking = mode === 'speaking'; statusEl.textContent = speaking ? 'Speaking…' : 'Listening…'; },
+      onModeChange: ({ mode }) => { speaking = mode === 'speaking'; if (RTC && speaking) guessSpeaker(); statusEl.textContent = speaking ? 'Speaking…' : 'Listening…'; },
       onAudioAlignmentPlayback: ({ alignment }) => {
         if (alignment?.chars?.length) speakerFromAudio(alignment.chars);
         if (alignment?.chars?.length && speaker !== 'coach') addAlignment(alignment.chars, alignment.char_start_times_ms, alignment.char_durations_ms, performance.now());
