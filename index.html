@@ -535,6 +535,7 @@ function prepModel(gltf, key) {
       if (m.morphTargetDictionary) { morphMeshes.push(m); m.morphTargetInfluences.fill(0); }
       if (mname === 'W_meshy') {   // AI-generated bust (frozen test): keep its own textures; soft fade over the cut-off bottom edge
         m.material.metalness = 0; m.material.metalnessMap = null; m.material.roughness = 1; m.material.envMapIntensity = .8; m.castShadow = m.receiveShadow = true;
+        if (key !== 'dale6') continue;   // only the short Dale bust needs its bottom edge hidden
         const cv = document.createElement('canvas'); cv.width = 4; cv.height = 128; const g = cv.getContext('2d'); const lg = g.createLinearGradient(0, 0, 0, 128);
         lg.addColorStop(0, 'rgba(239,241,244,0)'); lg.addColorStop(.55, 'rgba(239,241,244,1)'); lg.addColorStop(.78, 'rgba(239,241,244,1)'); lg.addColorStop(1, 'rgba(239,241,244,0)'); g.fillStyle = lg; g.fillRect(0, 0, 4, 128);
         const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
@@ -631,8 +632,9 @@ const CHAR_OF = { controller: 'nina2', cfo: 'paul3', owner: 'dale3', staff: 'jes
 // test of the new cast: ?new=1 plays the owner with M3 (Blender Studio Snow based, in a suit); without it the page is unchanged
 const NEW_CAST = new URLSearchParams(location.search).get('new') === '1';
 if (NEW_CAST) CHAR_OF.owner = 'm3';
-if (LOOK) CHAR_OF.owner = LOOK === 'meshy' ? 'dale6' : 'dale5';   // ?look=meshy: frozen test of the AI-generated Dale bust (no mouth or blink yet)   // soft-look test: Dale only (Frank, 2026-12-15), lapel tips lowered and tie knot narrowed
-const FIRST = CHAR_OF.owner;
+const WHO = new URLSearchParams(location.search).get('who') || 'dale', TEST_ROLE = LOOK === 'meshy' && WHO === 'grace' ? 'controller' : 'owner';   // ?look=meshy&who=grace: the AI-generated Grace plays the controller
+if (LOOK) CHAR_OF[TEST_ROLE] = LOOK === 'meshy' ? (WHO === 'grace' ? 'grace_m' : 'dale6') : 'dale5';   // ?look=meshy: frozen test of the AI-generated Dale bust (no mouth or blink yet)   // soft-look test: Dale only (Frank, 2026-12-15), lapel tips lowered and tie knot narrowed
+const FIRST = CHAR_OF[TEST_ROLE];
 const MODELS = {}, LOADING = {};
 function loadChar(key, onProgress) {
   if (!LOADING[key]) LOADING[key] = loader.loadAsync(`./chars/${key}.glb`, onProgress).then(g => { const sc = prepModel(g, key); sc.visible = false; MODELS[key] = sc; return sc; });
@@ -1182,6 +1184,7 @@ goBtn.addEventListener('click', async () => {
       const rank = a => { const i = seen.indexOf(a); return i < 0 ? -1 : i; };
       ATTENDEES.sort((a, b) => rank(a) - rank(b));
     }
+    if (LOOK) { ATTENDEES.splice(ATTENDEES.indexOf(TEST_ROLE), 1); ATTENDEES.unshift(TEST_ROLE); }   // look tests: the owner (the test character) always comes first
     ATTENDEES.splice(ATTENDEES.indexOf('committee'), 1); ATTENDEES.push('committee');   // the audit committee chair sums everything up, so she comes last
     introCard(ATTENDEES[0]); swapTo(ATTENDEES[0]);                          // the first attendee is already standing there during the intro
     conv = await Conversation.startSession({
@@ -1269,6 +1272,7 @@ $('file').addEventListener('change', async (ev) => {
 // offline stepping for recording test clips
 async function recordPrep() { showTitle(false); lineEnv = await loadLine(); manualClock = 0; startLine(0); }
 let recNow = 0; function recordStep(ms) { manualClock += ms; recNow = (recNow || performance.now()) + ms; step(recNow, ms / 1000); }   // recordings run on their own clock
+if (LOOK && new URLSearchParams(location.search).get('show') === '1') showTitle(false);   // ?look=...&show=1: just show the test character, without starting a meeting
 window.__dale = { showFeedback, hideFeedback, loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
 }
 </script>
