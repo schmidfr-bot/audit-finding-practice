@@ -288,7 +288,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = `
-uniform vec3 uBase, uShadow, uDeep, uL0, uL1, uL2, uE; uniform float uT1, uT2, uMode, uPol;
+uniform vec3 uBase, uShadow, uDeep, uL0, uL1, uL2, uE; uniform float uT1, uT2, uMode, uPol, uYoff;
 uniform vec3 uIrisC; uniform vec3 cTop, cLow, cRing, cPupil;
 uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh, uLip, uLipSh, uLipTint, uLipTintSh; uniform float uStubK, uLipK, uLipTintK, uLipOn; uniform float uHatch, uFleck, uPrint, uShine, uFilm, uHiT, uHiK, uHiS;
 varying vec3 vN; varying vec3 vW;
@@ -361,7 +361,7 @@ void main(){
       if (length(f.xy - o*0.6) < 0.16 && h21(c.xz) > 0.5) col = mix(col, uDot, vColor.r*.7);
     }
     #endif
-    if (uMode > 1.5 && uMode < 2.5 && vW.y > 1.6395) col = mix(col, vec3(.29,.25,.23), 1.0); // eye-white lid shadow
+    if (uMode > 1.5 && uMode < 2.5 && vW.y > 1.6395 + uYoff) col = mix(col, vec3(.29,.25,.23), 1.0); // eye-white lid shadow
   }
   if (uPrint > 0.5 && uPrint < 1.5) {   // printed silk: small cream flowers scattered over the scarf
     vec2 q = vec2(vW.x + vW.z * 0.5, vW.y) * 75.0; vec2 id = floor(q), f = fract(q);
@@ -450,7 +450,7 @@ function toonMat(name, mode = 0, vertexColors = false, key = '') {
     vertexShader: VERT, fragmentShader: FRAG, vertexColors, side: THREE.FrontSide,
     uniforms: {
       uBase: { value: c[0] }, uShadow: { value: c[1] }, uDeep: { value: c[2] },
-      uT1: { value: t ? t[3] : -1 }, uT2: { value: t ? (POLISH_ON && POLISH_KEYS.has(key) && name === 'Top_F' ? 0.02 : t[4]) : -2 }, uMode: { value: mode }, uPush: { value: 0 }, uPol: { value: POLISH_ON && POLISH_KEYS.has(key) ? 1 : 0 },
+      uT1: { value: t ? t[3] : -1 }, uT2: { value: t ? (POLISH_ON && POLISH_KEYS.has(key) && name === 'Top_F' ? 0.02 : t[4]) : -2 }, uMode: { value: mode }, uYoff: { value: (P.yoff || 0) + (P.lid || 0) }, uPush: { value: 0 }, uPol: { value: POLISH_ON && POLISH_KEYS.has(key) ? 1 : 0 },
       uL0: { value: L[0][0] }, uL1: { value: L[1][0] }, uL2: { value: L[2][0] },
       uE: { value: new THREE.Vector3(L[0][1], L[1][1], L[2][1]) },
       uIrisC: { value: new THREE.Vector3() },
@@ -474,7 +474,7 @@ function outlineMat(push) {
 // ?look=clean keeps the current shading but drops the ink outlines, face lines and cloth patterns.
 // ?look=soft replaces the flat comic shading with soft, physically lit 3D materials (skin, cloth, hair) and soft shadows.
 const LOOK = new URLSearchParams(location.search).get('look') || '';
-const LOOK_KEYS = new Set(['dale4']);   // test on Dale only for now (Frank); everyone else keeps the current look
+const LOOK_KEYS = new Set(['dale4', 'dale5']);   // test on Dale only for now (Frank); everyone else keeps the current look
 const lookOf = key => LOOK_KEYS.has(key) ? LOOK : '';
 if (LOOK === 'soft') {
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
@@ -504,7 +504,7 @@ function proMat(name, key, m) {
       const pt = P.paint || {}, lip = new THREE.Color(...(pt.lipTint || [.62, .36, .34])), blush = new THREE.Color(.85, .45, .40), stub = new THREE.Color(...(pt.stub || [.42, .36, .34]));
       for (let i = 0; i < pc.count; i++) {
         v.fromBufferAttribute(pos, i).applyMatrix4(wm);
-        const r = pc.getX(i), b = pc.getZ(i), isLip = v.y < 1.58;
+        const r = pc.getX(i), b = pc.getZ(i), isLip = v.y < 1.58 + (P.yoff || 0);
         const k = new THREE.Color(1, 1, 1).lerp(stub.clone().multiplyScalar(1 / Math.max(col.r, .01)).lerp(new THREE.Color(1, 1, 1), .6), Math.min(r * (pt.k ?? .22), 1) * .5);
         const tint = isLip ? new THREE.Color(1, 1, 1).lerp(lip.clone().multiply(new THREE.Color(1 / col.r, 1 / col.g, 1 / col.b)).lerp(new THREE.Color(1, 1, 1), .35), Math.min(b * 1.1, 1) * .55)
                            : new THREE.Color(1, 1, 1).lerp(blush.clone().multiply(new THREE.Color(1 / col.r, 1 / col.g, 1 / col.b)).lerp(new THREE.Color(1, 1, 1), .5), b * .35);
@@ -587,6 +587,8 @@ for (const [k, f] of [['dale4', 'dale2'], ['dale3', 'dale2'], ['marcus4', 'marcu
 // Dale soft-look test, matched to Frank's reference picture (2026-12-15): navy suit, paler blue shirt, deeper burgundy tie, natural skin, warm grey hair and brows
 Object.assign(PAL.dale4.mat, { Skin_Face: [[236,192,172],[192,142,122],[130,90,76]], Coat_v1: [[46,54,78],[32,38,56],[20,24,36]], Shirt_v2: [[198,212,230],[150,164,184],[100,110,128]], Tie_v3: [[100,32,38],[70,22,27],[42,13,16]],
   Hair: [[172,164,158],[120,114,110],[76,72,70]], HairHi: [[186,178,172],[136,130,126],[88,84,82]], HairLo: [[150,142,136],[106,100,96],[68,64,62]], HairDeep: [[128,120,114],[90,84,80],[58,54,52]], Brow: [[150,132,120],[104,92,84],[66,58,52]] });
+// dale5: dale4 reshaped toward the reference (shorter neck: head 1.6 cm lower; fuller cheeks; thinner brows). yoff moves the face-height thresholds with the head.
+PAL.dale5 = JSON.parse(JSON.stringify(PAL.dale4)); PAL.dale5.yoff = -0.016; PAL.dale5.lid = 0.0012;   // lid: a slightly thinner upper-lid shadow, so the eyes look more open
 // the wider cast: twelve more people, each built from an existing character's parts and colours with changes
 const tone3 = (c, m = .70, d = .42) => [c, c.map(v => Math.round(v * m)), c.map(v => Math.round(v * d))];
 const skin3 = c => [c, [c[0] * .80, c[1] * .72, c[2] * .70].map(Math.round), [c[0] * .52, c[1] * .44, c[2] * .43].map(Math.round)];
@@ -620,7 +622,7 @@ const CHAR_OF = { controller: 'nina2', cfo: 'paul3', owner: 'dale3', staff: 'jes
 // test of the new cast: ?new=1 plays the owner with M3 (Blender Studio Snow based, in a suit); without it the page is unchanged
 const NEW_CAST = new URLSearchParams(location.search).get('new') === '1';
 if (NEW_CAST) CHAR_OF.owner = 'm3';
-if (LOOK) CHAR_OF.owner = 'dale4';   // soft-look test: Dale only (Frank, 2026-12-15), lapel tips lowered and tie knot narrowed
+if (LOOK) CHAR_OF.owner = 'dale5';   // soft-look test: Dale only (Frank, 2026-12-15), lapel tips lowered and tie knot narrowed
 const FIRST = CHAR_OF.owner;
 const MODELS = {}, LOADING = {};
 function loadChar(key, onProgress) {
