@@ -38,6 +38,14 @@ fsel = [f for f in bm.faces if all(in_face(v.co) for v in f.verts)]
 for f in bm.faces: f.select = False
 for f in fsel: f.select = True
 bm.to_mesh(me); bm.free()
+# relax a baked-in smile: lower the mouth corners (and the skin around them) so the lip line curves up less
+R = a.get('unsmile', 0)
+if R:
+    for v in me.vertices:
+        c = v.co; d = c.z - g(c.x) - ZC
+        f = math.exp(-(d / a.get('unsmile_h', 0.012)) ** 2) * (1 - ss(YM + 0.02, YM + 0.04, c.y)) * (1 - ss(XC * 1.3, XC * 2.2, abs(c.x)))
+        c.z -= R * min(abs(c.x) / XC, 1.4) ** 2 * f
+    CURV -= R
 # keep shading continuous across the split: bake current smooth normals as custom normals first
 for p in me.polygons: p.use_smooth = True
 me.update()
