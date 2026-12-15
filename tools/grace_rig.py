@@ -115,8 +115,8 @@ add('X_MouthInside', V, F, mat('W_mouth', a.get('mouth_col', (0.10, 0.022, 0.025
 V, F = [], []; NT = 14; TW = a.get('teeth_w', XC * 0.62); T0, T1 = ZC - a.get('teeth_show', 0.0032), ZC + 0.006
 for i in range(NT + 1):
     x = -TW + 2 * TW * i / NT; y = YM + a.get('teeth_back', 0.0055) + FCURV * (x / XC) ** 2
-    V += [(x, y, T0 + g(x) + 0.0008 * (x / TW) ** 2), (x, y, T1 + g(x))]
+    V += [(x, y, T0 + g(x) + a.get('teeth_arc', 0.0008) * (x / TW) ** 2), (x, y, T1 + g(x))]
 for i in range(NT): F.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
-add('X_TeethUpper', V, F, mat('W_teeth', a.get('teeth_col', (0.82, 0.80, 0.74)), 0.35))
+if a.get('teeth', 1): add('X_TeethUpper', V, F, mat('W_teeth', a.get('teeth_col', (0.82, 0.80, 0.74)), 0.35))
 bpy.ops.export_scene.gltf(filepath=a['out'], export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=88, export_morph=True, export_morph_normal=False, export_extras=True)
 print('OK')
