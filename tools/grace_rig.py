@@ -1,0 +1,122 @@
+# Step B: cut the lips, add lip rims, mouth inside and teeth, split off the face part and give it the page's six shape keys
+import bpy, bmesh, sys, json, math, numpy as np
+from mathutils import Vector
+a = json.loads(sys.argv[-1])
+bpy.ops.wm.open_mainfile(filepath=a['inp'])
+o = bpy.data.objects['X_Meshy']; me = o.data
+ZC, XC, CURV = a['lip_z'], a['lip_x'], a['lip_curve']          # lip line: z = ZC + CURV * (x / XC)^2, corners at |x| = XC
+YM = a['mouth_y']; SPLIT = XC * 0.93
+g = lambda x: CURV * min(abs(x) / XC, 1.4) ** 2
+ss = lambda e0, e1, x: (lambda t: t * t * (3 - 2 * t))(min(1.0, max(0.0, (x - e0) / (e1 - e0))))
+bm = bmesh.new(); bm.from_mesh(me); uvl = bm.loops.layers.uv.active
+side = bm.verts.layers.int.new('side')                              # 1 upper rim, 2 lower rim
+for v in bm.verts: v.co.z -= g(v.co.x)
+faces = [f for f in bm.faces if abs((c := f.calc_center_median()).x) < XC * 1.25 and abs(c.z - ZC) < 0.008 and c.y < YM + 0.022]
+geom = list({e for f in faces for e in f.edges}) + list({v for f in faces for v in f.verts}) + faces
+r = bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-6, plane_co=(0, 0, ZC), plane_no=(0, 0, 1))
+cut = [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge) and all(abs(v.co.x) < SPLIT for v in e.verts)]
+print('cut edges', len(cut))
+bmesh.ops.split_edges(bm, edges=cut)
+bm.verts.ensure_lookup_table(); bm.edges.ensure_lookup_table()
+rim = [e for e in bm.edges if e.is_boundary and all(abs(v.co.z - ZC) < 1e-5 and abs(v.co.x) < SPLIT + 1e-6 and v.co.y < YM + 0.022 for v in e.verts)]
+up = [e for e in rim if e.link_faces[0].calc_center_median().z > ZC]; lo = [e for e in rim if e not in up]
+print('rim upper', len(up), 'lower', len(lo))
+for edges, tag, dz in ((up, 1, 0.0012), (lo, 2, -0.0012)):
+    for e in edges:
+        for v in e.verts: v[side] = tag
+    ex = bmesh.ops.extrude_edge_only(bm, edges=edges)
+    for v in [x for x in ex['geom'] if isinstance(x, bmesh.types.BMVert)]:
+        k = 1 - (abs(v.co.x) / SPLIT) ** 2; v.co.y += a.get('lip_depth', 0.006) * max(k, 0.05); v.co.z += dz * k; v[side] = tag
+for v in bm.verts: v.co.z += g(v.co.x)
+bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if any(v[side] for v in f.verts)])
+# face part: mouth and chin, and the two eye openings (not the glasses in front of them)
+EX, EZ, EHW = a['eye_x'], a['eye_z'], a['eye_hw']; GY = a['glasses_y']
+def in_face(c):
+    if abs(c.x) < XC * 1.9 and a['chin_z'] - 0.004 < c.z < ZC + 0.03 and c.y < YM + 0.035: return True
+    return abs(abs(c.x) - EX) < EHW + 0.006 and abs(c.z - EZ) < 0.019 and GY < c.y < GY + 0.02
+fsel = [f for f in bm.faces if all(in_face(v.co) for v in f.verts)]
+for f in bm.faces: f.select = False
+for f in fsel: f.select = True
+bm.to_mesh(me); bm.free()
+# keep shading continuous across the split: bake current smooth normals as custom normals first
+for p in me.polygons: p.use_smooth = True
+me.update()
+nrm = [v.normal.copy() for v in me.vertices]
+me.normals_split_custom_set_from_vertices(nrm)
+bpy.context.view_layer.objects.active = o; o.select_set(True)
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_mode(type='FACE'); bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT')
+fo = [x for x in bpy.context.selected_objects if x != o][0]; fo.name = 'X_MeshyFace'; fm = fo.data
+print('face verts', len(fm.vertices), 'body verts', len(me.vertices))
+sd = fm.attributes['side'].data
+P = [v.co.copy() for v in fm.vertices]; S = [sd[i].value for i in range(len(P))]
+fo.shape_key_add(name='Basis')
+def key(name, fn):
+    kb = fo.shape_key_add(name=name); kb.value = 0
+    for i, p in enumerate(P):
+        d = fn(p, S[i])
+        if d: kb.data[i].co = p + Vector(d)
+def mouth_terms(p, s):
+    d = (p.z - g(p.x)) - ZC                                           # height above the lip line
+    lower = s == 2 or (s == 0 and d < 0)
+    sx = 1 - ss(XC * 0.45, XC * 1.45, abs(p.x))
+    if lower: w = sx * (1 - ss(0.0, ZC - a['chin_z'], -d))
+    else: w = sx * ss(SPLIT * 0.85, SPLIT, abs(p.x)) * math.exp(-max(d, 0) / 0.004)
+    front = 1 - ss(YM + 0.02, YM + 0.035, p.y)
+    return d, lower, w * front, front
+JAW = a.get('jaw', 0.008)
+def jawOpen(p, s):
+    d, lower, w, fr = mouth_terms(p, s)
+    lift = 0 if lower else 0.0008 * math.exp(-max(d, 0) / 0.005) * (1 - ss(0, SPLIT, abs(p.x))) * fr
+    return (0, 0.0025 * w, -JAW * w + lift) if (w > 1e-4 or lift > 1e-5) else None
+def mouthWide(p, s):
+    d, lower, w, fr = mouth_terms(p, s); sg = 1 if p.x > 0 else -1
+    c = math.exp(-(((p.x - sg * XC) / 0.013) ** 2 + ((p.z - (ZC + CURV)) / 0.011) ** 2)) * fr
+    return (sg * 0.0032 * c, 0.0016 * c, 0.0008 * c) if c > 1e-3 else None
+def mouthRound(p, s):
+    d, lower, w, fr = mouth_terms(p, s)
+    c = math.exp(-((p.x / (XC * 1.15)) ** 2 + (d / 0.013) ** 2)) * fr
+    return (-p.x * 0.24 * c, -0.0030 * c * max(0, 1 - (p.x / XC) ** 2), -0.0025 * w) if c > 1e-3 else None
+def mouthPress(p, s):
+    d, lower, w, fr = mouth_terms(p, s)
+    c = math.exp(-((p.x / (XC * 0.9)) ** 2 + (d / 0.006) ** 2)) * fr
+    return (0, 0.0012 * c, (0.0004 if lower else -0.0004) * c) if c > 1e-3 else None
+def mouthFV(p, s):
+    d, lower, w, fr = mouth_terms(p, s)
+    c = math.exp(-((p.x / (XC * 0.8)) ** 2 + (d / 0.007) ** 2)) * fr if lower else 0
+    return (0, 0.0024 * c + 0.0005 * w, 0.0008 * c - 0.0018 * w) if (c > 1e-3 or w > 1e-3) else None
+LZ0, LC, TZ0, TC = a['lid_low'], a['lid_low_curve'], a['lid_top'], a['lid_top_curve']
+def blink(p, s):
+    sg = 1 if p.x > 0 else -1; dx = p.x - sg * EX
+    if abs(dx) > EHW + 0.002 or abs(p.z - EZ) > 0.02 or p.y < GY: return None
+    q = (dx / EHW) ** 2; zl = LZ0 + LC * q; zt = max(TZ0 - TC * q, zl + 0.0004); closed = zl + (zt - zl) * 0.10; band = a.get('lid_band', 0.010)
+    if zl < p.z <= zt: zn = zl + (p.z - zl) * 0.10
+    elif zt < p.z < zt + band: u = (p.z - zt) / band; zn = closed + u * (zt + band - closed)
+    else: return None
+    f = 1 - ss(EHW - 0.003, EHW + 0.002, abs(dx))
+    return (0, -0.0006 * f, (zn - p.z) * f)
+for nm, fn in (('jawOpen', jawOpen), ('mouthWide', mouthWide), ('mouthRound', mouthRound), ('mouthPress', mouthPress), ('mouthFV', mouthFV), ('blink', blink)): key(nm, fn)
+# inside of the mouth and upper teeth (hidden behind the lips until the jaw opens)
+def mat(name, col, rough):
+    m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough; return m
+def add(name, verts, faces, material):
+    m = bpy.data.meshes.new(name); m.from_pydata(verts, [], faces); m.update()
+    for p in m.polygons: p.use_smooth = True
+    ob = bpy.data.objects.new(name, m); bpy.context.collection.objects.link(ob); m.materials.append(material); return ob
+FCURV = a.get('face_curve', 0.0155)
+V, F = [], []; NU, NV = 16, 8
+for j in range(NV + 1):
+    for i in range(NU + 1):
+        th = math.pi * i / NU; ph = math.pi * (j / NV - 0.5)          # half ellipsoid opening toward the lips
+        x = XC * 0.80 * math.cos(th) * math.cos(ph)                     # the opening follows the curve of the face, so it never pokes through the skin
+        V.append((x, YM + 0.0065 + FCURV * (x / XC) ** 2 + 0.014 * math.sin(th) * math.cos(ph), ZC + g(x) - 0.0015 + 0.0065 * math.sin(ph)))
+for j in range(NV):
+    for i in range(NU): q = j * (NU + 1) + i; F.append((q, q + 1, q + NU + 2, q + NU + 1))
+add('X_MouthInside', V, F, mat('W_mouth', a.get('mouth_col', (0.10, 0.022, 0.025)), 0.9))
+V, F = [], []; NT = 14; TW = a.get('teeth_w', XC * 0.62); T0, T1 = ZC - a.get('teeth_show', 0.0032), ZC + 0.006
+for i in range(NT + 1):
+    x = -TW + 2 * TW * i / NT; y = YM + a.get('teeth_back', 0.0055) + FCURV * (x / XC) ** 2
+    V += [(x, y, T0 + g(x) + 0.0008 * (x / TW) ** 2), (x, y, T1 + g(x))]
+for i in range(NT): F.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
+add('X_TeethUpper', V, F, mat('W_teeth', a.get('teeth_col', (0.82, 0.80, 0.74)), 0.35))
+bpy.ops.export_scene.gltf(filepath=a['out'], export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=88, export_morph=True, export_morph_normal=False, export_extras=True)
+print('OK')
