@@ -65,9 +65,18 @@ def mouth_terms(p, s):
     return d, lower, w * front, front
 JAW = a.get('jaw', 0.008)
 def jawOpen(p, s):
-    d, lower, w, fr = mouth_terms(p, s)
-    lift = 0 if lower else 0.0008 * math.exp(-max(d, 0) / 0.005) * (1 - ss(0, SPLIT, abs(p.x))) * fr
-    return (0, 0.0025 * w, -JAW * w + lift) if (w > 1e-4 or lift > 1e-5) else None
+    # lips part as a soft oval: the lower lip drops most in the middle and not at the corners, the chin follows only a little
+    # over a wide soft area (a block sliding between the smile lines reads as a puppet jaw), the upper lip lifts slightly
+    d, lower, w, fr = mouth_terms(p, s); ax = abs(p.x); sg = 1 if p.x > 0 else -1
+    if lower:
+        lip = max(0.0, 1 - (ax / (XC * 1.02)) ** 2) ** 1.6 * math.exp(-max(-d, 0) / a.get('lip_fall', 0.009))
+        chin = a.get('chin_k', 0.3) * math.exp(-(p.x / XC) ** 2 - ((-d - 0.014) / 0.008) ** 2)
+        dz = -JAW * (lip + chin * (1 - lip)) * fr; dy = 0.3 * JAW * lip * fr
+    else:
+        dz = a.get('up_lift', 0.0012) * max(0.0, 1 - (ax / SPLIT) ** 2) ** 1.6 * math.exp(-max(d, 0) / 0.005) * fr; dy = 0
+    c = math.exp(-(((p.x - sg * XC) / 0.008) ** 2 + ((p.z - (ZC + CURV)) / 0.008) ** 2)) * fr
+    dx = -sg * a.get('corner_in', 0.0007) * c
+    return (dx, dy, dz) if (abs(dz) > 1e-6 or c > 1e-3) else None
 def mouthWide(p, s):
     d, lower, w, fr = mouth_terms(p, s); sg = 1 if p.x > 0 else -1
     c = math.exp(-(((p.x - sg * XC) / 0.013) ** 2 + ((p.z - (ZC + CURV)) / 0.011) ** 2)) * fr
