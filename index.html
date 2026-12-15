@@ -491,7 +491,8 @@ function proMat(name, key, m) {
   const cloth = /^(Coat|Shirt|Top|Tie|Rib|Scarf|Collar)/.test(name), hair = /^(Hair|Brow|Mustache|Beard)/.test(name), skin = /^Skin_Face/.test(name);
   const mat = new THREE.MeshPhysicalMaterial({ color: col, roughness: .8, metalness: 0 });
   if (cloth) { mat.roughness = .88; mat.sheen = .6; mat.sheenRoughness = .5; mat.sheenColor = col.clone().lerp(new THREE.Color(1, 1, 1), .35); if (/^Tie/.test(name)) { mat.roughness = .5; mat.sheen = .9; } }
-  if (/^Brow/.test(name)) mat.color.multiplyScalar(.7);
+  if (/^Brow/.test(name)) { mat.color.multiplyScalar(.78); mat.roughness = .9; mat.sheen = .2; }
+  if (/^Hair/.test(name)) mat.color.multiplyScalar(.88);   // a touch darker so light hair keeps its shape against the light backdrop
   if (hair) { mat.roughness = .55; mat.sheen = .5; mat.sheenColor = col.clone().lerp(new THREE.Color(1, 1, 1), .3); mat.sheenRoughness = .35; }
   if (skin) {
     mat.roughness = .55; mat.sheen = .22; mat.sheenRoughness = .4; mat.sheenColor = new THREE.Color(.85, .5, .45); mat.color.lerp(new THREE.Color(mat.color.getHSL({}).l, mat.color.getHSL({}).l, mat.color.getHSL({}).l), .18); mat.specularIntensity = .35;
@@ -547,7 +548,6 @@ function prepModel(gltf, key) {
     const mode = mname.startsWith('Skin_Face') ? 1 : mname === 'EyeWhite' ? 2 : mname === 'Iris_v14' ? 3 : 0;
     const hasCol = !!m.geometry.attributes.color && (mode === 1 || mname === 'Beard_M');
     if (LOOK && mname === 'Ink_Line') { m.visible = false; continue; }   // professional-look test: no drawn lines
-    if (LOOK === 'soft' && /^(X_HairStreak|X_HairPartShadow)/.test(m.name)) { m.visible = false; continue; }   // painted hair streaks read as cartoon in soft light
     m.material = LOOK === 'soft' && mode !== 3 && mode !== 2 && mname !== 'X_MouthShape' ? proMat(mname, key, m) : toonMat(mname, mode, hasCol, key);
     if (LOOK === 'soft') { m.castShadow = !/^(EyeWhite|Iris|Lens)/.test(mname); m.receiveShadow = true; }
     if (mode === 3) { m.geometry.computeBoundingSphere(); m.material.uniforms.uIrisC.value.copy(m.geometry.boundingSphere.center); }
