@@ -119,6 +119,34 @@ if a.get('iris_scale', 0):
         kd_x = cKDTree(X); _, i1 = kd_x.query(q); ch = r < R2
         px[tex[ch, 0], tex[ch, 1], :3] = col[i1[ch]]
     img.pixels.foreach_set(px.ravel()); img.pack()
+# optional: paint out the dark line (and the groove in the normal map) that Meshy draws along the lip seam; the cut edges sample it, so it showed as a dark outline round the open mouth.
+# Each texel within seam_h of the lip line takes the colour and normal of the lip just outside that band, on its own side (upper lip above, lower lip below).
+if a.get('seam_h', 0):
+    from scipy.spatial import cKDTree
+    SH = a['seam_h']; nodes = me.materials[0].node_tree.nodes
+    imgs = [nodes[[nd.name for nd in nodes if nd.type == 'BSDF_PRINCIPLED'][0]].inputs['Base Color'].links[0].from_node.image]
+    imgs += [nd.image for nd in nodes if nd.type == 'TEX_IMAGE' and nd.image and nd.image not in imgs and 'norm' in (nd.image.name + nd.label + nd.name).lower()]
+    n = len(me.vertices); co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(n, 3)
+    me.calc_loop_triangles(); nt = len(me.loop_triangles)
+    tv = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('vertices', tv); tl = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('loops', tl)
+    uv = np.empty(len(me.loops) * 2, 'f'); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+    gz = CURV * np.minimum(abs(co[:, 0]) / XC, 1.4) ** 2
+    inb = (abs(co[:, 0]) < SPLIT * 1.15) & (abs(co[:, 2] - gz - ZC) < SH * 3 + 0.002) & (co[:, 1] < YM + 0.022)
+    sel = inb[tv].reshape(nt, 3).all(1); T = uv[tl].reshape(nt, 3, 2)[sel]; P3 = co[tv].reshape(nt, 3, 3)[sel]
+    rng = np.random.default_rng(5); U, X = [], []
+    for _ in range(120):
+        b = rng.dirichlet((1, 1, 1), len(T)); U.append((T * b[:, :, None]).sum(1)); X.append((P3 * b[:, :, None]).sum(1)[:, [0, 2]])
+    U = np.concatenate(U); X = np.concatenate(X); X[:, 1] -= CURV * np.minimum(abs(X[:, 0]) / XC, 1.4) ** 2 + ZC   # height above the lip line
+    for img in imgs:
+        W, H = img.size; px = np.array(img.pixels[:], 'f').reshape(H, W, 4); src = px.copy()
+        ti = np.clip((U[:, 1] * H).astype(int), 0, H - 1); tj = np.clip((U[:, 0] * W).astype(int), 0, W - 1)
+        tex, i0 = np.unique(np.stack([ti, tj], 1), axis=0, return_index=True); p = X[i0]
+        ch = (abs(p[:, 1]) < SH) & (abs(p[:, 0]) < SPLIT * 1.05)
+        q = p.copy(); q[:, 1] = np.where(p[:, 1] >= 0, SH * 1.3, -SH * 1.3)
+        _, i1 = cKDTree(X).query(q[ch]); c = src[ti[i1], tj[i1], :3]
+        px[tex[ch, 0], tex[ch, 1], :3] = c
+        img.pixels.foreach_set(px.ravel()); img.pack()
+        print('seam fill', img.name, int(ch.sum()), 'texels')
 bm = bmesh.new(); bm.from_mesh(me); uvl = bm.loops.layers.uv.active
 inn = bm.verts.layers.float.new('inner'); fth = bm.verts.layers.float.new('feather')                       # how much the lip edge darkens toward the mouth inside (soft edge when the mouth opens)
 side = bm.verts.layers.int.new('side')                              # 1 upper rim, 2 lower rim
@@ -141,8 +169,33 @@ for edges, tag, dz in ((up, 1, RDZ), (lo, 2, -RDZ)):
     for v in [x for x in ex['geom'] if isinstance(x, bmesh.types.BMVert)]:
         k = 1 - (abs(v.co.x) / SPLIT) ** 2; v.co.y += a.get('lip_depth', 0.006) * max(k, 0.05); v.co.z += dz * k; v[side] = tag; v[fth] = a.get('feather_in', 0) * max(k, 0.0) ** 0.5; v[inn] = max(k, 0.0)
 if a.get('rim_split', 0): bmesh.ops.split_edges(bm, edges=[e for e in up + lo if e.is_valid])   # own vertices for the inner edge, so the lip front keeps its shading right up to the opening (shared normals drew a dark dotted line there)
+bnd = bm.verts.layers.int.new('band')                                # 1 = vertex of the inner band (both its edges)
+for f in bm.faces:
+    if any(v[inn] > 0 for v in f.verts):
+        for v in f.verts: v[bnd] = 1
+# lip edge colour: the texture has a dark painted line exactly at the lip seam, and the rim and inner band sample it, so it shows as a dark outline when the mouth opens.
+# uv_pull moves their UVs onto the lip body a little above (upper) or below (lower) the seam, so the edge takes the lip colour.
+UP = a.get('uv_pull', 0)
+if UP:
+    from scipy.spatial import cKDTree
+    src = [(v.co.x, v.co.z, l[uvl].uv.copy()) for f in bm.faces if not any(x[side] for x in f.verts) for l in f.loops for v in (l.vert,)
+           if abs(v.co.x) < SPLIT * 1.2 and abs(v.co.z - ZC) < 0.01 and v.co.y < YM + 0.022]
+    kd = cKDTree(np.array([(s[0], s[1]) for s in src])); n = 0
+    for f in bm.faces:
+        for l in f.loops:
+            s = l.vert[side]
+            if not s: continue
+            _, i = kd.query((l.vert.co.x, ZC + (UP if s == 1 else -UP))); l[uvl].uv = src[i][2]; n += 1
+    print('uv pulled loops', n)
 for v in bm.verts: v.co.z += g(v.co.x)
-bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if any(v[side] for v in f.verts)])
+if a.get('band_orient', 0):
+    # recalc on the open strip could flip lip-front faces next to the cut (they then render as a dark line); orient only the band faces: upper band faces down, lower band faces up
+    for f in bm.faces:
+        if not any(v[inn] > 0 for v in f.verts): continue
+        f.normal_update(); s_ = max(v[side] for v in f.verts)
+        if (s_ == 1 and f.normal.z > 0) or (s_ == 2 and f.normal.z < 0): f.normal_flip()
+else:
+    bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if any(v[side] for v in f.verts)])
 # face part: mouth and chin, and the two eye openings (not the glasses in front of them)
 EX, EZ, EHW = a['eye_x'], a['eye_z'], a['eye_hw']; GY = a['glasses_y']
 def in_face(c):
@@ -164,6 +217,29 @@ if R:
 for p in me.polygons: p.use_smooth = True
 me.update()
 nrm = [v.normal.copy() for v in me.vertices]
+# lip inner band: face it forward like the lip front, so it is lit like the lip instead of reading as a dark outline around the opening
+if a.get('band_nrm', 0):
+    inn_d = me.attributes['inner'].data; sd_d = me.attributes['side'].data; t = a.get('band_tilt', 0.35)
+    for i, v in enumerate(me.vertices):
+        if (me.attributes['band'].data[i].value if a.get('band_all', 0) else inn_d[i].value > 0): nrm[i] = Vector((0, -1, t if sd_d[i].value == 2 else -t)).normalized()
+# lip edge shading: Meshy's lips curl into a groove at the seam, so the surface next to the cut faces away from the light and reads as a dark outline when the mouth opens.
+# rim_nrm (a radius in metres) blends the normals within that distance of the cut toward the lip body's normal a little further out.
+RN = a.get('rim_nrm', 0)
+if RN:
+    from scipy.spatial import cKDTree
+    sd_d = me.attributes['side'].data; inn_d = me.attributes['inner'].data
+    dd = [v.co.z - g(v.co.x) - ZC for v in me.vertices]
+    near = [i for i, v in enumerate(me.vertices) if abs(v.co.x) < SPLIT * 1.1 and abs(dd[i]) < RN * 2.5 and v.co.y < YM + 0.022]
+    ref = {s: [i for i in near if not sd_d[i].value and RN * 1.2 < s * dd[i] < RN * 2.2] for s in (1, -1)}
+    kd = {s: cKDTree(np.array([(me.vertices[i].co.x, dd[i]) for i in ref[s]])) for s in (1, -1)}; n = 0
+    for i in near:
+        if inn_d[i].value > 0 or me.attributes['band'].data[i].value: continue
+        s = sd_d[i].value; sg = 1 if s == 1 else -1 if s == 2 else (1 if dd[i] >= 0 else -1)
+        w = 1 - abs(dd[i]) / RN
+        if w <= 0: continue
+        _, j = kd[sg].query((me.vertices[i].co.x, sg * RN * 1.6)); tn = nrm[ref[sg][j]]
+        nrm[i] = (nrm[i] * (1 - w) + tn * w).normalized(); n += 1
+    print('rim normals blended', n)
 me.normals_split_custom_set_from_vertices(nrm)
 bpy.context.view_layer.objects.active = o; o.select_set(True)
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_mode(type='FACE'); bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT')
