@@ -173,8 +173,6 @@ button.alt[aria-pressed="true"]{background:var(--sky)}
     <button id="go" disabled>Start practice</button>
     <button id="skipGo" class="alt" disabled>Skip intro</button>
     <button id="sheetBtn" class="alt" aria-pressed="false" aria-controls="sheet" disabled>Finding sheet</button>
-    <button id="line" class="alt">Hear a test line</button>
-    <label class="file">Lip-sync test with an audio file<input type="file" id="file" accept="audio/*"></label>
     <span class="status" id="status">Getting ready…</span>
   </div>
   <p class="note">Uses your microphone. Demo note: this is a demo, and the content is still in production.</p>
@@ -1081,9 +1079,9 @@ function introWatch(dt) {
   if (level > 0.08) introHeard = true;
   if (!introHeard) return;
   if (level > 0.06) introActive += dt * 1000;
-  if (introActive >= FIRST_UP_MS && sheetFor) { showTitle(false); showSheet(true); return; }
+  if (introActive >= FIRST_UP_MS && sheetFor) { showTitle(false); showSheet(true); endIntroSkip(); return; }
   introQuiet = level < 0.03 ? introQuiet + dt : 0;
-  if (introQuiet > 0.9) showTitle(false);
+  if (introQuiet > 0.9) { showTitle(false); endIntroSkip(); }
 }
 let onStage = null, fadeTimer = 0;
 function setCaption(p) {
@@ -1265,11 +1263,16 @@ function briefFor(text) {
 }
 statusEl.textContent = 'Ready. Press Start and allow the microphone.';
 goBtn.disabled = false;
-// "Skip intro": same session, but the coach only gives the first briefing and the finding sheet shows right away
+// "Skip intro": the coach only gives the first briefing and the finding sheet shows right away.
+// Before starting it starts that way; while the coach is still giving the welcome it restarts the session that way.
 const skipBtn = document.getElementById('skipGo');
-let skipIntro = false;
+let skipIntro = false, restartSkip = false;
 skipBtn.disabled = false;
-skipBtn.addEventListener('click', () => { if (conv || goBtn.disabled) return; skipIntro = true; goBtn.click(); });
+function endIntroSkip() { skipBtn.hidden = true; }
+skipBtn.addEventListener('click', () => {
+  if (conv) { if (skipBtn.hidden || restartSkip) return; restartSkip = true; skipBtn.disabled = true; statusEl.textContent = 'Skipping the intro…'; conv.endSession().catch(() => {}); return; }
+  if (goBtn.disabled) return; skipIntro = true; goBtn.click();
+});
 goBtn.addEventListener('click', async () => {
   if (conv) { goBtn.disabled = true; try { await conv.endSession(); } catch (e) {} return; }
   stopTest();
@@ -1299,8 +1302,8 @@ goBtn.addEventListener('click', async () => {
         show_followups: ({ persona }) => { showFollowups(persona); return 'ok'; },
         show_scorecard: (p) => { setScore(p); return 'ok'; },
       },
-      onConnect: () => { skipBtn.hidden = true; live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then open the meeting.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
-      onDisconnect: () => { skipBtn.hidden = false; skipBtn.disabled = false; review(false); score = null; conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); hideFeedback(); showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
+      onConnect: () => { skipBtn.hidden = skip; skipBtn.disabled = skip; live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then open the meeting.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
+      onDisconnect: () => { const again = restartSkip; restartSkip = false; if (again) setTimeout(() => { skipIntro = true; goBtn.click(); }, 0); skipBtn.hidden = false; skipBtn.disabled = false; review(false); score = null; conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); hideFeedback(); showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
       onError: (m) => { statusEl.textContent = 'Error: ' + (typeof m === 'string' ? m : 'connection problem'); },
       onModeChange: ({ mode }) => { speaking = mode === 'speaking'; statusEl.textContent = speaking ? 'Speaking…' : 'Listening…'; },
       onAudioAlignmentPlayback: ({ alignment }) => {
@@ -1309,7 +1312,7 @@ goBtn.addEventListener('click', async () => {
       },
       onInterruption: () => { timeline = []; },
       onMessage: ({ source, message }) => {
-        if (source === 'user') { clearCue(); if (PHONE() && sheetEl.classList.contains('on') && !userSpoke) { userSpoke = true; showSheet(false); } }   // on phones the sheet steps aside once the learner starts talking (the button brings it back)
+        if (source === 'user') { endIntroSkip(); clearCue(); if (PHONE() && sheetEl.classList.contains('on') && !userSpoke) { userSpoke = true; showSheet(false); } }   // on phones the sheet steps aside once the learner starts talking (the button brings it back)
         if (source === 'ai' && message && !skipIntroText && !/<[A-Za-z]+>/.test(message)) { const b = briefFor(message); if (b) { userSpoke = false; setFinding(b); showSheet(true); hideFeedback(); hideFollowups(); stageOn(b); } }
         if (source === 'ai' && message && reviewing) { const t = /<([A-Za-z]+)>/.exec(message); if (t && TAG_OF[t[1].toLowerCase()]) stageOn(TAG_OF[t[1].toLowerCase()]); }
         if (source === 'ai' && message && skipIntroText) { skipIntroText = false; addSegments(message); return; }
@@ -1352,7 +1355,7 @@ function startLine(clockNow) {
   const [c, st, du] = wordsToChars(TEST_WORDS);
   timeline = []; lineStart = clockNow; addAlignment(c, st, du, clockNow);
 }
-$('line').addEventListener('click', async () => {
+$('line')?.addEventListener('click', async () => {
   if (conv) { statusEl.textContent = 'End the practice first.'; return; }
   stopTest(); await (testCtx = testCtx || new AudioContext()).resume();
   lineEnv = await loadLine();
@@ -1362,7 +1365,7 @@ $('line').addEventListener('click', async () => {
 });
 // ---------- lip-sync test with a local audio file (no text, so it uses the loudness fallback) ----------
 function stopTest() { try { testSrc?.stop?.(); } catch (e) {} testSrc = null; testAnalyser = null; lineEnv = null; }
-$('file').addEventListener('change', async (ev) => {
+$('file')?.addEventListener('change', async (ev) => {
   const f = ev.target.files?.[0]; if (!f) return;
   if (conv) { statusEl.textContent = 'End the practice first.'; return; }
   stopTest();
