@@ -651,7 +651,7 @@ rig.position.copy(neckPivot);
 resize();
 
 // ---------- face controls ----------
-const face = { jawOpen: 0, mouthWide: 0, mouthRound: 0, mouthPress: 0, mouthFV: 0, blink: 0, breath: 0, headNod: 0, headTurn: 0, headTilt: 0 };   // breath: chest shape key on models that have one
+const face = { jawOpen: 0, mouthWide: 0, mouthRound: 0, mouthPress: 0, mouthFV: 0, blink: 0, breath: 0, headNod: 0, headTurn: 0, headTilt: 0, smile: 0, browUp: 0 };   // breath: chest shape key on models that have one
 const BASE_MORPH = { relax: 0.55 };   // resting expression on models that have these keys (new cast: half-relaxed lids)
 function applyFace() {
   for (const m of morphMeshes) {
@@ -872,6 +872,7 @@ function updateMouth(tClock, dt) {
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gaze = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };     // eye angles in radians
 let brow = 0, browT = 0, nod = 0, talkLevel = 0, userLevel = 0;
+let smileFor = null, smileStart = -1, smileV = 0;
 const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t = new THREE.Matrix4(), _e = new THREE.Euler();
 function readUserLevel() { if (conv) { try { return conv.getInputVolume(); } catch (e) {} } return 0; }
 function idleLife(now, dt, tb) {
@@ -906,6 +907,11 @@ function idleLife(now, dt, tb) {
   if (morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined)) {   // models with head shape keys: the head moves on the neck, the body stays put
     face.headNod = k * (nod * 34 + 0.18 * Math.sin(tb * 2 * Math.PI / 7.3));
     face.headTurn = k * (gaze.x * 1.5 + 0.10 * Math.sin(tb * 2 * Math.PI / 13.1 + 1));   // hardly any turning (Frank): about half a degree
+    // warmth: a soft smile while waiting, a fuller one through the first words of a meeting, then a relaxed face; brows lift on emphasis
+    if (shown !== smileFor) { smileFor = shown; smileStart = -1; }
+    if (attendeeTalking && smileStart < 0) smileStart = now;
+    smileV += ((smileStart < 0 ? 0.3 : now - smileStart < 2500 ? 0.8 : 0.08) - smileV) * (1 - Math.exp(-dt * 2.5));
+    face.smile = smileV; face.browUp = brow;
     face.headTilt = k * 0.38 * Math.sin(tb * 2 * Math.PI / 8.3 + 2);   // about 1.5 degrees each way, slow
   } else {
     rig.rotation.x += k * nod;

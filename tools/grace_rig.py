@@ -199,6 +199,28 @@ if a.get('shrug', 1):
         if p.z > 1.53: continue
         w = ss(0.04, 0.14, ax) * (1 - ss(1.47, 1.525, p.z)) * max(ss(1.22, 1.42, p.z), ss(0.135, 0.165, ax))
         if w > 1e-4: kb.data[i].co = Vector((p.x - math.copysign(0.25 * SH * w, p.x), p.y, p.z + SH * w))
+# gentle smile (mouth corners up and out, cheeks lift a little) and eyebrow lift; both are plain position functions,
+# so the face part and the body part get the same shift and stay joined
+def smile_d(p):
+    if p.y > YM + 0.04 or abs(p.z - ZC) > 0.05: return None
+    sg = 1 if p.x > 0 else -1
+    c = math.exp(-(((p.x - sg * XC) / 0.011) ** 2 + ((p.z - (ZC + CURV)) / 0.010) ** 2))
+    ch = math.exp(-(((p.x - sg * XC * 1.5) / 0.016) ** 2 + ((p.z - (ZC + 0.016)) / 0.013) ** 2))
+    S = a.get('smile_amp', 1.0)
+    return (sg * (0.0020 * c) * S, 0.0010 * c * S, (0.0030 * c + 0.0009 * ch) * S) if (c > 2e-3 or ch > 2e-3) else None
+BZ = a.get('brow_z', 1.660)
+def brow_d(p):
+    if not (GY < p.y < GY + 0.03): return None
+    w = math.exp(-(((abs(p.x) - EX) / 0.018) ** 2 + ((p.z - BZ) / 0.009) ** 2))
+    return (0, 0, a.get('brow_amp', 0.0024) * w) if w > 2e-3 else None
+def pos_keys(ob, pts):
+    if not ob.data.shape_keys: ob.shape_key_add(name='Basis')
+    for nm, fn in (('smile', smile_d), ('browUp', brow_d)):
+        kb = ob.shape_key_add(name=nm); kb.value = 0
+        for i, p in enumerate(pts):
+            d = fn(p)
+            if d: kb.data[i].co = p + Vector(d)
+if a.get('warm', 1): pos_keys(fo, P); pos_keys(o, [v.co.copy() for v in me.vertices])
 # small head moves as shape keys (no skeleton): nod 5 deg (chin down), turn 6 deg, tilt 4 deg at influence 1, blended in over the neck
 NPY = float(np.mean([v.co.y for v in me.vertices if 1.49 < v.co.z < 1.51 and abs(v.co.x) < 0.03]))
 def head_keys(ob, pts):
