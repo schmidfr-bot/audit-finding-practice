@@ -181,6 +181,15 @@ def blink(p, s):
     f = 1 - ss(EHW - 0.003, EHW + 0.002, abs(dx))
     return (0, -0.0006 * f, (zn - p.z) * f)
 for nm, fn in (('jawOpen', jawOpen), ('mouthWide', mouthWide), ('mouthRound', mouthRound), ('mouthPress', mouthPress), ('mouthFV', mouthFV), ('blink', blink)): key(nm, fn)
+# breathing on the body part: chest swells forward and sideways, shoulders rise a little; neck and head stay still
+if a.get('breath', 1):
+    BP = [v.co.copy() for v in me.vertices]; o.shape_key_add(name='Basis'); kb = o.shape_key_add(name='breath'); kb.value = 0
+    ty = float(np.mean([p.y for p in BP if 1.30 < p.z < 1.45])); B = a.get('breath_amp', 1.0)
+    for i, p in enumerate(BP):
+        if p.z > 1.53: continue
+        neck = 1 - ss(1.47, 1.53, p.z); wz = math.exp(-((p.z - 1.38) / 0.10) ** 2) * neck
+        front = ss(0.0, 0.05, ty - p.y)
+        kb.data[i].co = p + Vector((p.x * 0.012 * wz * B, -0.0040 * wz * front * B, 0.0028 * ss(1.15, 1.42, p.z) * neck * B))
 # inside of the mouth and upper teeth (hidden behind the lips until the jaw opens)
 def mat(name, col, rough):
     m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough; return m
