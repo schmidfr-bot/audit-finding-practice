@@ -678,11 +678,13 @@ resize();
 // ---------- face controls ----------
 const face = { jawOpen: 0, mouthWide: 0, mouthRound: 0, mouthPress: 0, mouthFV: 0, blink: 0, breath: 0, headNod: 0, headTurn: 0, headTilt: 0, smile: 0, browUp: 0 };   // breath: chest shape key on models that have one
 const BASE_MORPH = { relax: 0.55 };   // resting expression on models that have these keys (new cast: half-relaxed lids)
+const JAW_GAIN = +(new URLSearchParams(location.search).get('jaw') || 1.5);   // ?jaw= tries other values
 function applyFace() {
   for (const m of morphMeshes) {
     const d = m.morphTargetDictionary, inf = m.morphTargetInfluences;
     for (const k in BASE_MORPH) if (d[k] !== undefined) inf[d[k]] = BASE_MORPH[k] * (1 - face.blink);
-    for (const k in face) if (d[k] !== undefined) inf[d[k]] = face[k];
+    const g = d.headNod !== undefined ? JAW_GAIN : 1;   // AI-generated models: mouths open a bit wider (Frank)
+    for (const k in face) if (d[k] !== undefined) inf[d[k]] = k === 'jawOpen' ? face[k] * g : face[k];
   }
 }
 let nextBlink = performance.now() + 1500, blinkStart = -1;
@@ -1288,7 +1290,7 @@ goBtn.addEventListener('click', async () => {
       const rank = a => { const i = seen.indexOf(a); return i < 0 ? -1 : i; };
       ATTENDEES.sort((a, b) => rank(a) - rank(b));
     }
-    if (ALL_NEW) ATTENDEES.splice(ATTENDEES.indexOf('owner'), 1);
+    if (ALL_NEW) { ATTENDEES.splice(ATTENDEES.indexOf('owner'), 1); ATTENDEES.splice(ATTENDEES.indexOf('controller'), 1); ATTENDEES.unshift('controller'); }   // demo: Grace (controller) always opens
     else if (LOOK) { ATTENDEES.splice(ATTENDEES.indexOf(TEST_ROLE), 1); ATTENDEES.unshift(TEST_ROLE); }   // look tests: the owner (the test character) always comes first
     ATTENDEES.splice(ATTENDEES.indexOf('committee'), 1); ATTENDEES.push('committee');   // the audit committee chair sums everything up, so she comes last
     introCard(ATTENDEES[0]); swapTo(ATTENDEES[0]);                          // the first attendee is already standing there during the intro
