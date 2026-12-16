@@ -43,6 +43,24 @@ body{margin:0;background:var(--light);color:var(--text);font:16px/1.5 Roboto,sys
 .bubble.fb dd{margin:1px 0 0;font:400 13.5px/1.38 Roboto,sans-serif}
 .bubble.fb .try{background:#F3EEFF}
 .bubble.fb .try dt{color:var(--violet)}
+.sc{padding:10px 14px 8px;border-bottom:1px solid var(--line);background:#FAFBFE}
+.sc-top{display:flex;gap:14px;align-items:center;margin-bottom:8px}
+.sc-grade{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:76px;padding:6px 8px;border-radius:6px;background:var(--navy);color:#fff}
+.sc-grade b{font:700 26px/1 Roboto,sans-serif}
+.sc-grade span{font:500 10px/1.3 Roboto,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#C7D3F4;text-align:center;margin-top:3px}
+.sc-out{display:flex;flex-direction:column;gap:3px;font:400 12.5px/1.3 Roboto,sans-serif;color:var(--gray)}
+.sc-out b{color:var(--navy)}
+.badge{align-self:flex-start;font:700 12px/1 Roboto,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:3px}
+.badge.ok{background:#DDF3E6;color:#14643A}.badge.mid{background:#E3EAFB;color:var(--blue)}.badge.no{background:#F1E9FF;color:#5B2DB8}
+.sc-list{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.sc-list li{display:grid;grid-template-columns:1fr auto 64px;gap:8px;align-items:center;font:400 12.5px/1.3 Roboto,sans-serif}
+.sc-list .pips{display:flex;gap:3px}
+.sc-list .pips i{width:14px;height:7px;border-radius:2px;background:#DDE2EE}
+.sc-list .pips i.on{background:var(--blue)}
+.sc-list li.low .pips i.on{background:var(--violet)}
+.sc-list li.low .l,.sc-list li.low .w{color:var(--violet);font-weight:500}
+.sc-list .w{color:var(--gray);font-size:11.5px}
+.sc-list li.na{opacity:.55}
 .bubble.fb .try dd{font-weight:500;color:var(--navy)}
 .bubble.fb .fbt{margin:0;padding:8px 14px;font:400 13px/1.4 Roboto,sans-serif;color:var(--gray);font-style:italic}
 @media(max-width:600px){.panel .bubble.fb,.panel.sheet-on .bubble.fb{left:14px;max-height:calc(100% - 78px);right:14px;top:64px;width:auto}.panel.fb-on canvas{transform:none}}
@@ -153,6 +171,7 @@ button.alt[aria-pressed="true"]{background:var(--sky)}
   <div class="followups" id="followups" aria-live="polite"><h3>Want to learn more? <span class="opt">Optional</span><small>Tap a question to discuss it with the coach, ask your own out loud, or skip straight to the next meeting.</small></h3><div class="qs" id="fq"></div></div>
   <div class="bar">
     <button id="go" disabled>Start practice</button>
+    <button id="skipGo" class="alt" disabled>Skip intro</button>
     <button id="sheetBtn" class="alt" aria-pressed="false" aria-controls="sheet" disabled>Finding sheet</button>
     <button id="line" class="alt">Hear a test line</button>
     <label class="file">Lip-sync test with an audio file<input type="file" id="file" accept="audio/*"></label>
@@ -163,7 +182,9 @@ button.alt[aria-pressed="true"]{background:var(--sky)}
 <script type="module">
 {
 const [{ THREE, GLTFLoader, Conversation }, { MeshoptDecoder }] = await Promise.all([import('./vendor.js'), import('./meshopt_decoder.mjs')]);
-const AGENT_ID = 'agent_2901m9nz1nk2ewg9gj345d47s6cn';
+// ?look=meshy uses a copy of the agent recast for the new characters (the staff accountant is a man, older voice for the chair)
+const MESHY_CAST = new URLSearchParams(location.search).get('look') === 'meshy';
+const AGENT_ID = MESHY_CAST ? 'agent_1501m9yeggvke9ssabp83dypdrh4' : 'agent_2901m9nz1nk2ewg9gj345d47s6cn';
 const $ = id => document.getElementById(id);
 const panel = $('panel'), statusEl = $('status'), goBtn = $('go'), cap = $('cap'), bubble = $('bubble');
 
@@ -635,8 +656,11 @@ const NEW_CAST = new URLSearchParams(location.search).get('new') === '1';
 if (NEW_CAST) CHAR_OF.owner = 'm3';
 const WHO = new URLSearchParams(location.search).get('who') || 'dale';
 const MESHY = { dale: ['owner', 'dale6'], grace: ['controller', 'grace_m2'], henry: ['cfo', 'henry_m'], carol: ['committee', 'carol_m'], ben: ['staff', 'ben_m'] }[WHO] || ['owner', 'dale6'];   // ?look=meshy&who=...: AI-generated test characters and the role each one plays
-const TEST_ROLE = LOOK === 'meshy' ? MESHY[0] : 'owner';
-if (LOOK) CHAR_OF[TEST_ROLE] = LOOK === 'meshy' ? MESHY[1] : 'dale5';   // soft-look test: Dale only (Frank, 2026-12-15), lapel tips lowered and tie knot narrowed
+// ?look=meshy&who=all: every meeting is played by a new character (no owner meeting until the new Dale can talk)
+const ALL_NEW = LOOK === 'meshy' && WHO === 'all';
+const TEST_ROLE = ALL_NEW ? 'controller' : LOOK === 'meshy' ? MESHY[0] : 'owner';
+if (ALL_NEW) Object.assign(CHAR_OF, { controller: 'grace_m2', cfo: 'henry_m', committee: 'carol_m', staff: 'ben_m' });
+else if (LOOK) CHAR_OF[TEST_ROLE] = LOOK === 'meshy' ? MESHY[1] : 'dale5';   // soft-look test: Dale only (Frank, 2026-12-15), lapel tips lowered and tie knot narrowed
 const FIRST = CHAR_OF[TEST_ROLE];
 const MODELS = {}, LOADING = {};
 function loadChar(key, onProgress) {
@@ -961,7 +985,7 @@ const PERSONAS = {
   controller: ['Dana Ortiz', 'Controller, Harbor Ridge Manufacturing'],
   cfo:        ['Greg Hollis', 'CFO, Harbor Ridge Manufacturing'],
   owner:      ['Walt Becker', 'Owner and CEO, Harbor Ridge Manufacturing'],
-  staff:      ['Megan Cho', 'Staff accountant, Harbor Ridge Manufacturing'],
+  staff:      [MESHY_CAST ? 'Evan Cho' : 'Megan Cho', 'Staff accountant, Harbor Ridge Manufacturing'],
   committee:  ['Elaine Marsh', 'Audit committee chair'],
   coach:      ['Coach', 'Feedback on your conversation'],
 };
@@ -973,6 +997,9 @@ const BRIEFS = {
   staff:      "First up, the staff accountant who does the bank reconciliations. 38,000 dollars of old reconciling items were never investigated. Your goal: find out why and agree on how they get cleared.",
   committee:  "First up, the audit committee chair, who has ten minutes. Your goal: give her the bottom line on the journal entry deficiency and the covenant, and what management is doing about it.",
 };
+// the coach's spoken welcome ({b} = the first briefing); "Skip intro" sends the briefing alone
+const INTRO = "Hi, I'm your coach. You're the audit senior wrapping up the year-end audit at Harbor Ridge Manufacturing. Each round, you meet one person about one finding. You lead: explain it plainly, hear their side, and agree who does what, by when. Say coach for a hint, or done for feedback. {b} Review the specifics on screen, then start the conversation when you're ready.";
+const INTRO_END = " Review the specifics on screen, then start the conversation when you're ready.";
 // the same first meeting, as short lines for the on-screen intro card and the finding sheet
 const MEETS = {
   controller: { finding: 'Posts and approves her own journal entries, with no review (significant deficiency).', goal: 'Agree on a review step and when it starts.' },
@@ -1046,10 +1073,15 @@ function introCard(first) {
 function resetTitle() { titleCard.innerHTML = TITLE_HTML; titleEl.classList.remove('intro-on'); }
 // the title card stays up through the coach's welcome; once the welcome finishes, the first attendee appears
 let introHeard = false, introQuiet = 0, skipIntroText = false;   // the welcome is shown as the intro card, never in the bubble
+// the finding sheet comes up when the coach reaches "First up" (estimated from how long the voice has been sounding)
+const FIRST_UP_MS = INTRO.indexOf('{b}') / 17 * 1000;
+let introActive = 0;
 function introWatch(dt) {
   if (titleEl.classList.contains('off')) return;
   if (level > 0.08) introHeard = true;
   if (!introHeard) return;
+  if (level > 0.06) introActive += dt * 1000;
+  if (introActive >= FIRST_UP_MS && sheetFor) { showTitle(false); showSheet(true); return; }
   introQuiet = level < 0.03 ? introQuiet + dt : 0;
   if (introQuiet > 0.9) showTitle(false);
 }
@@ -1076,8 +1108,9 @@ function setPersona(p) {
   if (p === 'coach') { setCaption(p); return; }
   hideFeedback();
   if (p !== lastClient) { lastClient = p; setTimeout(showCue, 0); }
-  if (!titleEl.classList.contains('off')) { showTitle(false); setCaption(persona); swapTo(persona); return; }
-  if (onStage === null || onStage === persona) { swapTo(persona); setCaption(persona); return; }
+  const back = reviewing; reviewing = false;
+  if (!titleEl.classList.contains('off')) { showTitle(false); setCaption(persona); swapTo(persona); if (back) fadeEl.classList.remove('on'); return; }
+  if (onStage === null || onStage === persona) { swapTo(persona); setCaption(persona); if (back) fadeEl.classList.remove('on'); return; }
   const next = persona;
   clearTimeout(fadeTimer);
   fadeEl.classList.add('on');
@@ -1126,6 +1159,25 @@ function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 // coach feedback arrives as labeled parts ("Overall: ... Strength: ..."); show it as a structured card instead of a text block
 const FB_LABELS = ['Overall', 'Strength', 'To work on', 'Behind the scenes', 'Try saying', 'Next time'];
 const FB_RE = new RegExp('(?:^|\\s)(' + FB_LABELS.join('|') + '):\\s*', 'g');
+// ---------- graded scorecard: the agent calls show_scorecard right before it speaks the feedback ----------
+const CRIT = [['opening', 'Opening'], ['tone', 'Tone'], ['clarity', 'Clarity'], ['listening', 'Listening and questioning'], ['next_step', 'Next step'], ['finding', 'Finding explained'], ['objectivity', 'Objectivity under pushback']];
+const LEVEL = ['Not seen', 'Missed', 'Attempted', 'Solid', 'Strong'];
+const OUTCOME = { agreed: ['Next steps agreed', 'ok'], partial: ['Partly agreed', 'mid'], none: ['No agreement', 'no'] };
+let score = null, lastFb = '';
+function setScore(p) {
+  const n = (v) => Math.max(0, Math.min(4, Math.round(Number(v) || 0)));
+  score = { outcome: OUTCOME[p.outcome] ? p.outcome : 'none', note: String(p.outcome_note || '').slice(0, 80), concern: p.concern_reached === true || p.concern_reached === 'true', r: Object.fromEntries(CRIT.map(([k]) => [k, n(p[k])])) };
+  if (bubble.classList.contains('fb') && lastFb) showFeedback(lastFb);
+}
+function scoreHTML() {
+  if (!score) return '';
+  const got = CRIT.filter(([k]) => score.r[k] > 0), avg = got.length ? got.reduce((s, [k]) => s + score.r[k], 0) / got.length : 0;
+  const low = got.length ? Math.min(...got.map(([k]) => score.r[k])) : 0, [oTxt, oCls] = OUTCOME[score.outcome];
+  return `<div class="sc"><div class="sc-top"><div class="sc-grade"><b>${avg ? avg.toFixed(1) : '–'}</b><span>of 4 · ${esc(avg ? LEVEL[Math.round(avg)] : 'Not scored')}</span></div>` +
+    `<div class="sc-out"><span class="badge ${oCls}">${esc(oTxt)}</span>${score.note ? `<small>${esc(score.note)}</small>` : ''}<small>Real concern uncovered: <b>${score.concern ? 'Yes' : 'Not yet'}</b></small></div></div>` +
+    '<ul class="sc-list">' + CRIT.map(([k, label]) => { const v = score.r[k];
+      return `<li class="${v && v === low && low < 3 ? 'low' : ''}${v ? '' : ' na'}"><span class="l">${esc(label)}</span><span class="pips" aria-label="${v} of 4">${[1, 2, 3, 4].map(i => `<i class="${i <= v ? 'on' : ''}"></i>`).join('')}</span><span class="w">${LEVEL[v]}</span></li>`; }).join('') + '</ul></div>';
+}
 function showFeedback(text) {
   const parts = []; let m, last = null;
   FB_RE.lastIndex = 0;
@@ -1135,16 +1187,21 @@ function showFeedback(text) {
   let tail = '';
   const t = last.body.search(/\b(Tap a question|Any questions|Ask me anything)/i);
   if (t > 0) { tail = last.body.slice(t); last.body = last.body.slice(0, t); }
-  bubble.innerHTML = '<div class="fbh">Coach feedback</div>' + parts.map(p =>
+  lastFb = text;
+  bubble.innerHTML = '<div class="fbh">Coach feedback</div>' + scoreHTML() + parts.map(p =>
     `<div class="fbr${p.label === 'Try saying' ? ' try' : ''}"><dt>${esc(p.label)}</dt><dd>${esc(p.body.trim())}</dd></div>`).join('') +
     '';
   bubble.scrollTop = 0; requestAnimationFrame(fbFade);
   bubble.classList.add('fb'); panelEl.classList.add('fb-on');
+  review(true);
   return true;
 }
 // fade the bottom edge only while there is more to scroll to, so the last lines are never hidden
 function fbFade() { bubble.classList.toggle('more', bubble.classList.contains('fb') && bubble.scrollTop + bubble.clientHeight < bubble.scrollHeight - 4); }
 bubble.addEventListener('scroll', fbFade, { passive: true });
+// during feedback and follow-ups the client steps off stage (the coach is talking to the learner, not the client)
+let reviewing = false;
+function review(on) { reviewing = on; clearTimeout(fadeTimer); fadeEl.classList.toggle('on', on); }
 function hideFeedback() { bubble.classList.remove('fb', 'more'); panelEl.classList.remove('fb-on'); }
 const panelEl = document.getElementById('panel');
 function showSheet(on) { sheetEl.classList.toggle('on', on); document.getElementById('panel').classList.toggle('sheet-on', on); sheetBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
@@ -1165,7 +1222,8 @@ const FOLLOWUPS = {
   controller: ["What if she says there's no one qualified to review her entries?", "How do I make it clear it's not about her integrity without sounding fake?", "What if she says the CFO is too busy to review entries?"],
   cfo: ["If he admits he's worried about EBITDA and telling the owner, how do I handle that?", "What if he keeps insisting the amount isn't material?", "What would count as good support for keeping the reserve lower?"],
   owner: ["How do I explain the coverage ratio without jargon?", "What if he asks me straight out whether the bank will call the loan?", "What if he starts blaming his team?"],
-  staff: ["How do I reassure her without making the issue sound minor?", "Should I tell the controller she was never trained?", "What if she just says she'll fix it and shuts down?"],
+  staff: MESHY_CAST ? ["How do I reassure him without making the issue sound minor?", "Should I tell the controller he was never trained?", "What if he just says he'll fix it and shuts down?"]
+    : ["How do I reassure her without making the issue sound minor?", "Should I tell the controller she was never trained?", "What if she just says she'll fix it and shuts down?"],
   committee: ["What should my first two sentences be?", "What if she asks whether management is really on top of this?", "How much detail on the adjustment does she need?"],
 };
 const fuEl = document.getElementById('followups'), fqEl = document.getElementById('fq');
@@ -1181,16 +1239,33 @@ function showFollowups(p) {
   for (const q of qs) { const b = document.createElement('button'); b.textContent = q; b.addEventListener('click', () => askCoach(q, b)); fqEl.append(b); }
   const n = document.createElement('button'); n.className = 'next'; n.textContent = 'Start next meeting →';
   n.addEventListener('click', () => { askCoach("I'm ready for the next meeting."); hideFollowups(); }); fqEl.append(n);
-  fuEl.classList.add('on');
+  fuEl.classList.add('on'); review(true);
 }
 
 // ---------- conversation ----------
+const PHONE = () => matchMedia('(max-width:600px)').matches;
+let userSpoke = false;
+// a later briefing names who is next: open that finding sheet as the coach introduces the meeting
+const BRIEF_KEYS = { controller: /\bcontroller\b/i, cfo: /\bCFO\b|chief financial/i, owner: /\bowner\b/i, staff: /staff accountant/i, committee: /audit committee|\bchair\b/i };
+function briefFor(text) {
+  if (!/review the specifics|start the conversation/i.test(text)) return null;      // only a briefing, not feedback or a follow-up answer
+  const at = text.search(/you(?:'|’)re meeting|you are meeting|next up|first up/i), t = at >= 0 ? text.slice(at) : text;
+  let best = null, pos = Infinity;
+  for (const p in BRIEF_KEYS) { const i = t.search(BRIEF_KEYS[p]); if (i >= 0 && i < pos) { pos = i; best = p; } }
+  return best;
+}
 statusEl.textContent = 'Ready. Press Start and allow the microphone.';
 goBtn.disabled = false;
+// "Skip intro": same session, but the coach only gives the first briefing and the finding sheet shows right away
+const skipBtn = document.getElementById('skipGo');
+let skipIntro = false;
+skipBtn.disabled = false;
+skipBtn.addEventListener('click', () => { if (conv || goBtn.disabled) return; skipIntro = true; goBtn.click(); });
 goBtn.addEventListener('click', async () => {
   if (conv) { goBtn.disabled = true; try { await conv.endSession(); } catch (e) {} return; }
   stopTest();
-  goBtn.disabled = true; statusEl.textContent = 'Connecting…'; introHeard = false; introQuiet = 0; skipIntroText = true; lastClient = null; showTitle(true); live = true; persona = 'coach'; showCoach();
+  const skip = skipIntro; skipIntro = false; skipBtn.disabled = true;
+  goBtn.disabled = true; statusEl.textContent = 'Connecting…'; introHeard = false; introQuiet = 0; introActive = 0; userSpoke = false; score = null; lastFb = ''; skipIntroText = true; lastClient = null; showTitle(true); live = true; persona = 'coach'; showCoach();
   try {
     await navigator.mediaDevices.getUserMedia({ audio: true });
     // shuffle the active attendees for this session (Fisher-Yates), so every run starts somewhere different
@@ -1201,19 +1276,22 @@ goBtn.addEventListener('click', async () => {
       const rank = a => { const i = seen.indexOf(a); return i < 0 ? -1 : i; };
       ATTENDEES.sort((a, b) => rank(a) - rank(b));
     }
-    if (LOOK) { ATTENDEES.splice(ATTENDEES.indexOf(TEST_ROLE), 1); ATTENDEES.unshift(TEST_ROLE); }   // look tests: the owner (the test character) always comes first
+    if (ALL_NEW) ATTENDEES.splice(ATTENDEES.indexOf('owner'), 1);
+    else if (LOOK) { ATTENDEES.splice(ATTENDEES.indexOf(TEST_ROLE), 1); ATTENDEES.unshift(TEST_ROLE); }   // look tests: the owner (the test character) always comes first
     ATTENDEES.splice(ATTENDEES.indexOf('committee'), 1); ATTENDEES.push('committee');   // the audit committee chair sums everything up, so she comes last
     introCard(ATTENDEES[0]); swapTo(ATTENDEES[0]);                          // the first attendee is already standing there during the intro
+    if (skip) { showTitle(false); showSheet(true); }
     conv = await Conversation.startSession({
       agentId: AGENT_ID,
-      dynamicVariables: { round_order: ATTENDEES.join(', '), first_briefing: BRIEFS[ATTENDEES[0]] },
+      dynamicVariables: { round_order: ATTENDEES.join(', '), first_briefing: BRIEFS[ATTENDEES[0]], intro: skip ? BRIEFS[ATTENDEES[0]] + INTRO_END : INTRO.replace('{b}', BRIEFS[ATTENDEES[0]]) },
       connectionType: 'websocket',
       clientTools: {
         set_persona: ({ persona }) => { if (persona !== 'coach') hideFollowups(); setPersona(persona); return 'ok'; },
         show_followups: ({ persona }) => { showFollowups(persona); return 'ok'; },
+        show_scorecard: (p) => { setScore(p); return 'ok'; },
       },
-      onConnect: () => { live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then open the meeting.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
-      onDisconnect: () => { conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); hideFeedback(); showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
+      onConnect: () => { skipBtn.hidden = true; live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then open the meeting.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
+      onDisconnect: () => { skipBtn.hidden = false; skipBtn.disabled = false; review(false); score = null; conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); hideFeedback(); showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
       onError: (m) => { statusEl.textContent = 'Error: ' + (typeof m === 'string' ? m : 'connection problem'); },
       onModeChange: ({ mode }) => { speaking = mode === 'speaking'; statusEl.textContent = speaking ? 'Speaking…' : 'Listening…'; },
       onAudioAlignmentPlayback: ({ alignment }) => {
@@ -1222,7 +1300,8 @@ goBtn.addEventListener('click', async () => {
       },
       onInterruption: () => { timeline = []; },
       onMessage: ({ source, message }) => {
-        if (source === 'user') clearCue();
+        if (source === 'user') { clearCue(); if (PHONE() && sheetEl.classList.contains('on') && !userSpoke) { userSpoke = true; showSheet(false); } }   // on phones the sheet steps aside once the learner starts talking (the button brings it back)
+        if (source === 'ai' && message && !skipIntroText && !/<[A-Za-z]+>/.test(message)) { const b = briefFor(message); if (b) { userSpoke = false; setFinding(b); showSheet(true); } }
         if (source === 'ai' && message && skipIntroText) { skipIntroText = false; addSegments(message); return; }
         if (source === 'ai' && message) {
           addSegments(message);
@@ -1233,7 +1312,7 @@ goBtn.addEventListener('click', async () => {
       },
     });
   } catch (e) {
-    conv = null; live = false; showCoach(); goBtn.disabled = false;
+    conv = null; live = false; showCoach(); goBtn.disabled = false; skipBtn.disabled = false;
     statusEl.textContent = e?.name === 'NotAllowedError' ? 'Microphone was blocked. Allow it and try again.' : e?.name === 'NotFoundError' ? 'No microphone found. Plug in a mic or headset and try again.' : 'Could not connect: ' + (e?.message || e);
   }
 });
@@ -1290,7 +1369,7 @@ $('file').addEventListener('change', async (ev) => {
 async function recordPrep() { showTitle(false); lineEnv = await loadLine(); manualClock = 0; startLine(0); }
 let recNow = 0; function recordStep(ms) { manualClock += ms; recNow = (recNow || performance.now()) + ms; step(recNow, ms / 1000); }   // recordings run on their own clock
 if (LOOK && new URLSearchParams(location.search).get('show') === '1') showTitle(false);   // ?look=...&show=1: just show the test character, without starting a meeting
-window.__dale = { showFeedback, hideFeedback, loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
+window.__dale = { showFeedback, hideFeedback, setScore, briefFor, review, loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
 }
 </script>
 </body>
