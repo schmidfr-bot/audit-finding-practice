@@ -656,8 +656,11 @@ const NEW_CAST = new URLSearchParams(location.search).get('new') === '1';
 if (NEW_CAST) CHAR_OF.owner = 'm3';
 const WHO = new URLSearchParams(location.search).get('who') || 'dale';
 const MESHY = { dale: ['owner', 'dale6'], grace: ['controller', 'grace_m2'], henry: ['cfo', 'henry_m'], carol: ['committee', 'carol_m'], ben: ['staff', 'ben_m'] }[WHO] || ['owner', 'dale6'];   // ?look=meshy&who=...: AI-generated test characters and the role each one plays
-const TEST_ROLE = LOOK === 'meshy' ? MESHY[0] : 'owner';
-if (LOOK) CHAR_OF[TEST_ROLE] = LOOK === 'meshy' ? MESHY[1] : 'dale5';   // soft-look test: Dale only (Frank, 2026-12-15), lapel tips lowered and tie knot narrowed
+// ?look=meshy&who=all: every meeting is played by a new character (no owner meeting until the new Dale can talk)
+const ALL_NEW = LOOK === 'meshy' && WHO === 'all';
+const TEST_ROLE = ALL_NEW ? 'controller' : LOOK === 'meshy' ? MESHY[0] : 'owner';
+if (ALL_NEW) Object.assign(CHAR_OF, { controller: 'grace_m2', cfo: 'henry_m', committee: 'carol_m', staff: 'ben_m' });
+else if (LOOK) CHAR_OF[TEST_ROLE] = LOOK === 'meshy' ? MESHY[1] : 'dale5';   // soft-look test: Dale only (Frank, 2026-12-15), lapel tips lowered and tie knot narrowed
 const FIRST = CHAR_OF[TEST_ROLE];
 const MODELS = {}, LOADING = {};
 function loadChar(key, onProgress) {
@@ -1273,7 +1276,8 @@ goBtn.addEventListener('click', async () => {
       const rank = a => { const i = seen.indexOf(a); return i < 0 ? -1 : i; };
       ATTENDEES.sort((a, b) => rank(a) - rank(b));
     }
-    if (LOOK) { ATTENDEES.splice(ATTENDEES.indexOf(TEST_ROLE), 1); ATTENDEES.unshift(TEST_ROLE); }   // look tests: the owner (the test character) always comes first
+    if (ALL_NEW) ATTENDEES.splice(ATTENDEES.indexOf('owner'), 1);
+    else if (LOOK) { ATTENDEES.splice(ATTENDEES.indexOf(TEST_ROLE), 1); ATTENDEES.unshift(TEST_ROLE); }   // look tests: the owner (the test character) always comes first
     ATTENDEES.splice(ATTENDEES.indexOf('committee'), 1); ATTENDEES.push('committee');   // the audit committee chair sums everything up, so she comes last
     introCard(ATTENDEES[0]); swapTo(ATTENDEES[0]);                          // the first attendee is already standing there during the intro
     if (skip) { showTitle(false); showSheet(true); }
