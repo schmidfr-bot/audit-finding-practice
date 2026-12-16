@@ -121,9 +121,9 @@ if a.get('iris_scale', 0):
     img.pixels.foreach_set(px.ravel()); img.pack()
 # optional: paint out the dark line (and the groove in the normal map) that Meshy draws along the lip seam; the cut edges sample it, so it showed as a dark outline round the open mouth.
 # Each texel within seam_h of the lip line takes the colour and normal of the lip just outside that band, on its own side (upper lip above, lower lip below).
-if a.get('seam_h', 0):
+if a.get('seam_h', 0) or a.get('under_h', 0):
     from scipy.spatial import cKDTree
-    SH = a['seam_h']; nodes = me.materials[0].node_tree.nodes
+    SH = a.get('seam_h', 0) or a['under_h']; nodes = me.materials[0].node_tree.nodes
     imgs = [nodes[[nd.name for nd in nodes if nd.type == 'BSDF_PRINCIPLED'][0]].inputs['Base Color'].links[0].from_node.image]
     imgs += [nd.image for nd in nodes if nd.type == 'TEX_IMAGE' and nd.image and nd.image not in imgs and 'norm' in (nd.image.name + nd.label + nd.name).lower()]
     n = len(me.vertices); co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(n, 3)
@@ -141,12 +141,21 @@ if a.get('seam_h', 0):
         W, H = img.size; px = np.array(img.pixels[:], 'f').reshape(H, W, 4); src = px.copy()
         ti = np.clip((U[:, 1] * H).astype(int), 0, H - 1); tj = np.clip((U[:, 0] * W).astype(int), 0, W - 1)
         tex, i0 = np.unique(np.stack([ti, tj], 1), axis=0, return_index=True); p = X[i0]
-        ch = (abs(p[:, 1]) < SH) & (abs(p[:, 0]) < SPLIT * 1.05)
-        q = p.copy(); q[:, 1] = np.where(p[:, 1] >= 0, SH * 1.3, -SH * 1.3)
-        _, i1 = cKDTree(X).query(q[ch]); c = src[ti[i1], tj[i1], :3]
-        px[tex[ch, 0], tex[ch, 1], :3] = c
+        if a.get('seam_h', 0):
+            ch = (abs(p[:, 1]) < SH) & (abs(p[:, 0]) < SPLIT * 1.05)
+            q = p.copy(); q[:, 1] = np.where(p[:, 1] >= 0, SH * 1.3, -SH * 1.3)
+            _, i1 = cKDTree(X).query(q[ch]); c = src[ti[i1], tj[i1], :3]
+            px[tex[ch, 0], tex[ch, 1], :3] = c
+        if a.get('under_h', 0) and img == imgs[0]:
+            # darken the curl of the lip toward the cut, so the lip colour fades smoothly into the dark mouth inside when it opens (colour image only)
+            UH = a['under_h']; sgn = a.get('under_side', 1); dk = np.array(a.get('under_col', (0.25, 0.08, 0.08)), 'f')
+            dd = p[:, 1] * sgn; ch = (dd > -0.0002) & (dd < UH) & (abs(p[:, 0]) < SPLIT * 1.1)
+            t = np.clip(dd[ch] / UH, 0, 1) ** a.get('under_pow', 1.0)
+            t = t + (1 - t) * np.clip((abs(p[ch, 0]) - SPLIT * 0.8) / (SPLIT * 0.3), 0, 1)   # fade out toward the corners
+            c = px[tex[ch, 0], tex[ch, 1], :3]; px[tex[ch, 0], tex[ch, 1], :3] = c * (t[:, None] + (1 - t[:, None]) * dk)
+            ch = ch.sum()
         img.pixels.foreach_set(px.ravel()); img.pack()
-        print('seam fill', img.name, int(ch.sum()), 'texels')
+        print('seam fill', img.name, int(np.sum(ch)), 'texels')
 bm = bmesh.new(); bm.from_mesh(me); uvl = bm.loops.layers.uv.active
 inn = bm.verts.layers.float.new('inner'); fth = bm.verts.layers.float.new('feather')                       # how much the lip edge darkens toward the mouth inside (soft edge when the mouth opens)
 side = bm.verts.layers.int.new('side')                              # 1 upper rim, 2 lower rim
@@ -173,6 +182,9 @@ bnd = bm.verts.layers.int.new('band')                                # 1 = verte
 for f in bm.faces:
     if any(v[inn] > 0 for v in f.verts):
         for v in f.verts: v[bnd] = 1
+if a.get('feather_band', 0):                                          # also darken the band's outer edge (its own vertices with rim_split), so the whole inner band fades into the mouth colour
+    for v in bm.verts:
+        if v[bnd] and v[inn] <= 0: v[fth] = a['feather_band'] * max(0.0, 1 - (abs(v.co.x) / SPLIT) ** 2) ** 0.5
 # lip edge colour: the texture has a dark painted line exactly at the lip seam, and the rim and inner band sample it, so it shows as a dark outline when the mouth opens.
 # uv_pull moves their UVs onto the lip body a little above (upper) or below (lower) the seam, so the edge takes the lip colour.
 UP = a.get('uv_pull', 0)
@@ -245,7 +257,7 @@ me.normals_split_custom_set_from_vertices(nrm)
 bpy.context.view_layer.objects.active = o; o.select_set(True)
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_mode(type='FACE'); bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT')
 fo = [x for x in bpy.context.selected_objects if x != o][0]; fo.name = 'X_MeshyFace'; fm = fo.data
-if a.get('feather', 0) or a.get('feather_in', 0):
+if a.get('feather', 0) or a.get('feather_in', 0) or a.get('feather_band', 0):
     fa = fm.attributes['feather']; fv = np.empty(len(fm.vertices), 'f'); fa.data.foreach_get('value', fv)
     dk = np.array(a.get('feather_col', (0.30, 0.14, 0.14)), 'f')
     col = np.ones((len(fm.vertices), 4), 'f'); col[:, :3] = 1 - fv[:, None] * (1 - dk)
@@ -392,5 +404,5 @@ for i in range(NT + 1):
     V += [(x, y, T0 + g(x) + a.get('teeth_arc', 0.0008) * (x / TW) ** 2), (x, y, T1 + g(x))]
 for i in range(NT): F.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
 if a.get('teeth', 1): add('X_TeethUpper', V, F, mat('W_teeth', a.get('teeth_col', (0.82, 0.80, 0.74)), 0.35))
-bpy.ops.export_scene.gltf(filepath=a['out'], export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=88, export_morph=True, export_morph_normal=False, export_vertex_color='ACTIVE' if (a.get('feather', 0) or a.get('feather_in', 0)) else 'NONE', export_extras=True)
+bpy.ops.export_scene.gltf(filepath=a['out'], export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=88, export_morph=True, export_morph_normal=False, export_vertex_color='ACTIVE' if (a.get('feather', 0) or a.get('feather_in', 0) or a.get('feather_band', 0)) else 'NONE', export_extras=True)
 print('OK')
