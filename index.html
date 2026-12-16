@@ -163,7 +163,9 @@ button.alt[aria-pressed="true"]{background:var(--sky)}
 <script type="module">
 {
 const [{ THREE, GLTFLoader, Conversation }, { MeshoptDecoder }] = await Promise.all([import('./vendor.js'), import('./meshopt_decoder.mjs')]);
-const AGENT_ID = 'agent_2901m9nz1nk2ewg9gj345d47s6cn';
+// ?look=meshy uses a copy of the agent recast for the new characters (the staff accountant is a man, older voice for the chair)
+const MESHY_CAST = new URLSearchParams(location.search).get('look') === 'meshy';
+const AGENT_ID = MESHY_CAST ? 'agent_1501m9yeggvke9ssabp83dypdrh4' : 'agent_2901m9nz1nk2ewg9gj345d47s6cn';
 const $ = id => document.getElementById(id);
 const panel = $('panel'), statusEl = $('status'), goBtn = $('go'), cap = $('cap'), bubble = $('bubble');
 
@@ -961,7 +963,7 @@ const PERSONAS = {
   controller: ['Dana Ortiz', 'Controller, Harbor Ridge Manufacturing'],
   cfo:        ['Greg Hollis', 'CFO, Harbor Ridge Manufacturing'],
   owner:      ['Walt Becker', 'Owner and CEO, Harbor Ridge Manufacturing'],
-  staff:      ['Megan Cho', 'Staff accountant, Harbor Ridge Manufacturing'],
+  staff:      [MESHY_CAST ? 'Evan Cho' : 'Megan Cho', 'Staff accountant, Harbor Ridge Manufacturing'],
   committee:  ['Elaine Marsh', 'Audit committee chair'],
   coach:      ['Coach', 'Feedback on your conversation'],
 };
@@ -1165,7 +1167,8 @@ const FOLLOWUPS = {
   controller: ["What if she says there's no one qualified to review her entries?", "How do I make it clear it's not about her integrity without sounding fake?", "What if she says the CFO is too busy to review entries?"],
   cfo: ["If he admits he's worried about EBITDA and telling the owner, how do I handle that?", "What if he keeps insisting the amount isn't material?", "What would count as good support for keeping the reserve lower?"],
   owner: ["How do I explain the coverage ratio without jargon?", "What if he asks me straight out whether the bank will call the loan?", "What if he starts blaming his team?"],
-  staff: ["How do I reassure her without making the issue sound minor?", "Should I tell the controller she was never trained?", "What if she just says she'll fix it and shuts down?"],
+  staff: MESHY_CAST ? ["How do I reassure him without making the issue sound minor?", "Should I tell the controller he was never trained?", "What if he just says he'll fix it and shuts down?"]
+    : ["How do I reassure her without making the issue sound minor?", "Should I tell the controller she was never trained?", "What if she just says she'll fix it and shuts down?"],
   committee: ["What should my first two sentences be?", "What if she asks whether management is really on top of this?", "How much detail on the adjustment does she need?"],
 };
 const fuEl = document.getElementById('followups'), fqEl = document.getElementById('fq');
