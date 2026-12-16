@@ -1,0 +1,265 @@
+# Step B: cut the lips, add lip rims, mouth inside and teeth, split off the face part and give it the page's six shape keys
+import bpy, bmesh, sys, json, math, numpy as np
+from mathutils import Vector
+a = json.loads(sys.argv[-1])
+bpy.ops.wm.open_mainfile(filepath=a['inp'])
+o = bpy.data.objects['X_Meshy']; me = o.data
+ZC, XC, CURV = a['lip_z'], a['lip_x'], a['lip_curve']          # lip line: z = ZC + CURV * (x / XC)^2, corners at |x| = XC
+YM = a['mouth_y']; SPLIT = XC * 0.93
+g = lambda x: CURV * min(abs(x) / XC, 1.4) ** 2
+ss = lambda e0, e1, x: (lambda t: t * t * (3 - 2 * t))(min(1.0, max(0.0, (x - e0) / (e1 - e0))))
+# optional: make the lip colour less red (blend the reddest texels around the mouth toward the surrounding skin tone)
+if a.get('lip_fade', 0):
+    img = [nd for nd in me.materials[0].node_tree.nodes if nd.type == 'BSDF_PRINCIPLED'][0].inputs['Base Color'].links[0].from_node.image
+    W, H = img.size; px = np.array(img.pixels[:], 'f').reshape(H, W, 4)
+    n = len(me.vertices); co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(n, 3)
+    me.calc_loop_triangles(); nt = len(me.loop_triangles)
+    tv = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('vertices', tv); tl = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('loops', tl)
+    uv = np.empty(len(me.loops) * 2, 'f'); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+    inb = (abs(co[:, 0]) < XC * 1.25) & (abs(co[:, 2] - ZC) < a.get('lip_fade_h', 0.013)) & (co[:, 1] < YM + 0.02)
+    sel = inb[tv].reshape(nt, 3).all(1); T = uv[tl].reshape(nt, 3, 2)[sel]
+    mask = np.zeros((H, W), bool); rng = np.random.default_rng(1)
+    for _ in range(60):
+        b = rng.dirichlet((1, 1, 1), len(T)); q = (T * b[:, :, None]).sum(1)
+        mask[np.clip((q[:, 1] * H).astype(int), 0, H - 1), np.clip((q[:, 0] * W).astype(int), 0, W - 1)] = True
+    from scipy import ndimage
+    mask = ndimage.binary_dilation(mask, iterations=2); c = px[mask][:, :3]; rg = c[:, 0] / np.maximum(c[:, 1], 1e-3)
+    lo, hi = np.percentile(rg, 30), np.percentile(rg, 92); skin = np.median(c[rg <= lo], 0)
+    w = np.clip((rg - lo) / max(hi - lo, 1e-3), 0, 1)[:, None] * a['lip_fade']
+    lum = c.mean(1, keepdims=True); tgt = skin * (lum / skin.mean()) ** 0.6
+    px[mask, :3] = c + (tgt - c) * w
+    img.pixels.foreach_set(px.ravel()); img.pack()
+    print('lip fade texels', int(mask.sum()), 'skin', skin, 'rg', lo, hi)
+# optional: whiter eye whites (push the light, colourless texels inside the eye openings toward white)
+if a.get('eye_white', 0):
+    img = [nd for nd in me.materials[0].node_tree.nodes if nd.type == 'BSDF_PRINCIPLED'][0].inputs['Base Color'].links[0].from_node.image
+    W, H = img.size; px = np.array(img.pixels[:], 'f').reshape(H, W, 4)
+    n = len(me.vertices); co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(n, 3)
+    me.calc_loop_triangles(); nt = len(me.loop_triangles)
+    tv = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('vertices', tv); tl = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('loops', tl)
+    uv = np.empty(len(me.loops) * 2, 'f'); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+    inb = (abs(abs(co[:, 0]) - a['eye_x']) < a['eye_hw'] + 0.002) & (abs(co[:, 2] - a['eye_z']) < 0.008) & (co[:, 1] > a['glasses_y']) & (co[:, 1] < a['glasses_y'] + 0.02)
+    sel = inb[tv].reshape(nt, 3).all(1); T = uv[tl].reshape(nt, 3, 2)[sel]
+    mask = np.zeros((H, W), bool); rng = np.random.default_rng(2)
+    for _ in range(60):
+        b = rng.dirichlet((1, 1, 1), len(T)); q = (T * b[:, :, None]).sum(1)
+        mask[np.clip((q[:, 1] * H).astype(int), 0, H - 1), np.clip((q[:, 0] * W).astype(int), 0, W - 1)] = True
+    c = px[mask][:, :3]; mx = c.max(1); sat = (mx - c.min(1)) / np.maximum(mx, 1e-3)
+    w = (np.clip((a.get('eye_sat', 0.30) - sat) / 0.12, 0, 1) * np.clip((mx - 0.45) / 0.15, 0, 1))[:, None] * a['eye_white']
+    px[mask, :3] = c + (np.array([0.97, 0.97, 0.96], 'f') - c) * w
+    img.pixels.foreach_set(px.ravel()); img.pack()
+    print('eye white texels', int(mask.sum()), 'changed', int((w > 0.05).sum()))
+# optional: smaller irises, so more eye white shows (radial remap of the painted eye texture around each iris centre)
+if a.get('iris_scale', 0):
+    from scipy.spatial import cKDTree
+    img = [nd for nd in me.materials[0].node_tree.nodes if nd.type == 'BSDF_PRINCIPLED'][0].inputs['Base Color'].links[0].from_node.image
+    W, H = img.size; px = np.array(img.pixels[:], 'f').reshape(H, W, 4); src = px.copy()
+    n = len(me.vertices); co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(n, 3)
+    me.calc_loop_triangles(); nt = len(me.loop_triangles)
+    tv = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('vertices', tv); tl = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('loops', tl)
+    uv = np.empty(len(me.loops) * 2, 'f'); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+    K = a['iris_scale']; rng = np.random.default_rng(3)
+    for sg in (-1, 1):
+        inb = (abs(co[:, 0] - sg * a['eye_x']) < a['eye_hw'] + 0.003) & (abs(co[:, 2] - a['eye_z']) < 0.009) & (co[:, 1] > a['glasses_y']) & (co[:, 1] < a['glasses_y'] + 0.02)
+        sel = inb[tv].reshape(nt, 3).all(1); T = uv[tl].reshape(nt, 3, 2)[sel]; P3 = co[tv].reshape(nt, 3, 3)[sel]
+        U, X = [], []
+        for _ in range(150):
+            b = rng.dirichlet((1, 1, 1), len(T)); U.append((T * b[:, :, None]).sum(1)); X.append((P3 * b[:, :, None]).sum(1)[:, [0, 2]])
+        U = np.concatenate(U); X = np.concatenate(X)
+        ti = np.clip((U[:, 1] * H).astype(int), 0, H - 1); tj = np.clip((U[:, 0] * W).astype(int), 0, W - 1); col = src[ti, tj, :3]
+        dark = col.max(1) < a.get('iris_dark', 0.42); cen = np.median(X[dark], 0); cen[1] = a.get('iris_z', cen[1]); rr = np.linalg.norm(X[dark] - cen, axis=1); Ri = a.get('iris_r', float(np.percentile(rr, 90)))
+        print('iris', sg, cen, 'radius', Ri)
+        tex = np.unique(np.stack([ti, tj], 1), axis=0)                               # texels of this eye
+        kd_uv = cKDTree(np.stack([ti, tj], 1)); _, i0 = kd_uv.query(tex); p = X[i0]   # 3D position of each texel
+        d = p - cen; r = np.linalg.norm(d, axis=1); R1, R2 = K * Ri, Ri * a.get('iris_out', 1.5)
+        rs = np.where(r < R1, r / K, np.where(r < R2, Ri + (r - R1) * (R2 - Ri) / (R2 - R1), r))
+        q = cen + d * (rs / np.maximum(r, 1e-6))[:, None]
+        kd_x = cKDTree(X); _, i1 = kd_x.query(q); ch = r < R2
+        px[tex[ch, 0], tex[ch, 1], :3] = col[i1[ch]]
+    img.pixels.foreach_set(px.ravel()); img.pack()
+bm = bmesh.new(); bm.from_mesh(me); uvl = bm.loops.layers.uv.active
+side = bm.verts.layers.int.new('side')                              # 1 upper rim, 2 lower rim
+for v in bm.verts: v.co.z -= g(v.co.x)
+faces = [f for f in bm.faces if abs((c := f.calc_center_median()).x) < XC * 1.25 and abs(c.z - ZC) < 0.008 and c.y < YM + 0.022]
+geom = list({e for f in faces for e in f.edges}) + list({v for f in faces for v in f.verts}) + faces
+r = bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-6, plane_co=(0, 0, ZC), plane_no=(0, 0, 1))
+cut = [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge) and all(abs(v.co.x) < SPLIT for v in e.verts)]
+print('cut edges', len(cut))
+bmesh.ops.split_edges(bm, edges=cut)
+bm.verts.ensure_lookup_table(); bm.edges.ensure_lookup_table()
+rim = [e for e in bm.edges if e.is_boundary and all(abs(v.co.z - ZC) < 1e-5 and abs(v.co.x) < SPLIT + 1e-6 and v.co.y < YM + 0.022 for v in e.verts)]
+up = [e for e in rim if e.link_faces[0].calc_center_median().z > ZC]; lo = [e for e in rim if e not in up]
+print('rim upper', len(up), 'lower', len(lo))
+for edges, tag, dz in ((up, 1, 0.0012), (lo, 2, -0.0012)):
+    for e in edges:
+        for v in e.verts: v[side] = tag
+    ex = bmesh.ops.extrude_edge_only(bm, edges=edges)
+    for v in [x for x in ex['geom'] if isinstance(x, bmesh.types.BMVert)]:
+        k = 1 - (abs(v.co.x) / SPLIT) ** 2; v.co.y += a.get('lip_depth', 0.006) * max(k, 0.05); v.co.z += dz * k; v[side] = tag
+for v in bm.verts: v.co.z += g(v.co.x)
+bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if any(v[side] for v in f.verts)])
+# face part: mouth and chin, and the two eye openings (not the glasses in front of them)
+EX, EZ, EHW = a['eye_x'], a['eye_z'], a['eye_hw']; GY = a['glasses_y']
+def in_face(c):
+    if abs(c.x) < XC * 1.9 and a['chin_z'] - 0.004 < c.z < ZC + 0.03 and c.y < YM + 0.035: return True
+    return abs(abs(c.x) - EX) < EHW + 0.006 and abs(c.z - EZ) < 0.019 and GY < c.y < GY + 0.02
+fsel = [f for f in bm.faces if all(in_face(v.co) for v in f.verts)]
+for f in bm.faces: f.select = False
+for f in fsel: f.select = True
+bm.to_mesh(me); bm.free()
+# relax a baked-in smile: lower the mouth corners (and the skin around them) so the lip line curves up less
+R = a.get('unsmile', 0)
+if R:
+    for v in me.vertices:
+        c = v.co; d = c.z - g(c.x) - ZC
+        f = math.exp(-(d / a.get('unsmile_h', 0.012)) ** 2) * (1 - ss(YM + 0.02, YM + 0.04, c.y)) * (1 - ss(XC * 1.3, XC * 2.2, abs(c.x)))
+        c.z -= R * min(abs(c.x) / XC, 1.4) ** 2 * f
+    CURV -= R
+# keep shading continuous across the split: bake current smooth normals as custom normals first
+for p in me.polygons: p.use_smooth = True
+me.update()
+nrm = [v.normal.copy() for v in me.vertices]
+me.normals_split_custom_set_from_vertices(nrm)
+bpy.context.view_layer.objects.active = o; o.select_set(True)
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_mode(type='FACE'); bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT')
+fo = [x for x in bpy.context.selected_objects if x != o][0]; fo.name = 'X_MeshyFace'; fm = fo.data
+print('face verts', len(fm.vertices), 'body verts', len(me.vertices))
+sd = fm.attributes['side'].data
+P = [v.co.copy() for v in fm.vertices]; S = [sd[i].value for i in range(len(P))]
+fo.shape_key_add(name='Basis')
+def key(name, fn):
+    kb = fo.shape_key_add(name=name); kb.value = 0
+    for i, p in enumerate(P):
+        d = fn(p, S[i])
+        if d: kb.data[i].co = p + Vector(d)
+def mouth_terms(p, s):
+    d = (p.z - g(p.x)) - ZC                                           # height above the lip line
+    lower = s == 2 or (s == 0 and d < 0)
+    sx = 1 - ss(XC * 0.45, XC * 1.45, abs(p.x))
+    if lower: w = sx * (1 - ss(0.0, ZC - a['chin_z'], -d))
+    else: w = sx * ss(SPLIT * 0.85, SPLIT, abs(p.x)) * math.exp(-max(d, 0) / 0.004)
+    front = 1 - ss(YM + 0.02, YM + 0.035, p.y)
+    return d, lower, w * front, front
+JAW = a.get('jaw', 0.008)
+def jawOpen(p, s):
+    # lips part as a soft oval: the lower lip drops most in the middle and not at the corners, the chin follows only a little
+    # over a wide soft area (a block sliding between the smile lines reads as a puppet jaw), the upper lip lifts slightly
+    d, lower, w, fr = mouth_terms(p, s); ax = abs(p.x); sg = 1 if p.x > 0 else -1
+    if lower:
+        lip = max(0.0, 1 - (ax / (XC * 1.02)) ** 2) ** 1.6 * math.exp(-max(-d, 0) / a.get('lip_fall', 0.009))
+        chin = a.get('chin_k', 0.3) * math.exp(-(p.x / XC) ** 2 - ((-d - 0.014) / 0.008) ** 2)
+        dz = -JAW * (lip + chin * (1 - lip)) * fr; dy = 0.3 * JAW * lip * fr
+    else:
+        dz = a.get('up_lift', 0.0012) * max(0.0, 1 - (ax / SPLIT) ** 2) ** 1.6 * math.exp(-max(d, 0) / 0.005) * fr; dy = 0
+    c = math.exp(-(((p.x - sg * XC) / 0.008) ** 2 + ((p.z - (ZC + CURV)) / 0.008) ** 2)) * fr
+    dx = -sg * a.get('corner_in', 0.0007) * c
+    return (dx, dy, dz) if (abs(dz) > 1e-6 or c > 1e-3) else None
+def mouthWide(p, s):
+    d, lower, w, fr = mouth_terms(p, s); sg = 1 if p.x > 0 else -1
+    c = math.exp(-(((p.x - sg * XC) / 0.013) ** 2 + ((p.z - (ZC + CURV)) / 0.011) ** 2)) * fr
+    return (sg * 0.0032 * c, 0.0016 * c, 0.0008 * c) if c > 1e-3 else None
+def mouthRound(p, s):
+    d, lower, w, fr = mouth_terms(p, s)
+    c = math.exp(-((p.x / (XC * 1.15)) ** 2 + (d / 0.013) ** 2)) * fr
+    return (-p.x * 0.24 * c, -0.0030 * c * max(0, 1 - (p.x / XC) ** 2), -a.get("round_drop", 0.0025) * w) if c > 1e-3 else None
+def mouthPress(p, s):
+    d, lower, w, fr = mouth_terms(p, s)
+    c = math.exp(-((p.x / (XC * 0.9)) ** 2 + (d / 0.006) ** 2)) * fr
+    return (0, 0.0012 * c, (0.0004 if lower else -0.0004) * c) if c > 1e-3 else None
+def mouthFV(p, s):
+    d, lower, w, fr = mouth_terms(p, s)
+    c = math.exp(-((p.x / (XC * 0.8)) ** 2 + (d / 0.007) ** 2)) * fr if lower else 0
+    return (0, 0.0024 * c + 0.0005 * w, 0.0008 * c - 0.0018 * w) if (c > 1e-3 or w > 1e-3) else None
+LZ0, LC, TZ0, TC = a['lid_low'], a['lid_low_curve'], a['lid_top'], a['lid_top_curve']
+def blink(p, s):
+    sg = 1 if p.x > 0 else -1; dx = p.x - sg * EX
+    if abs(dx) > EHW + 0.002 or abs(p.z - EZ) > 0.02 or p.y < GY: return None
+    q = (dx / EHW) ** 2; zl = LZ0 + LC * q; zt = max(TZ0 - TC * q, zl + 0.0004); closed = zl + (zt - zl) * 0.10; band = a.get('lid_band', 0.010)
+    if zl < p.z <= zt: zn = zl + (p.z - zl) * 0.10
+    elif zt < p.z < zt + band: u = (p.z - zt) / band; zn = closed + u * (zt + band - closed)
+    else: return None
+    f = 1 - ss(EHW - 0.003, EHW + 0.002, abs(dx))
+    return (0, -0.0006 * f, (zn - p.z) * f)
+for nm, fn in (('jawOpen', jawOpen), ('mouthWide', mouthWide), ('mouthRound', mouthRound), ('mouthPress', mouthPress), ('mouthFV', mouthFV), ('blink', blink)): key(nm, fn)
+# breathing on the body part: chest swells forward and sideways, shoulders rise a little; neck and head stay still
+if a.get('breath', 1):
+    BP = [v.co.copy() for v in me.vertices]; o.shape_key_add(name='Basis'); kb = o.shape_key_add(name='breath'); kb.value = 0
+    ty = float(np.mean([p.y for p in BP if 1.30 < p.z < 1.45])); B = a.get('breath_amp', 1.0)
+    for i, p in enumerate(BP):
+        if p.z > 1.53: continue
+        neck = 1 - ss(1.47, 1.53, p.z); wz = math.exp(-((p.z - 1.38) / 0.10) ** 2) * neck
+        front = ss(0.0, 0.05, ty - p.y)
+        kb.data[i].co = p + Vector((p.x * 0.012 * wz * B, -0.0040 * wz * front * B, 0.0028 * ss(1.15, 1.42, p.z) * neck * B))
+# shrug on the body part: shoulders and arms rise and pull in a touch, chest follows less, neck and head stay still
+if a.get('shrug', 1):
+    if not o.data.shape_keys: o.shape_key_add(name='Basis')
+    kb = o.shape_key_add(name='shrug'); kb.value = 0; SH = a.get('shrug_amp', 0.012)
+    for i, v in enumerate(me.vertices):
+        p = v.co; ax = abs(p.x)
+        if p.z > 1.53: continue
+        w = ss(0.04, 0.14, ax) * (1 - ss(1.47, 1.525, p.z)) * max(ss(1.22, 1.42, p.z), ss(0.135, 0.165, ax))
+        if w > 1e-4: kb.data[i].co = Vector((p.x - math.copysign(0.25 * SH * w, p.x), p.y, p.z + SH * w))
+# gentle smile (mouth corners up and out, cheeks lift a little) and eyebrow lift; both are plain position functions,
+# so the face part and the body part get the same shift and stay joined
+def smile_d(p):
+    if p.y > YM + 0.04 or abs(p.z - ZC) > 0.05: return None
+    sg = 1 if p.x > 0 else -1
+    c = math.exp(-(((p.x - sg * XC) / 0.011) ** 2 + ((p.z - (ZC + CURV)) / 0.010) ** 2))
+    ch = math.exp(-(((p.x - sg * XC * 1.5) / 0.016) ** 2 + ((p.z - (ZC + 0.016)) / 0.013) ** 2))
+    S = a.get('smile_amp', 1.0)
+    return (sg * (0.0020 * c) * S, 0.0010 * c * S, (0.0030 * c + 0.0009 * ch) * S) if (c > 2e-3 or ch > 2e-3) else None
+BZ = a.get('brow_z', 1.660)
+def brow_d(p):
+    if not (GY < p.y < GY + 0.03): return None
+    w = math.exp(-(((abs(p.x) - EX) / 0.018) ** 2 + ((p.z - BZ) / 0.009) ** 2))
+    return (0, 0, a.get('brow_amp', 0.0024) * w) if w > 2e-3 else None
+def pos_keys(ob, pts):
+    if not ob.data.shape_keys: ob.shape_key_add(name='Basis')
+    for nm, fn in (('smile', smile_d), ('browUp', brow_d)):
+        kb = ob.shape_key_add(name=nm); kb.value = 0
+        for i, p in enumerate(pts):
+            d = fn(p)
+            if d: kb.data[i].co = p + Vector(d)
+if a.get('warm', 1): pos_keys(fo, P); pos_keys(o, [v.co.copy() for v in me.vertices])
+# small head moves as shape keys (no skeleton): nod 5 deg (chin down), turn 6 deg, tilt 4 deg at influence 1, blended in over the neck
+NPY = float(np.mean([v.co.y for v in me.vertices if 1.49 < v.co.z < 1.51 and abs(v.co.x) < 0.03]))
+def head_keys(ob, pts):
+    if not ob.data.shape_keys: ob.shape_key_add(name='Basis')
+    for nm, ax, deg in (('headNod', 0, 5), ('headTurn', 2, 6), ('headTilt', 1, 4)):
+        kb = ob.shape_key_add(name=nm); kb.value = 0; c, s_ = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        for i, p in enumerate(pts):
+            w = ss(1.47, 1.545, p.z)
+            if w <= 0: continue
+            x, y, z = p.x, p.y - NPY, p.z - 1.50
+            if ax == 0: q = (x, y * c - z * s_, y * s_ + z * c)
+            elif ax == 2: q = (x * c - y * s_, x * s_ + y * c, z)
+            else: q = (x * c + z * s_, y, -x * s_ + z * c)
+            kb.data[i].co = Vector((p.x + w * (q[0] - x), p.y + w * (q[1] - y), p.z + w * (q[2] - z)))
+if a.get('head', 1):
+    head_keys(fo, P); head_keys(o, [v.co.copy() for v in me.vertices])
+# inside of the mouth and upper teeth (hidden behind the lips until the jaw opens)
+def mat(name, col, rough):
+    m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough; return m
+def add(name, verts, faces, material):
+    m = bpy.data.meshes.new(name); m.from_pydata(verts, [], faces); m.update()
+    for p in m.polygons: p.use_smooth = True
+    ob = bpy.data.objects.new(name, m); bpy.context.collection.objects.link(ob); m.materials.append(material); return ob
+FCURV = a.get('face_curve', 0.0155)
+V, F = [], []; NU, NV = 16, 8
+for j in range(NV + 1):
+    for i in range(NU + 1):
+        th = math.pi * i / NU; ph = math.pi * (j / NV - 0.5)          # half ellipsoid opening toward the lips
+        x = XC * 0.80 * math.cos(th) * math.cos(ph)                     # the opening follows the curve of the face, so it never pokes through the skin
+        V.append((x, YM + 0.0065 + FCURV * (x / XC) ** 2 + 0.014 * math.sin(th) * math.cos(ph), ZC + g(x) - 0.0015 + 0.0065 * math.sin(ph)))
+for j in range(NV):
+    for i in range(NU): q = j * (NU + 1) + i; F.append((q, q + 1, q + NU + 2, q + NU + 1))
+mi = add('X_MouthInside', V, F, mat('W_mouth', a.get('mouth_col', (0.10, 0.022, 0.025)), 0.9))
+if a.get('head', 1): head_keys(mi, [Vector(v) for v in V])
+V, F = [], []; NT = 14; TW = a.get('teeth_w', XC * 0.62); T0, T1 = ZC - a.get('teeth_show', 0.0032), ZC + 0.006
+for i in range(NT + 1):
+    x = -TW + 2 * TW * i / NT; y = YM + a.get('teeth_back', 0.0055) + FCURV * (x / XC) ** 2
+    V += [(x, y, T0 + g(x) + a.get('teeth_arc', 0.0008) * (x / TW) ** 2), (x, y, T1 + g(x))]
+for i in range(NT): F.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
+if a.get('teeth', 1): add('X_TeethUpper', V, F, mat('W_teeth', a.get('teeth_col', (0.82, 0.80, 0.74)), 0.35))
+bpy.ops.export_scene.gltf(filepath=a['out'], export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=88, export_morph=True, export_morph_normal=False, export_extras=True)
+print('OK')
