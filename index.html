@@ -535,12 +535,13 @@ function prepModel(gltf, key) {
       if (m.morphTargetDictionary) { morphMeshes.push(m); m.morphTargetInfluences.fill(0); }
       if (mname === 'W_meshy') {   // AI-generated bust (frozen test): keep its own textures; soft fade over the cut-off bottom edge
         m.material.metalness = 0; m.material.metalnessMap = null; m.material.roughness = 1; m.material.envMapIntensity = .8; m.castShadow = m.receiveShadow = true;
-        if (key !== 'dale6') continue;   // only the short Dale bust needs its bottom edge hidden
+        const VEIL_Y = { dale6: 1.385, grace_m2: 1.215 }[key];   // height of the soft fade that hides where the model is cut off
+        if (VEIL_Y === undefined) continue;
         const cv = document.createElement('canvas'); cv.width = 4; cv.height = 128; const g = cv.getContext('2d'); const lg = g.createLinearGradient(0, 0, 0, 128);
         lg.addColorStop(0, 'rgba(239,241,244,0)'); lg.addColorStop(.55, 'rgba(239,241,244,1)'); lg.addColorStop(.78, 'rgba(239,241,244,1)'); lg.addColorStop(1, 'rgba(239,241,244,0)'); g.fillStyle = lg; g.fillRect(0, 0, 4, 128);
         const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
         const veil = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false }));
-        veil.position.set(0, 1.385, .25); veil.renderOrder = 9; gltf.scene.add(veil);
+        veil.position.set(0, VEIL_Y, .25); veil.renderOrder = 9; gltf.scene.add(veil);
         continue;
       }
       m.material.roughness = Math.max(.5, m.material.roughness ?? .6); m.material.metalness = 0;
