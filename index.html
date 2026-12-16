@@ -906,7 +906,7 @@ function idleLife(now, dt, tb) {
   if (morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined)) {   // models with head shape keys: the head moves on the neck, the body stays put
     face.headNod = k * (nod * 34 + 0.18 * Math.sin(tb * 2 * Math.PI / 7.3));
     face.headTurn = k * (gaze.x * 1.5 + 0.10 * Math.sin(tb * 2 * Math.PI / 13.1 + 1));   // hardly any turning (Frank): about half a degree
-    face.headTilt = k * 0.25 * Math.sin(tb * 2 * Math.PI / 9.7 + 2);
+    face.headTilt = k * 0.6 * Math.sin(tb * 2 * Math.PI / 8.3 + 2);   // about 2.5 degrees each way, slow
   } else {
     rig.rotation.x += k * nod;
     rig.rotation.y += k * (gaze.x * 0.04);
