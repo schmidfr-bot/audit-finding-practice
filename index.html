@@ -931,8 +931,9 @@ function step(now, dt) {
   updateMouth(lipClock(), dt);
   if (now > nextBlink && blinkStart < 0) blinkStart = now;
   if (blinkStart >= 0) {
-    const t = (now - blinkStart) / 200;
-    face.blink = t < 1 ? Math.pow(Math.sin(Math.PI * t), 0.8) : 0;
+    const softBlink = morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined);   // AI-generated models: a slower, eased blink (quick close, gentler opening, lids not pressed fully shut), which reads softer on their detailed eyes (Frank)
+    const t = (now - blinkStart) / (softBlink ? 360 : 200), sm = x => x * x * (3 - 2 * x);
+    face.blink = t >= 1 ? 0 : softBlink ? 0.93 * (t < 0.36 ? sm(t / 0.36) : 1 - sm((t - 0.36) / 0.64)) : Math.pow(Math.sin(Math.PI * t), 0.8);
     if (t >= 1) { blinkStart = -1; nextBlink = now + 2200 + Math.random() * 3800; }
   }
   // subtle idle life: slow breathing and a gentle weight shift (kept tiny on purpose)
