@@ -190,6 +190,15 @@ if a.get('breath', 1):
         neck = 1 - ss(1.47, 1.53, p.z); wz = math.exp(-((p.z - 1.38) / 0.10) ** 2) * neck
         front = ss(0.0, 0.05, ty - p.y)
         kb.data[i].co = p + Vector((p.x * 0.012 * wz * B, -0.0040 * wz * front * B, 0.0028 * ss(1.15, 1.42, p.z) * neck * B))
+# shrug on the body part: shoulders and arms rise and pull in a touch, chest follows less, neck and head stay still
+if a.get('shrug', 1):
+    if not o.data.shape_keys: o.shape_key_add(name='Basis')
+    kb = o.shape_key_add(name='shrug'); kb.value = 0; SH = a.get('shrug_amp', 0.012)
+    for i, v in enumerate(me.vertices):
+        p = v.co; ax = abs(p.x)
+        if p.z > 1.53: continue
+        w = ss(0.04, 0.14, ax) * (1 - ss(1.47, 1.525, p.z)) * max(ss(1.22, 1.42, p.z), ss(0.135, 0.165, ax))
+        if w > 1e-4: kb.data[i].co = Vector((p.x - math.copysign(0.25 * SH * w, p.x), p.y, p.z + SH * w))
 # small head moves as shape keys (no skeleton): nod 5 deg (chin down), turn 6 deg, tilt 4 deg at influence 1, blended in over the neck
 NPY = float(np.mean([v.co.y for v in me.vertices if 1.49 < v.co.z < 1.51 and abs(v.co.x) < 0.03]))
 def head_keys(ob, pts):
