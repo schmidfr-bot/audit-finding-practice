@@ -114,7 +114,7 @@ def mouthWide(p, s):
 def mouthRound(p, s):
     d, lower, w, fr = mouth_terms(p, s)
     c = math.exp(-((p.x / (XC * 1.15)) ** 2 + (d / 0.013) ** 2)) * fr
-    return (-p.x * 0.24 * c, -0.0030 * c * max(0, 1 - (p.x / XC) ** 2), -0.0025 * w) if c > 1e-3 else None
+    return (-p.x * 0.24 * c, -0.0030 * c * max(0, 1 - (p.x / XC) ** 2), -a.get("round_drop", 0.0025) * w) if c > 1e-3 else None
 def mouthPress(p, s):
     d, lower, w, fr = mouth_terms(p, s)
     c = math.exp(-((p.x / (XC * 0.9)) ** 2 + (d / 0.006) ** 2)) * fr
