@@ -156,11 +156,11 @@ def jawOpen(p, s):
     return (dx, dy, dz) if (abs(dz) > 1e-6 or c > 1e-3) else None
 def mouthWide(p, s):
     d, lower, w, fr = mouth_terms(p, s); sg = 1 if p.x > 0 else -1
-    c = math.exp(-(((p.x - sg * XC) / 0.013) ** 2 + ((p.z - (ZC + CURV)) / 0.011) ** 2)) * fr
+    c = math.exp(-(((p.x - sg * XC) / 0.013) ** 2 + ((p.z - (ZC + CURV)) / 0.011) ** 2)) * fr * (1 - ss(XC * 1.3, XC * 1.8, abs(p.x)))   # zero at the edge of the face part, or a hairline gap opens on the cheek
     return (sg * 0.0032 * c, 0.0016 * c, 0.0008 * c) if c > 1e-3 else None
 def mouthRound(p, s):
     d, lower, w, fr = mouth_terms(p, s)
-    c = math.exp(-((p.x / (XC * 1.15)) ** 2 + (d / 0.013) ** 2)) * fr
+    c = math.exp(-((p.x / (XC * 1.15)) ** 2 + (d / 0.013) ** 2)) * fr * (1 - ss(XC * 1.3, XC * 1.8, abs(p.x)))
     return (-p.x * 0.24 * c, -0.0030 * c * max(0, 1 - (p.x / XC) ** 2), -a.get("round_drop", 0.0025) * w) if c > 1e-3 else None
 def mouthPress(p, s):
     d, lower, w, fr = mouth_terms(p, s)
