@@ -535,12 +535,13 @@ function prepModel(gltf, key) {
       if (m.morphTargetDictionary) { morphMeshes.push(m); m.morphTargetInfluences.fill(0); }
       if (mname === 'W_meshy') {   // AI-generated bust (frozen test): keep its own textures; soft fade over the cut-off bottom edge
         m.material.metalness = 0; m.material.metalnessMap = null; m.material.roughness = 1; m.material.envMapIntensity = .8; m.castShadow = m.receiveShadow = true;
-        if (key !== 'dale6') continue;   // only the short Dale bust needs its bottom edge hidden
+        const VEIL_Y = { dale6: 1.385, grace_m2: 1.142, carol_m: 1.072 }[key], VEIL_RAMP = key === 'dale6' ? .55 : .3;   // grace: a short fade just above the cut (Frank)   // height of the soft fade that hides where the model is cut off
+        if (VEIL_Y === undefined) continue;
         const cv = document.createElement('canvas'); cv.width = 4; cv.height = 128; const g = cv.getContext('2d'); const lg = g.createLinearGradient(0, 0, 0, 128);
-        lg.addColorStop(0, 'rgba(239,241,244,0)'); lg.addColorStop(.55, 'rgba(239,241,244,1)'); lg.addColorStop(.78, 'rgba(239,241,244,1)'); lg.addColorStop(1, 'rgba(239,241,244,0)'); g.fillStyle = lg; g.fillRect(0, 0, 4, 128);
+        lg.addColorStop(0, 'rgba(239,241,244,0)'); lg.addColorStop(VEIL_RAMP, 'rgba(239,241,244,1)'); lg.addColorStop(.78, 'rgba(239,241,244,1)'); lg.addColorStop(1, 'rgba(239,241,244,0)'); g.fillStyle = lg; g.fillRect(0, 0, 4, 128);
         const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
         const veil = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false }));
-        veil.position.set(0, 1.385, .25); veil.renderOrder = 9; gltf.scene.add(veil);
+        veil.position.set(0, VEIL_Y, .25); veil.renderOrder = 9; gltf.scene.add(veil);
         continue;
       }
       m.material.roughness = Math.max(.5, m.material.roughness ?? .6); m.material.metalness = 0;
@@ -632,8 +633,10 @@ const CHAR_OF = { controller: 'nina2', cfo: 'paul3', owner: 'dale3', staff: 'jes
 // test of the new cast: ?new=1 plays the owner with M3 (Blender Studio Snow based, in a suit); without it the page is unchanged
 const NEW_CAST = new URLSearchParams(location.search).get('new') === '1';
 if (NEW_CAST) CHAR_OF.owner = 'm3';
-const WHO = new URLSearchParams(location.search).get('who') || 'dale', TEST_ROLE = LOOK === 'meshy' && WHO === 'grace' ? 'controller' : 'owner';   // ?look=meshy&who=grace: the AI-generated Grace plays the controller
-if (LOOK) CHAR_OF[TEST_ROLE] = LOOK === 'meshy' ? (WHO === 'grace' ? 'grace_m2' : 'dale6') : 'dale5';   // ?look=meshy: frozen test of the AI-generated Dale bust (no mouth or blink yet)   // soft-look test: Dale only (Frank, 2026-12-15), lapel tips lowered and tie knot narrowed
+const WHO = new URLSearchParams(location.search).get('who') || 'dale';
+const MESHY = { dale: ['owner', 'dale6'], grace: ['controller', 'grace_m2'], henry: ['cfo', 'henry_m'], carol: ['committee', 'carol_m'] }[WHO] || ['owner', 'dale6'];   // ?look=meshy&who=...: AI-generated test characters and the role each one plays
+const TEST_ROLE = LOOK === 'meshy' ? MESHY[0] : 'owner';
+if (LOOK) CHAR_OF[TEST_ROLE] = LOOK === 'meshy' ? MESHY[1] : 'dale5';   // soft-look test: Dale only (Frank, 2026-12-15), lapel tips lowered and tie knot narrowed
 const FIRST = CHAR_OF[TEST_ROLE];
 const MODELS = {}, LOADING = {};
 function loadChar(key, onProgress) {
@@ -928,8 +931,9 @@ function step(now, dt) {
   updateMouth(lipClock(), dt);
   if (now > nextBlink && blinkStart < 0) blinkStart = now;
   if (blinkStart >= 0) {
-    const t = (now - blinkStart) / 200;
-    face.blink = t < 1 ? Math.pow(Math.sin(Math.PI * t), 0.8) : 0;
+    const softBlink = morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined);   // AI-generated models: a slower, eased blink (quick close, gentler opening, lids not pressed fully shut), which reads softer on their detailed eyes (Frank)
+    const t = (now - blinkStart) / (softBlink ? 360 : 200), sm = x => x * x * (3 - 2 * x);
+    face.blink = t >= 1 ? 0 : softBlink ? 0.93 * (t < 0.36 ? sm(t / 0.36) : 1 - sm((t - 0.36) / 0.64)) : Math.pow(Math.sin(Math.PI * t), 0.8);
     if (t >= 1) { blinkStart = -1; nextBlink = now + 2200 + Math.random() * 3800; }
   }
   // subtle idle life: slow breathing and a gentle weight shift (kept tiny on purpose)

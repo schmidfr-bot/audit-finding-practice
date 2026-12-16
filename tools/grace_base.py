@@ -27,6 +27,9 @@ for im in bpy.data.images:
     if im.size[0]: pad(im)
 x0, x1, z0, z1, ymax = a['face']
 face = (co[:, 0] > x0) & (co[:, 0] < x1) & (co[:, 2] > z0) & (co[:, 2] < z1) & (co[:, 1] < ymax)
+hi = None
+if a.get('bake', 0):
+    hi = o.copy(); hi.data = me.copy(); hi.name = 'HI'; bpy.context.collection.objects.link(hi)
 # weld the vertices that the file duplicates along texture seams; otherwise decimation tears the surface open there and dark cracks show on the skin
 import bmesh
 bm = bmesh.new(); bm.from_mesh(me); n0 = len(bm.verts); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=a.get('weld', 2e-6)); print('welded', n0, '->', len(bm.verts)); bm.to_mesh(me); bm.free(); me.update()
@@ -39,6 +42,41 @@ bpy.ops.object.modifier_apply(modifier='dec')
 me = o.data; n = len(me.vertices); co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(n, 3)
 face = (co[:, 0] > x0) & (co[:, 0] < x1) & (co[:, 2] > z0) & (co[:, 2] < z1) & (co[:, 1] < ymax)
 print('tris', len(me.polygons), 'verts', n, 'face verts', int(face.sum()))
+if hi is not None:
+    # Decimation shifts the texture coordinates (thin patterns such as pinstripes break up), so give the small model fresh
+    # coordinates and bake colour, roughness and surface detail onto it from the untouched detailed model.
+    import time; t0 = time.time()
+    for ob in bpy.data.objects: ob.select_set(False)
+    o.select_set(True); bpy.context.view_layer.objects.active = o
+    old_uv = me.uv_layers[0].name; nu = me.uv_layers.new(name='bakeUV'); me.uv_layers.active = nu; nu.active_render = True
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.002, area_weight=0.0); bpy.ops.object.mode_set(mode='OBJECT')
+    if a.get('face_tex', 1) != 1:
+        pass
+    print('unwrapped %.0fs' % (time.time() - t0))
+    mat_hi = me.materials[0]; mat = mat_hi.copy(); me.materials[0] = mat; nt = mat.node_tree
+    S = a.get('bake_size', 4096); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 1; sc.cycles.device = 'CPU'
+    sc.render.bake.margin = 12; sc.render.bake.use_selected_to_active = True; sc.render.bake.cage_extrusion = a.get('cage', 0.002); sc.render.bake.max_ray_distance = a.get('ray', 0.006)
+    hi.select_set(True); o.select_set(True); bpy.context.view_layer.objects.active = o
+    out = {}
+    for nm, typ, kw, cs in (('bake_col', 'DIFFUSE', dict(pass_filter={'COLOR'}), 'sRGB'), ('bake_rough', 'ROUGHNESS', {}, 'Non-Color'), ('bake_nrm', 'NORMAL', {}, 'Non-Color')):
+        im = bpy.data.images.new(nm, S, S, alpha=False); im.colorspace_settings.name = cs
+        nd = nt.nodes.new('ShaderNodeTexImage'); nd.image = im; nt.nodes.active = nd; nd.select = True
+        bpy.ops.object.bake(type=typ, **kw); out[nm] = nd; print('baked', nm, '%.0fs' % (time.time() - t0))
+    b = [n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'][0]
+    for sock in ('Base Color', 'Roughness', 'Metallic', 'Normal'):
+        for l in list(b.inputs[sock].links): nt.links.remove(l)
+    b.inputs['Metallic'].default_value = 0
+    nt.links.new(out['bake_col'].outputs['Color'], b.inputs['Base Color'])
+    sep = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(out['bake_rough'].outputs['Color'], sep.inputs[0]); nt.links.new(sep.outputs[1], b.inputs['Roughness'])
+    nm_ = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(out['bake_nrm'].outputs['Color'], nm_.inputs['Color']); nt.links.new(nm_.outputs['Normal'], b.inputs['Normal'])
+    keep = {n.name for n in out.values()} | {b.name, sep.name, nm_.name} | {n.name for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'}
+    for n in list(nt.nodes):
+        if n.name not in keep: nt.nodes.remove(n)
+    me.uv_layers.remove(me.uv_layers[old_uv])
+    bpy.data.objects.remove(hi); bpy.data.materials.remove(mat_hi)
+    for im in list(bpy.data.images):
+        if im.users == 0: bpy.data.images.remove(im)
 for im in bpy.data.images:
     if im.size[0] > a.get('tex', 2048): im.scale(a.get('tex', 2048), a.get('tex', 2048))
     if im.size[0]: im.pack()

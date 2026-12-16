@@ -78,6 +78,7 @@ if a.get('iris_scale', 0):
         px[tex[ch, 0], tex[ch, 1], :3] = col[i1[ch]]
     img.pixels.foreach_set(px.ravel()); img.pack()
 bm = bmesh.new(); bm.from_mesh(me); uvl = bm.loops.layers.uv.active
+inn = bm.verts.layers.float.new('inner'); fth = bm.verts.layers.float.new('feather')                       # how much the lip edge darkens toward the mouth inside (soft edge when the mouth opens)
 side = bm.verts.layers.int.new('side')                              # 1 upper rim, 2 lower rim
 for v in bm.verts: v.co.z -= g(v.co.x)
 faces = [f for f in bm.faces if abs((c := f.calc_center_median()).x) < XC * 1.25 and abs(c.z - ZC) < 0.008 and c.y < YM + 0.022]
@@ -90,12 +91,14 @@ bm.verts.ensure_lookup_table(); bm.edges.ensure_lookup_table()
 rim = [e for e in bm.edges if e.is_boundary and all(abs(v.co.z - ZC) < 1e-5 and abs(v.co.x) < SPLIT + 1e-6 and v.co.y < YM + 0.022 for v in e.verts)]
 up = [e for e in rim if e.link_faces[0].calc_center_median().z > ZC]; lo = [e for e in rim if e not in up]
 print('rim upper', len(up), 'lower', len(lo))
-for edges, tag, dz in ((up, 1, 0.0012), (lo, 2, -0.0012)):
+RDZ = a.get('rim_dz', 0.0012)
+for edges, tag, dz in ((up, 1, RDZ), (lo, 2, -RDZ)):
     for e in edges:
-        for v in e.verts: v[side] = tag
+        for v in e.verts: v[side] = tag; v[fth] = a.get('feather', 0) * max(0.0, 1 - (abs(v.co.x) / SPLIT) ** 2) ** 0.5
     ex = bmesh.ops.extrude_edge_only(bm, edges=edges)
     for v in [x for x in ex['geom'] if isinstance(x, bmesh.types.BMVert)]:
-        k = 1 - (abs(v.co.x) / SPLIT) ** 2; v.co.y += a.get('lip_depth', 0.006) * max(k, 0.05); v.co.z += dz * k; v[side] = tag
+        k = 1 - (abs(v.co.x) / SPLIT) ** 2; v.co.y += a.get('lip_depth', 0.006) * max(k, 0.05); v.co.z += dz * k; v[side] = tag; v[fth] = a.get('feather_in', 0) * max(k, 0.0) ** 0.5; v[inn] = max(k, 0.0)
+if a.get('rim_split', 0): bmesh.ops.split_edges(bm, edges=[e for e in up + lo if e.is_valid])   # own vertices for the inner edge, so the lip front keeps its shading right up to the opening (shared normals drew a dark dotted line there)
 for v in bm.verts: v.co.z += g(v.co.x)
 bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if any(v[side] for v in f.verts)])
 # face part: mouth and chin, and the two eye openings (not the glasses in front of them)
@@ -123,14 +126,23 @@ me.normals_split_custom_set_from_vertices(nrm)
 bpy.context.view_layer.objects.active = o; o.select_set(True)
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_mode(type='FACE'); bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT')
 fo = [x for x in bpy.context.selected_objects if x != o][0]; fo.name = 'X_MeshyFace'; fm = fo.data
+if a.get('feather', 0) or a.get('feather_in', 0):
+    fa = fm.attributes['feather']; fv = np.empty(len(fm.vertices), 'f'); fa.data.foreach_get('value', fv)
+    dk = np.array(a.get('feather_col', (0.30, 0.14, 0.14)), 'f')
+    col = np.ones((len(fm.vertices), 4), 'f'); col[:, :3] = 1 - fv[:, None] * (1 - dk)
+    ca = fm.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set('color', col.ravel()); fm.color_attributes.active_color = ca; fm.color_attributes.render_color_index = 0
+    print('feather verts', int((fv > 0).sum()))
 print('face verts', len(fm.vertices), 'body verts', len(me.vertices))
 sd = fm.attributes['side'].data
 P = [v.co.copy() for v in fm.vertices]; S = [sd[i].value for i in range(len(P))]
 fo.shape_key_add(name='Basis')
+INN = [x.value for x in fm.attributes['inner'].data]; ROLL = a.get('rim_roll', 0)
 def key(name, fn):
     kb = fo.shape_key_add(name=name); kb.value = 0
     for i, p in enumerate(P):
         d = fn(p, S[i])
+        # as the jaw opens, the hidden inner edge of each lip turns toward the opening, so a soft band (lip colour fading to dark) shows instead of a hard edge
+        if name == 'jawOpen' and ROLL and INN[i] > 0: d = d or (0, 0, 0); d = (d[0], d[1], d[2] + (-1 if S[i] == 1 else 1) * ROLL * JAW * INN[i])
         if d: kb.data[i].co = p + Vector(d)
 def mouth_terms(p, s):
     d = (p.z - g(p.x)) - ZC                                           # height above the lip line
@@ -156,11 +168,11 @@ def jawOpen(p, s):
     return (dx, dy, dz) if (abs(dz) > 1e-6 or c > 1e-3) else None
 def mouthWide(p, s):
     d, lower, w, fr = mouth_terms(p, s); sg = 1 if p.x > 0 else -1
-    c = math.exp(-(((p.x - sg * XC) / 0.013) ** 2 + ((p.z - (ZC + CURV)) / 0.011) ** 2)) * fr
+    c = math.exp(-(((p.x - sg * XC) / 0.013) ** 2 + ((p.z - (ZC + CURV)) / 0.011) ** 2)) * fr * (1 - ss(XC * 1.3, XC * 1.8, abs(p.x)))   # zero at the edge of the face part, or a hairline gap opens on the cheek
     return (sg * 0.0032 * c, 0.0016 * c, 0.0008 * c) if c > 1e-3 else None
 def mouthRound(p, s):
     d, lower, w, fr = mouth_terms(p, s)
-    c = math.exp(-((p.x / (XC * 1.15)) ** 2 + (d / 0.013) ** 2)) * fr
+    c = math.exp(-((p.x / (XC * 1.15)) ** 2 + (d / 0.013) ** 2)) * fr * (1 - ss(XC * 1.3, XC * 1.8, abs(p.x)))
     return (-p.x * 0.24 * c, -0.0030 * c * max(0, 1 - (p.x / XC) ** 2), -a.get("round_drop", 0.0025) * w) if c > 1e-3 else None
 def mouthPress(p, s):
     d, lower, w, fr = mouth_terms(p, s)
@@ -250,7 +262,7 @@ for j in range(NV + 1):
     for i in range(NU + 1):
         th = math.pi * i / NU; ph = math.pi * (j / NV - 0.5)          # half ellipsoid opening toward the lips
         x = XC * 0.80 * math.cos(th) * math.cos(ph)                     # the opening follows the curve of the face, so it never pokes through the skin
-        V.append((x, YM + 0.0065 + FCURV * (x / XC) ** 2 + 0.014 * math.sin(th) * math.cos(ph), ZC + g(x) - 0.0015 + 0.0065 * math.sin(ph)))
+        V.append((x, YM + a.get('cav_y', 0.0065) + FCURV * (x / XC) ** 2 + 0.014 * math.sin(th) * math.cos(ph), ZC + g(x) - 0.0015 + a.get('cav_h', 0.0065) * math.sin(ph)))
 for j in range(NV):
     for i in range(NU): q = j * (NU + 1) + i; F.append((q, q + 1, q + NU + 2, q + NU + 1))
 mi = add('X_MouthInside', V, F, mat('W_mouth', a.get('mouth_col', (0.10, 0.022, 0.025)), 0.9))
@@ -261,5 +273,5 @@ for i in range(NT + 1):
     V += [(x, y, T0 + g(x) + a.get('teeth_arc', 0.0008) * (x / TW) ** 2), (x, y, T1 + g(x))]
 for i in range(NT): F.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
 if a.get('teeth', 1): add('X_TeethUpper', V, F, mat('W_teeth', a.get('teeth_col', (0.82, 0.80, 0.74)), 0.35))
-bpy.ops.export_scene.gltf(filepath=a['out'], export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=88, export_morph=True, export_morph_normal=False, export_extras=True)
+bpy.ops.export_scene.gltf(filepath=a['out'], export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=88, export_morph=True, export_morph_normal=False, export_vertex_color='ACTIVE' if (a.get('feather', 0) or a.get('feather_in', 0)) else 'NONE', export_extras=True)
 print('OK')
