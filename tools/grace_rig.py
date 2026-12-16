@@ -8,6 +8,28 @@ ZC, XC, CURV = a['lip_z'], a['lip_x'], a['lip_curve']          # lip line: z = Z
 YM = a['mouth_y']; SPLIT = XC * 0.93
 g = lambda x: CURV * min(abs(x) / XC, 1.4) ** 2
 ss = lambda e0, e1, x: (lambda t: t * t * (3 - 2 * t))(min(1.0, max(0.0, (x - e0) / (e1 - e0))))
+# optional: make the lip colour less red (blend the reddest texels around the mouth toward the surrounding skin tone)
+if a.get('lip_fade', 0):
+    img = [nd for nd in me.materials[0].node_tree.nodes if nd.type == 'BSDF_PRINCIPLED'][0].inputs['Base Color'].links[0].from_node.image
+    W, H = img.size; px = np.array(img.pixels[:], 'f').reshape(H, W, 4)
+    n = len(me.vertices); co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(n, 3)
+    me.calc_loop_triangles(); nt = len(me.loop_triangles)
+    tv = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('vertices', tv); tl = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('loops', tl)
+    uv = np.empty(len(me.loops) * 2, 'f'); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+    inb = (abs(co[:, 0]) < XC * 1.25) & (abs(co[:, 2] - ZC) < a.get('lip_fade_h', 0.013)) & (co[:, 1] < YM + 0.02)
+    sel = inb[tv].reshape(nt, 3).all(1); T = uv[tl].reshape(nt, 3, 2)[sel]
+    mask = np.zeros((H, W), bool); rng = np.random.default_rng(1)
+    for _ in range(60):
+        b = rng.dirichlet((1, 1, 1), len(T)); q = (T * b[:, :, None]).sum(1)
+        mask[np.clip((q[:, 1] * H).astype(int), 0, H - 1), np.clip((q[:, 0] * W).astype(int), 0, W - 1)] = True
+    from scipy import ndimage
+    mask = ndimage.binary_dilation(mask, iterations=2); c = px[mask][:, :3]; rg = c[:, 0] / np.maximum(c[:, 1], 1e-3)
+    lo, hi = np.percentile(rg, 30), np.percentile(rg, 92); skin = np.median(c[rg <= lo], 0)
+    w = np.clip((rg - lo) / max(hi - lo, 1e-3), 0, 1)[:, None] * a['lip_fade']
+    lum = c.mean(1, keepdims=True); tgt = skin * (lum / skin.mean()) ** 0.6
+    px[mask, :3] = c + (tgt - c) * w
+    img.pixels.foreach_set(px.ravel()); img.pack()
+    print('lip fade texels', int(mask.sum()), 'skin', skin, 'rg', lo, hi)
 bm = bmesh.new(); bm.from_mesh(me); uvl = bm.loops.layers.uv.active
 side = bm.verts.layers.int.new('side')                              # 1 upper rim, 2 lower rim
 for v in bm.verts: v.co.z -= g(v.co.x)
