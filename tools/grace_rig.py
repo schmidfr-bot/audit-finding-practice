@@ -235,6 +235,7 @@ if RN:
     for i in near:
         if inn_d[i].value > 0 or me.attributes['band'].data[i].value: continue
         s = sd_d[i].value; sg = 1 if s == 1 else -1 if s == 2 else (1 if dd[i] >= 0 else -1)
+        if a.get('rim_nrm_side', 0) and sg != a['rim_nrm_side']: continue
         w = 1 - abs(dd[i]) / RN
         if w <= 0: continue
         _, j = kd[sg].query((me.vertices[i].co.x, sg * RN * 1.6)); tn = nrm[ref[sg][j]]
