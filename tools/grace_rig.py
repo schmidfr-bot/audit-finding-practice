@@ -30,6 +30,53 @@ if a.get('lip_fade', 0):
     px[mask, :3] = c + (tgt - c) * w
     img.pixels.foreach_set(px.ravel()); img.pack()
     print('lip fade texels', int(mask.sum()), 'skin', skin, 'rg', lo, hi)
+# optional: whiter eye whites (push the light, colourless texels inside the eye openings toward white)
+if a.get('eye_white', 0):
+    img = [nd for nd in me.materials[0].node_tree.nodes if nd.type == 'BSDF_PRINCIPLED'][0].inputs['Base Color'].links[0].from_node.image
+    W, H = img.size; px = np.array(img.pixels[:], 'f').reshape(H, W, 4)
+    n = len(me.vertices); co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(n, 3)
+    me.calc_loop_triangles(); nt = len(me.loop_triangles)
+    tv = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('vertices', tv); tl = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('loops', tl)
+    uv = np.empty(len(me.loops) * 2, 'f'); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+    inb = (abs(abs(co[:, 0]) - a['eye_x']) < a['eye_hw'] + 0.002) & (abs(co[:, 2] - a['eye_z']) < 0.008) & (co[:, 1] > a['glasses_y']) & (co[:, 1] < a['glasses_y'] + 0.02)
+    sel = inb[tv].reshape(nt, 3).all(1); T = uv[tl].reshape(nt, 3, 2)[sel]
+    mask = np.zeros((H, W), bool); rng = np.random.default_rng(2)
+    for _ in range(60):
+        b = rng.dirichlet((1, 1, 1), len(T)); q = (T * b[:, :, None]).sum(1)
+        mask[np.clip((q[:, 1] * H).astype(int), 0, H - 1), np.clip((q[:, 0] * W).astype(int), 0, W - 1)] = True
+    c = px[mask][:, :3]; mx = c.max(1); sat = (mx - c.min(1)) / np.maximum(mx, 1e-3)
+    w = (np.clip((a.get('eye_sat', 0.30) - sat) / 0.12, 0, 1) * np.clip((mx - 0.45) / 0.15, 0, 1))[:, None] * a['eye_white']
+    px[mask, :3] = c + (np.array([0.97, 0.97, 0.96], 'f') - c) * w
+    img.pixels.foreach_set(px.ravel()); img.pack()
+    print('eye white texels', int(mask.sum()), 'changed', int((w > 0.05).sum()))
+# optional: smaller irises, so more eye white shows (radial remap of the painted eye texture around each iris centre)
+if a.get('iris_scale', 0):
+    from scipy.spatial import cKDTree
+    img = [nd for nd in me.materials[0].node_tree.nodes if nd.type == 'BSDF_PRINCIPLED'][0].inputs['Base Color'].links[0].from_node.image
+    W, H = img.size; px = np.array(img.pixels[:], 'f').reshape(H, W, 4); src = px.copy()
+    n = len(me.vertices); co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(n, 3)
+    me.calc_loop_triangles(); nt = len(me.loop_triangles)
+    tv = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('vertices', tv); tl = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('loops', tl)
+    uv = np.empty(len(me.loops) * 2, 'f'); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+    K = a['iris_scale']; rng = np.random.default_rng(3)
+    for sg in (-1, 1):
+        inb = (abs(co[:, 0] - sg * a['eye_x']) < a['eye_hw'] + 0.003) & (abs(co[:, 2] - a['eye_z']) < 0.009) & (co[:, 1] > a['glasses_y']) & (co[:, 1] < a['glasses_y'] + 0.02)
+        sel = inb[tv].reshape(nt, 3).all(1); T = uv[tl].reshape(nt, 3, 2)[sel]; P3 = co[tv].reshape(nt, 3, 3)[sel]
+        U, X = [], []
+        for _ in range(150):
+            b = rng.dirichlet((1, 1, 1), len(T)); U.append((T * b[:, :, None]).sum(1)); X.append((P3 * b[:, :, None]).sum(1)[:, [0, 2]])
+        U = np.concatenate(U); X = np.concatenate(X)
+        ti = np.clip((U[:, 1] * H).astype(int), 0, H - 1); tj = np.clip((U[:, 0] * W).astype(int), 0, W - 1); col = src[ti, tj, :3]
+        dark = col.max(1) < a.get('iris_dark', 0.42); cen = np.median(X[dark], 0); cen[1] = a.get('iris_z', cen[1]); rr = np.linalg.norm(X[dark] - cen, axis=1); Ri = a.get('iris_r', float(np.percentile(rr, 90)))
+        print('iris', sg, cen, 'radius', Ri)
+        tex = np.unique(np.stack([ti, tj], 1), axis=0)                               # texels of this eye
+        kd_uv = cKDTree(np.stack([ti, tj], 1)); _, i0 = kd_uv.query(tex); p = X[i0]   # 3D position of each texel
+        d = p - cen; r = np.linalg.norm(d, axis=1); R1, R2 = K * Ri, Ri * a.get('iris_out', 1.5)
+        rs = np.where(r < R1, r / K, np.where(r < R2, Ri + (r - R1) * (R2 - Ri) / (R2 - R1), r))
+        q = cen + d * (rs / np.maximum(r, 1e-6))[:, None]
+        kd_x = cKDTree(X); _, i1 = kd_x.query(q); ch = r < R2
+        px[tex[ch, 0], tex[ch, 1], :3] = col[i1[ch]]
+    img.pixels.foreach_set(px.ravel()); img.pack()
 bm = bmesh.new(); bm.from_mesh(me); uvl = bm.loops.layers.uv.active
 side = bm.verts.layers.int.new('side')                              # 1 upper rim, 2 lower rim
 for v in bm.verts: v.co.z -= g(v.co.x)
