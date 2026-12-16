@@ -8,6 +8,48 @@ ZC, XC, CURV = a['lip_z'], a['lip_x'], a['lip_curve']          # lip line: z = Z
 YM = a['mouth_y']; SPLIT = XC * 0.93
 g = lambda x: CURV * min(abs(x) / XC, 1.4) ** 2
 ss = lambda e0, e1, x: (lambda t: t * t * (3 - 2 * t))(min(1.0, max(0.0, (x - e0) / (e1 - e0))))
+# optional: soften a ridge that the model has along a line (e.g. the raised edge of a beard, which catches the light like a scar):
+# relax the surface near the line, flatten the surface-detail map there and blur the colour a little
+if a.get('soften'):
+    from scipy import ndimage
+    SO = a['soften']; R = SO.get('r', 0.007)
+    n = len(me.vertices); co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(n, 3)
+    wv = np.zeros(n, 'f'); P2 = np.stack([-np.abs(co[:, 0]) if SO.get('mirror', 1) else co[:, 0], co[:, 2]], 1)
+    for line in SO['lines']:
+        L = np.array(line, 'f')
+        for A, B in zip(L[:-1], L[1:]):
+            d = B - A; t = np.clip(((P2 - A) @ d) / (d @ d), 0, 1); dist = np.linalg.norm(P2 - (A + t[:, None] * d), axis=1)
+            u = np.clip((R - dist) / (R * 0.5), 0, 1); wv = np.maximum(wv, u * u * (3 - 2 * u))
+    wv[co[:, 1] > SO.get('ymax', 0.03)] = 0
+    ne = len(me.edges); ed = np.empty(ne * 2, 'i'); me.edges.foreach_get('vertices', ed); ed = ed.reshape(ne, 2)
+    ed = ed[wv[ed].max(1) > 0]
+    deg = np.bincount(ed.ravel(), minlength=n).astype('f'); deg[deg == 0] = 1
+    for _ in range(SO.get('iters', 30)):
+        acc = np.zeros((n, 3), 'f'); np.add.at(acc, ed[:, 0], co[ed[:, 1]]); np.add.at(acc, ed[:, 1], co[ed[:, 0]])
+        co += (acc / deg[:, None] - co) * (wv[:, None] * 0.5)
+    me.vertices.foreach_set('co', co.ravel()); me.update()
+    me.calc_loop_triangles(); nt = len(me.loop_triangles)
+    tv = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('vertices', tv); tl = np.empty(nt * 3, 'i'); me.loop_triangles.foreach_get('loops', tl)
+    uv = np.empty(len(me.loops) * 2, 'f'); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+    tw = wv[tv].reshape(nt, 3); sel = tw.max(1) > 0; T = uv[tl].reshape(nt, 3, 2)[sel]; TW = tw[sel]
+    bs = [nd for nd in me.materials[0].node_tree.nodes if nd.type == 'BSDF_PRINCIPLED'][0]
+    def texmask(W, H):
+        m = np.zeros((H, W), 'f'); rng = np.random.default_rng(2)
+        for _ in range(80):
+            b = rng.dirichlet((1, 1, 1), len(T)).astype('f'); q = (T * b[:, :, None]).sum(1); v = (TW * b).sum(1)
+            iy = np.clip((q[:, 1] * H).astype(int), 0, H - 1); ix = np.clip((q[:, 0] * W).astype(int), 0, W - 1); np.maximum.at(m, (iy, ix), v)
+        return ndimage.grey_dilation(m, size=3)
+    lk = bs.inputs['Normal'].links
+    if lk and lk[0].from_node.type == 'NORMAL_MAP' and lk[0].from_node.inputs['Color'].links:
+        im = lk[0].from_node.inputs['Color'].links[0].from_node.image; W, H = im.size
+        px = np.empty(W * H * 4, 'f'); im.pixels.foreach_get(px); px = px.reshape(H, W, 4); m = texmask(W, H)[:, :, None] * SO.get('flat', 0.9)
+        px[:, :, :3] += (np.array((0.5, 0.5, 1.0), 'f') - px[:, :, :3]) * m; im.pixels.foreach_set(px.ravel()); im.pack()
+    im = bs.inputs['Base Color'].links[0].from_node.image; W, H = im.size
+    px = np.empty(W * H * 4, 'f'); im.pixels.foreach_get(px); px = px.reshape(H, W, 4); m = texmask(W, H)[:, :, None] * SO.get('blur_k', 0.85)
+    M = (m[:, :, 0] > 0).astype('f'); den = np.maximum(ndimage.gaussian_filter(M, SO.get('blur', 7)), 1e-4)   # blur only among the texels of the band itself, so nothing bleeds in from neighbouring texture islands
+    bl = np.stack([ndimage.gaussian_filter(px[:, :, c] * M, SO.get('blur', 7)) / den for c in range(3)], 2)
+    px[:, :, :3] += (bl - px[:, :, :3]) * m; im.pixels.foreach_set(px.ravel()); im.pack()
+    print('soften verts', int((wv > 0).sum()), 'tris', int(sel.sum()))
 # optional: make the lip colour less red (blend the reddest texels around the mouth toward the surrounding skin tone)
 if a.get('lip_fade', 0):
     img = [nd for nd in me.materials[0].node_tree.nodes if nd.type == 'BSDF_PRINCIPLED'][0].inputs['Base Color'].links[0].from_node.image
