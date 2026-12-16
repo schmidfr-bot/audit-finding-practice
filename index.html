@@ -651,7 +651,7 @@ rig.position.copy(neckPivot);
 resize();
 
 // ---------- face controls ----------
-const face = { jawOpen: 0, mouthWide: 0, mouthRound: 0, mouthPress: 0, mouthFV: 0, blink: 0, breath: 0 };   // breath: chest shape key on models that have one
+const face = { jawOpen: 0, mouthWide: 0, mouthRound: 0, mouthPress: 0, mouthFV: 0, blink: 0, breath: 0, headNod: 0, headTurn: 0, headTilt: 0 };   // breath: chest shape key on models that have one
 const BASE_MORPH = { relax: 0.55 };   // resting expression on models that have these keys (new cast: half-relaxed lids)
 function applyFace() {
   for (const m of morphMeshes) {
@@ -903,8 +903,14 @@ function idleLife(now, dt, tb) {
   const listenNod = !attendeeTalking && !!conv && speaker !== 'coach' ? 0.005 * Math.sin(tb * 2 * Math.PI / 2.8) * Math.min(1, userLevel * 4) : 0;
   nod += ((attendeeTalking ? talkLevel * 0.01 : 0) + listenNod - nod) * (1 - Math.exp(-dt * 4));
   const k = REDUCED ? 0 : 1;
-  rig.rotation.x += k * nod;
-  rig.rotation.y += k * (gaze.x * 0.04);
+  if (morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined)) {   // models with head shape keys: the head moves on the neck, the body stays put
+    face.headNod = k * (nod * 34 + 0.18 * Math.sin(tb * 2 * Math.PI / 7.3));
+    face.headTurn = k * (gaze.x * 1.5 + 0.10 * Math.sin(tb * 2 * Math.PI / 13.1 + 1));   // hardly any turning (Frank): about half a degree
+    face.headTilt = k * 0.25 * Math.sin(tb * 2 * Math.PI / 9.7 + 2);
+  } else {
+    rig.rotation.x += k * nod;
+    rig.rotation.y += k * (gaze.x * 0.04);
+  }
   rig.updateMatrixWorld(true);
   if (P) for (const ir of P.irises) ir.m.material.uniforms.uIrisC.value.copy(ir.local).applyMatrix4(ir.m.matrixWorld);
 }

@@ -190,6 +190,22 @@ if a.get('breath', 1):
         neck = 1 - ss(1.47, 1.53, p.z); wz = math.exp(-((p.z - 1.38) / 0.10) ** 2) * neck
         front = ss(0.0, 0.05, ty - p.y)
         kb.data[i].co = p + Vector((p.x * 0.012 * wz * B, -0.0040 * wz * front * B, 0.0028 * ss(1.15, 1.42, p.z) * neck * B))
+# small head moves as shape keys (no skeleton): nod 5 deg (chin down), turn 6 deg, tilt 4 deg at influence 1, blended in over the neck
+NPY = float(np.mean([v.co.y for v in me.vertices if 1.49 < v.co.z < 1.51 and abs(v.co.x) < 0.03]))
+def head_keys(ob, pts):
+    if not ob.data.shape_keys: ob.shape_key_add(name='Basis')
+    for nm, ax, deg in (('headNod', 0, 5), ('headTurn', 2, 6), ('headTilt', 1, 4)):
+        kb = ob.shape_key_add(name=nm); kb.value = 0; c, s_ = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        for i, p in enumerate(pts):
+            w = ss(1.47, 1.545, p.z)
+            if w <= 0: continue
+            x, y, z = p.x, p.y - NPY, p.z - 1.50
+            if ax == 0: q = (x, y * c - z * s_, y * s_ + z * c)
+            elif ax == 2: q = (x * c - y * s_, x * s_ + y * c, z)
+            else: q = (x * c + z * s_, y, -x * s_ + z * c)
+            kb.data[i].co = Vector((p.x + w * (q[0] - x), p.y + w * (q[1] - y), p.z + w * (q[2] - z)))
+if a.get('head', 1):
+    head_keys(fo, P); head_keys(o, [v.co.copy() for v in me.vertices])
 # inside of the mouth and upper teeth (hidden behind the lips until the jaw opens)
 def mat(name, col, rough):
     m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough; return m
@@ -206,7 +222,8 @@ for j in range(NV + 1):
         V.append((x, YM + 0.0065 + FCURV * (x / XC) ** 2 + 0.014 * math.sin(th) * math.cos(ph), ZC + g(x) - 0.0015 + 0.0065 * math.sin(ph)))
 for j in range(NV):
     for i in range(NU): q = j * (NU + 1) + i; F.append((q, q + 1, q + NU + 2, q + NU + 1))
-add('X_MouthInside', V, F, mat('W_mouth', a.get('mouth_col', (0.10, 0.022, 0.025)), 0.9))
+mi = add('X_MouthInside', V, F, mat('W_mouth', a.get('mouth_col', (0.10, 0.022, 0.025)), 0.9))
+if a.get('head', 1): head_keys(mi, [Vector(v) for v in V])
 V, F = [], []; NT = 14; TW = a.get('teeth_w', XC * 0.62); T0, T1 = ZC - a.get('teeth_show', 0.0032), ZC + 0.006
 for i in range(NT + 1):
     x = -TW + 2 * TW * i / NT; y = YM + a.get('teeth_back', 0.0055) + FCURV * (x / XC) ** 2
