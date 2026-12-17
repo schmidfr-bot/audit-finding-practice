@@ -182,7 +182,9 @@ button.alt[aria-pressed="true"]{background:var(--sky)}
 const [{ THREE, GLTFLoader, Conversation }, { MeshoptDecoder }] = await Promise.all([import('./vendor.js'), import('./meshopt_decoder.mjs')]);
 // ?look=meshy uses a copy of the agent recast for the new characters (the staff accountant is a man, older voice for the chair)
 const MESHY_CAST = new URLSearchParams(location.search).get('look') === 'meshy';
-const AGENT_ID = MESHY_CAST ? 'agent_1501m9yeggvke9ssabp83dypdrh4' : 'agent_2901m9nz1nk2ewg9gj345d47s6cn';
+// ?fast=1 (test, Frank 2026-12-16): an agent copy that answers sooner (turn eagerness "eager") plus a livelier mouth and small nods on stressed words
+const FAST = new URLSearchParams(location.search).get('fast') === '1';
+const AGENT_ID = MESHY_CAST ? (FAST ? 'agent_0301ma0w6x7vef2v3fx8zrpq3adh' : 'agent_1501m9yeggvke9ssabp83dypdrh4') : 'agent_2901m9nz1nk2ewg9gj345d47s6cn';
 const $ = id => document.getElementById(id);
 const panel = $('panel'), statusEl = $('status'), goBtn = $('go'), cap = $('cap'), bubble = $('bubble');
 
@@ -888,6 +890,7 @@ function updateMouth(tClock, dt) {
   for (const k of KEYS) {
     const cur = face[k], tgt = mtarget[k];
     let rate = tgt > cur ? 16 : 11;               // quicker attack so short sounds reach their full shape
+    if (FAST) rate *= 1.6;                         // test: snappier mouth
     if ((k === 'mouthPress' || k === 'mouthFV') && tgt > cur) rate = 28;
     if (k === 'jawOpen' && (mtarget.mouthPress > 0.5 || mtarget.mouthFV > 0.5)) rate = 24;
     if (e && e.v === 'rest' && tgt < cur) rate = 16;   // settle into pauses promptly
@@ -898,7 +901,7 @@ function updateMouth(tClock, dt) {
 // ---------- idle life: gentle eye glances, brow lifts, small nods (kept small and slow on purpose) ----------
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gaze = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };     // eye angles in radians
-let brow = 0, browT = 0, nod = 0, talkLevel = 0, userLevel = 0;
+let kick = 0, kLevel = 0, brow = 0, browT = 0, nod = 0, talkLevel = 0, userLevel = 0;
 let smileFor = null, smileStart = -1, smileV = 0;
 const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t = new THREE.Matrix4(), _e = new THREE.Euler();
 function readUserLevel() { if (conv) { try { return conv.getInputVolume(); } catch (e) {} } return 0; }
@@ -929,7 +932,8 @@ function idleLife(now, dt, tb) {
   }
   // head: small nods on emphasis, slow nods while the learner talks
   const listenNod = !attendeeTalking && !!conv && speaker !== 'coach' ? 0.005 * Math.sin(tb * 2 * Math.PI / 2.8) * Math.min(1, userLevel * 4) : 0;
-  nod += ((attendeeTalking ? talkLevel * 0.01 : 0) + listenNod - nod) * (1 - Math.exp(-dt * 4));
+  if (FAST) { kick *= Math.exp(-dt * 5); kLevel += ((attendeeTalking ? level : 0) - kLevel) * (1 - Math.exp(-dt * 4)); if (attendeeTalking && level - kLevel > 0.22 && kick < 0.15) kick = 1; }   // test: a small nod on each stressed word
+  nod += ((attendeeTalking ? talkLevel * 0.01 + kick * 0.009 : 0) + listenNod - nod) * (1 - Math.exp(-dt * (FAST ? 7 : 4)));
   const k = REDUCED ? 0 : 1;
   if (morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined)) {   // models with head shape keys: the head moves on the neck, the body stays put
     face.headNod = k * (nod * 34 + 0.18 * Math.sin(tb * 2 * Math.PI / 7.3));
