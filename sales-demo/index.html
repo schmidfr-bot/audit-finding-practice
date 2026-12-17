@@ -1319,8 +1319,10 @@ function endIntroSkip() { skipBtn.hidden = true; }
 // "Skip briefing": while the coach introduces a customer, mute the rest of that briefing (the product card is already up).
 // The sound comes back when the coach finishes or the learner starts talking.
 const briefBtn = document.getElementById('skipBrief');
-let briefMuted = false;
-function showBriefSkip() { if (conv || live) briefBtn.hidden = false; }
+let briefMuted = false, briefStopAt = 0;
+// the voice pauses between sentences and around tool calls, so only end the skip after 2 s of real quiet
+setInterval(() => { if ((!briefBtn.hidden || briefMuted) && briefStopAt && performance.now() - briefStopAt > 2000) endBriefSkip(); }, 200);
+function showBriefSkip() { if (conv || live) { briefBtn.hidden = false; briefStopAt = speaking ? 0 : performance.now() + 4000; } }
 function endBriefSkip() { briefBtn.hidden = true; if (briefMuted) { briefMuted = false; try { conv && conv.setVolume({ volume: 1 }); } catch (e) {} } }
 briefBtn.addEventListener('click', () => { if (!conv) return; briefMuted = true; briefBtn.hidden = true; try { conv.setVolume({ volume: 0 }); } catch (e) {} showTitle(false); if (sheetFor) showSheet(true); endIntroSkip(); showCue(); });
 skipBtn.addEventListener('click', () => {
@@ -1356,7 +1358,7 @@ goBtn.addEventListener('click', async () => {
       onConnect: () => { skipBtn.hidden = skip; skipBtn.disabled = skip; briefMuted = false; briefBtn.hidden = !skip; live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then greet the customer.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
       onDisconnect: () => { briefMuted = false; briefBtn.hidden = true; const again = restartSkip; restartSkip = false; if (again) setTimeout(() => { skipIntro = true; goBtn.click(); }, 0); skipBtn.hidden = false; skipBtn.disabled = false; review(false); score = null; conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); hideFeedback(); showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
       onError: (m) => { statusEl.textContent = 'Error: ' + (typeof m === 'string' ? m : 'connection problem'); },
-      onModeChange: ({ mode }) => { const was = speaking; speaking = mode === 'speaking'; if (!speaking) endBriefSkip(); if (RTC && speaking && !was) { rtcLip.active = 0; guessSpeaker(); } statusEl.textContent = speaking ? 'Speaking…' : 'Listening…'; },
+      onModeChange: ({ mode }) => { const was = speaking; speaking = mode === 'speaking'; briefStopAt = speaking ? 0 : performance.now(); if (RTC && speaking && !was) { rtcLip.active = 0; guessSpeaker(); } statusEl.textContent = speaking ? 'Speaking…' : 'Listening…'; },
       onAudioAlignmentPlayback: ({ alignment }) => {
         if (alignment?.chars?.length) speakerFromAudio(alignment.chars);
         if (alignment?.chars?.length && speaker !== 'coach') addAlignment(alignment.chars, alignment.char_start_times_ms, alignment.char_durations_ms, performance.now());
