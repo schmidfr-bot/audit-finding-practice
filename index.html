@@ -933,17 +933,17 @@ function idleLife(now, dt, tb) {
   // head: small nods on emphasis, slow nods while the learner talks
   const listenNod = !attendeeTalking && !!conv && speaker !== 'coach' ? 0.005 * Math.sin(tb * 2 * Math.PI / 2.8) * Math.min(1, userLevel * 4) : 0;
   if (FAST) { kick *= Math.exp(-dt * 5); kLevel += ((attendeeTalking ? level : 0) - kLevel) * (1 - Math.exp(-dt * 4)); if (attendeeTalking && level - kLevel > 0.22 && kick < 0.15) kick = 1; }   // test: a small nod on each stressed word
-  nod += ((attendeeTalking ? talkLevel * 0.01 + kick * 0.009 : 0) + listenNod - nod) * (1 - Math.exp(-dt * (FAST ? 7 : 4)));
+  nod += ((attendeeTalking ? talkLevel * 0.01 + kick * 0.02 : 0) + listenNod - nod) * (1 - Math.exp(-dt * (FAST ? 7 : 4)));
   const k = REDUCED ? 0 : 1;
   if (morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined)) {   // models with head shape keys: the head moves on the neck, the body stays put
-    face.headNod = k * (nod * 34 + 0.18 * Math.sin(tb * 2 * Math.PI / 7.3));
-    face.headTurn = k * (gaze.x * 1.5 + 0.10 * Math.sin(tb * 2 * Math.PI / 13.1 + 1));   // hardly any turning (Frank): about half a degree
+    face.headNod = k * (nod * 34 + sway * 0.18 * Math.sin(tb * 2 * Math.PI / 7.3));
+    face.headTurn = k * (gaze.x * 1.5 + sway * 0.10 * Math.sin(tb * 2 * Math.PI / 13.1 + 1));   // hardly any turning (Frank): about half a degree
     // warmth: a soft smile while waiting, a fuller one through the first words of a meeting, then a relaxed face; brows lift on emphasis
     if (shown !== smileFor) { smileFor = shown; smileStart = -1; }
     if (attendeeTalking && smileStart < 0) smileStart = now;
     smileV += ((smileStart < 0 ? 0.3 : now - smileStart < 2500 ? 0.8 : 0.08) - smileV) * (1 - Math.exp(-dt * 2.5));
     face.smile = smileV; face.browUp = brow;
-    face.headTilt = k * 0.38 * Math.sin(tb * 2 * Math.PI / 8.3 + 2);   // about 1.5 degrees each way, slow
+    face.headTilt = k * sway * 0.38 * Math.sin(tb * 2 * Math.PI / 8.3 + 2);   // about 1.5 degrees each way, slow
   } else {
     rig.rotation.x += k * nod;
     rig.rotation.y += k * (gaze.x * 0.04);
@@ -953,7 +953,7 @@ function idleLife(now, dt, tb) {
 }
 
 // ---------- animation loop ----------
-let last = performance.now(), speaking = false, manualClock = null;
+let last = performance.now(), speaking = false, manualClock = null, sway = 1;
 function lipClock() { return manualClock !== null ? manualClock : performance.now(); }
 function step(now, dt) {
   updateMouth(lipClock(), dt);
@@ -966,10 +966,12 @@ function step(now, dt) {
   }
   // subtle idle life: slow breathing and a gentle weight shift (kept tiny on purpose)
   const tb = lipClock() / 1000;
+  // ?fast=1 test (Frank): once the conversation starts, the slow sway stops (fades out over ~2 s); breathing and speech nods stay
+  sway += ((FAST && conv ? 0 : 1) - sway) * (1 - Math.exp(-dt * 1.5));
   rig.position.y = neckPivot.y + 0.0016 * Math.sin(tb * 2 * Math.PI / 4.2);
   rig.rotation.x = 0.0035 * Math.sin(tb * 2 * Math.PI / 4.2 + 0.6);
-  rig.rotation.z = 0.0045 * Math.sin(tb * 2 * Math.PI / 9.5) + 0.002 * Math.sin(tb * 2 * Math.PI / 5.3);
-  rig.rotation.y = 0.006 * Math.sin(tb * 2 * Math.PI / 12.7);
+  rig.rotation.z = sway * (0.0045 * Math.sin(tb * 2 * Math.PI / 9.5) + 0.002 * Math.sin(tb * 2 * Math.PI / 5.3));
+  rig.rotation.y = sway * 0.006 * Math.sin(tb * 2 * Math.PI / 12.7);
   face.breath = 0.5 - 0.5 * Math.cos(tb * 2 * Math.PI / 4.2);   // chest rises and falls with the same slow rhythm
   userLevel += (readUserLevel() - userLevel) * (1 - Math.exp(-dt * 5));
   idleLife(now, dt, tb);
