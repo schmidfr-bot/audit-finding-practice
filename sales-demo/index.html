@@ -42,6 +42,12 @@ body{margin:0;background:var(--light);color:var(--text);font:16px/1.5 Roboto,sys
 .bubble.fb dt{font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--blue)}
 .bubble.fb dd{margin:1px 0 0;font:400 13.5px/1.38 Roboto,sans-serif}
 .bubble.fb .try{background:#F3EEFF}
+.bubble.fb .fbl{margin:0;padding:8px 14px 12px 30px;font:400 13.5px/1.38 Roboto,sans-serif}
+.bubble.fb .fbl li{margin:0 0 6px;padding:2px 4px}
+.bubble.fb .fbl li:last-child{margin-bottom:0}
+.bubble.fb .fbl b{font-weight:500;color:var(--blue)}
+.bubble.fb .fbl li.try{border-radius:4px}
+.bubble.fb .fbl li.try b{color:var(--violet)}
 .bubble.fb .try dt{color:var(--violet)}
 .sc{padding:10px 14px 8px;border-bottom:1px solid var(--line);background:#FAFBFE}
 .sc-top{display:flex;gap:14px;align-items:center;margin-bottom:8px}
@@ -1075,8 +1081,11 @@ function addSegments(message) {
 let segPos = 0;
 // when a line's words haven't arrived yet (they often trail the first audio by a second or two),
 // go by who set_persona last put on stage, so the mouth starts with the very first syllable
+// over WebRTC set_persona arrives as soon as the text is written, before the coach's briefing has finished playing,
+// so who is talking follows the latest spoken text (customer lines carry a voice tag) once we have one
+let rtcAiKind = null;
 function guessSpeaker() {
-  const guess = persona === 'coach' ? 'coach' : 'attendee';
+  const guess = RTC && rtcAiKind ? rtcAiKind : (persona === 'coach' ? 'coach' : 'attendee');
   if (guess !== speaker) { speaker = guess; if (guess === 'coach') timeline = []; showCoach(); }
 }
 function speakerFromAudio(chars) {
@@ -1204,7 +1213,7 @@ const sheetEl = document.getElementById('sheet'), sheetBtn = document.getElement
 let sheetFor = null;
 function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 // coach feedback arrives as labeled parts ("Overall: ... Strength: ..."); show it as a structured card instead of a text block
-const FB_LABELS = ['Overall', 'Strength', 'To work on', 'Behind the scenes', 'Try saying', 'Next time'];
+const FB_LABELS = ['Overall', 'Strength', 'To work on', 'Behind the scenes', 'Try saying', 'Next time', 'Went well', 'Work on'];
 const FB_RE = new RegExp('(?:^|\\s)(' + FB_LABELS.join('|') + '):\\s*', 'g');
 // ---------- graded scorecard: the agent calls show_scorecard right before it speaks the feedback ----------
 const CRIT = [['opening', 'Opening'], ['tone', 'Tone'], ['clarity', 'Clarity'], ['listening', 'Listening and questioning'], ['next_step', 'Asked for a next step'], ['benefits', 'Benefits tied to needs'], ['myths', 'Wrong ideas cleared up']];
@@ -1235,9 +1244,8 @@ function showFeedback(text) {
   const t = last.body.search(/\b(Tap a question|Any questions|Ask me anything)/i);
   if (t > 0) { tail = last.body.slice(t); last.body = last.body.slice(0, t); }
   lastFb = text;
-  bubble.innerHTML = '<div class="fbh">Coach feedback</div>' + scoreHTML() + parts.map(p =>
-    `<div class="fbr${p.label === 'Try saying' ? ' try' : ''}"><dt>${esc(p.label)}</dt><dd>${esc(p.body.trim())}</dd></div>`).join('') +
-    '';
+  bubble.innerHTML = '<div class="fbh">Coach feedback</div>' + scoreHTML() + '<ul class="fbl">' + parts.map(p =>
+    `<li class="${p.label === 'Try saying' ? 'try' : ''}"><b>${esc(p.label)}:</b> ${esc(p.body.trim())}</li>`).join('') + '</ul>';
   bubble.scrollTop = 0; requestAnimationFrame(fbFade);
   bubble.classList.add('fb'); panelEl.classList.add('fb-on');
   review(true);
@@ -1355,7 +1363,7 @@ goBtn.addEventListener('click', async () => {
         show_followups: ({ persona }) => { showFollowups(persona); return 'ok'; },
         show_scorecard: (p) => { setScore(p); return 'ok'; },
       },
-      onConnect: () => { skipBtn.hidden = skip; skipBtn.disabled = skip; briefMuted = false; briefBtn.hidden = !skip; live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then greet the customer.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
+      onConnect: () => { rtcAiKind = null; skipBtn.hidden = skip; skipBtn.disabled = skip; briefMuted = false; briefBtn.hidden = !skip; live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then greet the customer.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
       onDisconnect: () => { briefMuted = false; briefBtn.hidden = true; const again = restartSkip; restartSkip = false; if (again) setTimeout(() => { skipIntro = true; goBtn.click(); }, 0); skipBtn.hidden = false; skipBtn.disabled = false; review(false); score = null; conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); hideFeedback(); showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
       onError: (m) => { statusEl.textContent = 'Error: ' + (typeof m === 'string' ? m : 'connection problem'); },
       onModeChange: ({ mode }) => { const was = speaking; speaking = mode === 'speaking'; briefStopAt = speaking ? 0 : performance.now(); if (RTC && speaking && !was) { rtcLip.active = 0; guessSpeaker(); } statusEl.textContent = speaking && !briefMuted ? 'Speaking…' : 'Listening…'; },
@@ -1368,7 +1376,7 @@ goBtn.addEventListener('click', async () => {
         if (source === 'user') { endIntroSkip(); endBriefSkip(); clearCue(); if (PHONE() && sheetEl.classList.contains('on') && !userSpoke) { userSpoke = true; showSheet(false); } }   // on phones the sheet steps aside once the learner starts talking (the button brings it back)
         if (source === 'ai' && message && !skipIntroText && !/<[A-Za-z]+>/.test(message)) { const b = briefFor(message); if (b) { userSpoke = false; setFinding(b); showSheet(true); hideFeedback(); hideFollowups(); stageOn(b); showBriefSkip(); } }
         if (source === 'ai' && message && reviewing) { const t = /<([A-Za-z]+)>/.exec(message); if (t && TAG_OF[t[1].toLowerCase()]) stageOn(TAG_OF[t[1].toLowerCase()]); }
-        if (source === 'ai' && message && RTC) rtcText(message);
+        if (source === 'ai' && message && RTC) { rtcAiKind = /<[A-Za-z]+>/.test(message) ? 'attendee' : 'coach'; guessSpeaker(); rtcText(message); }
         if (source === 'ai' && message && skipIntroText) { skipIntroText = false; addSegments(message); return; }
         if (source === 'ai' && message) {
           addSegments(message);
