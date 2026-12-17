@@ -1081,8 +1081,11 @@ function addSegments(message) {
 let segPos = 0;
 // when a line's words haven't arrived yet (they often trail the first audio by a second or two),
 // go by who set_persona last put on stage, so the mouth starts with the very first syllable
+// over WebRTC set_persona arrives as soon as the text is written, before the coach's briefing has finished playing,
+// so who is talking follows the latest spoken text (customer lines carry a voice tag) once we have one
+let rtcAiKind = null;
 function guessSpeaker() {
-  const guess = persona === 'coach' ? 'coach' : 'attendee';
+  const guess = RTC && rtcAiKind ? rtcAiKind : (persona === 'coach' ? 'coach' : 'attendee');
   if (guess !== speaker) { speaker = guess; if (guess === 'coach') timeline = []; showCoach(); }
 }
 function speakerFromAudio(chars) {
@@ -1360,7 +1363,7 @@ goBtn.addEventListener('click', async () => {
         show_followups: ({ persona }) => { showFollowups(persona); return 'ok'; },
         show_scorecard: (p) => { setScore(p); return 'ok'; },
       },
-      onConnect: () => { skipBtn.hidden = skip; skipBtn.disabled = skip; briefMuted = false; briefBtn.hidden = !skip; live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then greet the customer.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
+      onConnect: () => { rtcAiKind = null; skipBtn.hidden = skip; skipBtn.disabled = skip; briefMuted = false; briefBtn.hidden = !skip; live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then greet the customer.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
       onDisconnect: () => { briefMuted = false; briefBtn.hidden = true; const again = restartSkip; restartSkip = false; if (again) setTimeout(() => { skipIntro = true; goBtn.click(); }, 0); skipBtn.hidden = false; skipBtn.disabled = false; review(false); score = null; conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); hideFeedback(); showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
       onError: (m) => { statusEl.textContent = 'Error: ' + (typeof m === 'string' ? m : 'connection problem'); },
       onModeChange: ({ mode }) => { const was = speaking; speaking = mode === 'speaking'; briefStopAt = speaking ? 0 : performance.now(); if (RTC && speaking && !was) { rtcLip.active = 0; guessSpeaker(); } statusEl.textContent = speaking && !briefMuted ? 'Speaking…' : 'Listening…'; },
@@ -1373,7 +1376,7 @@ goBtn.addEventListener('click', async () => {
         if (source === 'user') { endIntroSkip(); endBriefSkip(); clearCue(); if (PHONE() && sheetEl.classList.contains('on') && !userSpoke) { userSpoke = true; showSheet(false); } }   // on phones the sheet steps aside once the learner starts talking (the button brings it back)
         if (source === 'ai' && message && !skipIntroText && !/<[A-Za-z]+>/.test(message)) { const b = briefFor(message); if (b) { userSpoke = false; setFinding(b); showSheet(true); hideFeedback(); hideFollowups(); stageOn(b); showBriefSkip(); } }
         if (source === 'ai' && message && reviewing) { const t = /<([A-Za-z]+)>/.exec(message); if (t && TAG_OF[t[1].toLowerCase()]) stageOn(TAG_OF[t[1].toLowerCase()]); }
-        if (source === 'ai' && message && RTC) rtcText(message);
+        if (source === 'ai' && message && RTC) { rtcAiKind = /<[A-Za-z]+>/.test(message) ? 'attendee' : 'coach'; guessSpeaker(); rtcText(message); }
         if (source === 'ai' && message && skipIntroText) { skipIntroText = false; addSegments(message); return; }
         if (source === 'ai' && message) {
           addSegments(message);
