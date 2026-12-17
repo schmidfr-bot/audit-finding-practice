@@ -932,7 +932,7 @@ function idleLife(now, dt, tb) {
   }
   // head: small nods on emphasis, slow nods while the learner talks
   const listenNod = !attendeeTalking && !!conv && speaker !== 'coach' ? 0.005 * Math.sin(tb * 2 * Math.PI / 2.8) * Math.min(1, userLevel * 4) : 0;
-  if (FAST) { kick *= Math.exp(-dt * 5); kLevel += ((attendeeTalking ? level : 0) - kLevel) * (1 - Math.exp(-dt * 4)); if (attendeeTalking && level - kLevel > 0.22 && kick < 0.15) kick = 1; }   // test: a small nod on each stressed word
+  if (FAST) { kick *= Math.exp(-dt * 5); kLevel += ((attendeeTalking ? level : 0) - kLevel) * (1 - Math.exp(-dt * 4)); if (attendeeTalking && level - kLevel > 0.14 && kick < 0.3) kick = 1; }   // test: a small nod on each stressed word
   nod += ((attendeeTalking ? talkLevel * 0.01 + kick * 0.02 : 0) + listenNod - nod) * (1 - Math.exp(-dt * (FAST ? 7 : 4)));
   const k = REDUCED ? 0 : 1;
   if (morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined)) {   // models with head shape keys: the head moves on the neck, the body stays put
