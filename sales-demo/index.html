@@ -832,12 +832,13 @@ function visemeAt(t) {
 // ---------- audio sources ----------
 let conv = null, testSrc = null, testAnalyser = null, testCtx = null;
 let lineEnv = null, lineStart = 0;          // test line: loudness envelope + start time
+let briefMuted = false;   // Skip briefing: the rest of that briefing plays silently, so nothing on screen should move with it
 function readLevel(tClock) {
   if (lineEnv) {
     const i = Math.floor((tClock - lineStart) / 10);
     return i >= 0 && i < lineEnv.length ? lineEnv[i] : 0;
   }
-  if (conv) { try { return Math.min(1, conv.getOutputVolume() * 1.6); } catch (e) { return 0; } }
+  if (conv) { if (briefMuted) return 0; try { return Math.min(1, conv.getOutputVolume() * 1.6); } catch (e) { return 0; } }
   if (testAnalyser) {
     const d = new Uint8Array(testAnalyser.fftSize); testAnalyser.getByteTimeDomainData(d);
     let s = 0; for (let i = 0; i < d.length; i++) { const x = (d[i] - 128) / 128; s += x * x; }
@@ -847,7 +848,7 @@ function readLevel(tClock) {
 }
 function readCentroid() {
   let data = null;
-  if (conv) { try { data = conv.getOutputByteFrequencyData(); } catch (e) {} }
+  if (conv && !briefMuted) { try { data = conv.getOutputByteFrequencyData(); } catch (e) {} }
   else if (testAnalyser) { data = new Uint8Array(testAnalyser.frequencyBinCount); testAnalyser.getByteFrequencyData(data); }
   if (!data || !data.length) return 0.2;
   let tot = 0, ws = 0; const n = Math.floor(data.length * 0.5);
@@ -1102,7 +1103,7 @@ function speakerFromAudio(chars) {
   if (next !== speaker) { speaker = next; if (next === 'coach') timeline = []; showCoach(); }
 }
 const coachEl = document.getElementById('coach'), coachBars = [...coachEl.querySelectorAll('i')];
-function showCoach() { coachEl.classList.toggle('on', (live || !!conv) && speaker === 'coach'); }
+function showCoach() { coachEl.classList.toggle('on', (live || !!conv) && speaker === 'coach' && !briefMuted); }
 // remember which attendees this browser has already met, so new sessions lead with ones not seen lately
 const SEEN_KEY = 'sales_seen';
 function loadSeen() { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || []; } catch (e) { return []; } }
@@ -1327,12 +1328,12 @@ function endIntroSkip() { skipBtn.hidden = true; }
 // "Skip briefing": while the coach introduces a customer, mute the rest of that briefing (the product card is already up).
 // The sound comes back when the coach finishes or the learner starts talking.
 const briefBtn = document.getElementById('skipBrief');
-let briefMuted = false, briefStopAt = 0;
+let briefStopAt = 0;
 // the voice pauses between sentences and around tool calls, so only end the skip after 2 s of real quiet
 setInterval(() => { if ((!briefBtn.hidden || briefMuted) && briefStopAt && performance.now() - briefStopAt > 2000) endBriefSkip(); }, 200);
 function showBriefSkip() { if (conv || live) { briefBtn.hidden = false; briefStopAt = speaking ? 0 : performance.now() + 4000; } }
-function endBriefSkip() { briefBtn.hidden = true; if (briefMuted) { briefMuted = false; try { conv && conv.setVolume({ volume: 1 }); } catch (e) {} } }
-briefBtn.addEventListener('click', () => { if (!conv) return; briefMuted = true; briefBtn.hidden = true; try { conv.setVolume({ volume: 0 }); } catch (e) {} statusEl.textContent = 'Listening…'; showTitle(false); if (sheetFor) showSheet(true); endIntroSkip(); showCue(); });
+function endBriefSkip() { briefBtn.hidden = true; if (briefMuted) { briefMuted = false; try { conv && conv.setVolume({ volume: 1 }); } catch (e) {} showCoach(); } }
+briefBtn.addEventListener('click', () => { if (!conv) return; briefMuted = true; briefBtn.hidden = true; try { conv.setVolume({ volume: 0 }); } catch (e) {} showCoach(); statusEl.textContent = 'Listening…'; showTitle(false); if (sheetFor) showSheet(true); endIntroSkip(); showCue(); });
 skipBtn.addEventListener('click', () => {
   if (conv) { if (skipBtn.hidden || restartSkip) return; restartSkip = true; skipBtn.disabled = true; statusEl.textContent = 'Skipping the intro…'; conv.endSession().catch(() => {}); return; }
   if (goBtn.disabled) return; skipIntro = true; goBtn.click();
