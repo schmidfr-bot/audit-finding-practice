@@ -1337,7 +1337,8 @@ setInterval(() => {
 }, 200);
 function showBriefSkip() { if (conv || live) { briefBtn.hidden = false; briefStopAt = speaking ? 0 : performance.now() + 4000; } }
 function endBriefSkip() { briefBtn.hidden = true; if (briefMuted) { briefMuted = false; try { conv && conv.setVolume({ volume: 1 }); } catch (e) {} showCoach(); } }
-briefBtn.addEventListener('click', () => { if (!conv) return; briefMuted = true; briefBtn.hidden = true; try { conv.setVolume({ volume: 0 }); } catch (e) {} showCoach(); statusEl.textContent = 'Listening…'; showTitle(false); if (sheetFor) showSheet(true); endIntroSkip(); showCue(); });
+briefBtn.addEventListener('click', () => { if (!conv) return; briefMuted = true; briefBtn.hidden = true; const nextUp = sheetFor || onStage; if (nextUp && FINDINGS[nextUp]) { rtcAiKind = 'attendee'; setPersona(nextUp); }   // cutting in means the coach may never call set_persona, so the briefed customer takes the stage now
+  try { conv.setVolume({ volume: 0 }); } catch (e) {} showCoach(); statusEl.textContent = 'Listening…'; showTitle(false); if (sheetFor) showSheet(true); endIntroSkip(); showCue(); });
 skipBtn.addEventListener('click', () => {
   if (conv) { if (skipBtn.hidden || restartSkip) return; restartSkip = true; skipBtn.disabled = true; statusEl.textContent = 'Skipping the intro…'; conv.endSession().catch(() => {}); return; }
   if (goBtn.disabled) return; skipIntro = true; goBtn.click();
