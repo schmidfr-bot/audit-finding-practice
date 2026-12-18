@@ -1377,9 +1377,11 @@ goBtn.addEventListener('click', async () => {
         if (alignment?.chars?.length) speakerFromAudio(alignment.chars);
         if (alignment?.chars?.length && speaker !== 'coach') addAlignment(alignment.chars, alignment.char_start_times_ms, alignment.char_durations_ms, performance.now());
       },
-      onInterruption: () => { timeline = []; endBriefSkip(); },
+      onInterruption: () => { timeline = []; },
       onMessage: ({ source, message }) => {
-        if (source === 'user') { endIntroSkip(); endBriefSkip(); if (RTC && persona !== 'coach') { rtcAiKind = null; guessSpeaker(); } clearCue(); if (PHONE() && sheetEl.classList.contains('on') && !userSpoke) { userSpoke = true; showSheet(false); } }   // on phones the sheet steps aside once the learner starts talking (the button brings it back)
+        // after Skip briefing, stay muted until the agent's next reply arrives, so no tail of the cut briefing slips through
+        if (source === 'ai' && message && briefMuted) endBriefSkip();
+        if (source === 'user') { endIntroSkip(); if (!briefMuted) endBriefSkip(); if (RTC && persona !== 'coach') { rtcAiKind = null; guessSpeaker(); } clearCue(); if (PHONE() && sheetEl.classList.contains('on') && !userSpoke) { userSpoke = true; showSheet(false); } }   // on phones the sheet steps aside once the learner starts talking (the button brings it back)
         if (source === 'ai' && message && !skipIntroText && !/<[A-Za-z]+>/.test(message)) { const b = briefFor(message); if (b) { userSpoke = false; setFinding(b); showSheet(true); hideFeedback(); hideFollowups(); stageOn(b); showBriefSkip(); } }
         if (source === 'ai' && message && reviewing) { const t = /<([A-Za-z]+)>/.exec(message); if (t && TAG_OF[t[1].toLowerCase()]) stageOn(TAG_OF[t[1].toLowerCase()]); }
         if (source === 'ai' && message && RTC) { rtcAiKind = /<[A-Za-z]+>/.test(message) ? 'attendee' : 'coach'; guessSpeaker(); rtcText(message); }
