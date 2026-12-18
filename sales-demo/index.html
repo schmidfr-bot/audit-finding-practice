@@ -1330,7 +1330,11 @@ function endIntroSkip() { skipBtn.hidden = true; }
 const briefBtn = document.getElementById('skipBrief');
 let briefStopAt = 0;
 // the voice pauses between sentences and around tool calls, so only end the skip after 2 s of real quiet
-setInterval(() => { if ((!briefBtn.hidden || briefMuted) && briefStopAt && performance.now() - briefStopAt > 2000) endBriefSkip(); }, 200);
+setInterval(() => {
+  if ((!briefBtn.hidden || briefMuted) && briefStopAt && performance.now() - briefStopAt > 2000) endBriefSkip();
+  // once the coach's briefing has really finished and a customer is set, hand the stage to the customer (hides the coach indicator)
+  if (RTC && rtcAiKind === 'coach' && persona !== 'coach' && !speaking && briefStopAt && performance.now() - briefStopAt > 800) { rtcAiKind = null; guessSpeaker(); }
+}, 200);
 function showBriefSkip() { if (conv || live) { briefBtn.hidden = false; briefStopAt = speaking ? 0 : performance.now() + 4000; } }
 function endBriefSkip() { briefBtn.hidden = true; if (briefMuted) { briefMuted = false; try { conv && conv.setVolume({ volume: 1 }); } catch (e) {} showCoach(); } }
 briefBtn.addEventListener('click', () => { if (!conv) return; briefMuted = true; briefBtn.hidden = true; try { conv.setVolume({ volume: 0 }); } catch (e) {} showCoach(); statusEl.textContent = 'Listening…'; showTitle(false); if (sheetFor) showSheet(true); endIntroSkip(); showCue(); });
@@ -1374,7 +1378,7 @@ goBtn.addEventListener('click', async () => {
       },
       onInterruption: () => { timeline = []; endBriefSkip(); },
       onMessage: ({ source, message }) => {
-        if (source === 'user') { endIntroSkip(); endBriefSkip(); clearCue(); if (PHONE() && sheetEl.classList.contains('on') && !userSpoke) { userSpoke = true; showSheet(false); } }   // on phones the sheet steps aside once the learner starts talking (the button brings it back)
+        if (source === 'user') { endIntroSkip(); endBriefSkip(); if (RTC && persona !== 'coach') { rtcAiKind = null; guessSpeaker(); } clearCue(); if (PHONE() && sheetEl.classList.contains('on') && !userSpoke) { userSpoke = true; showSheet(false); } }   // on phones the sheet steps aside once the learner starts talking (the button brings it back)
         if (source === 'ai' && message && !skipIntroText && !/<[A-Za-z]+>/.test(message)) { const b = briefFor(message); if (b) { userSpoke = false; setFinding(b); showSheet(true); hideFeedback(); hideFollowups(); stageOn(b); showBriefSkip(); } }
         if (source === 'ai' && message && reviewing) { const t = /<([A-Za-z]+)>/.exec(message); if (t && TAG_OF[t[1].toLowerCase()]) stageOn(TAG_OF[t[1].toLowerCase()]); }
         if (source === 'ai' && message && RTC) { rtcAiKind = /<[A-Za-z]+>/.test(message) ? 'attendee' : 'coach'; guessSpeaker(); rtcText(message); }
