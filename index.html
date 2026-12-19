@@ -183,7 +183,8 @@ const [{ THREE, GLTFLoader, Conversation }, { MeshoptDecoder }] = await Promise.
 // ?look=meshy uses a copy of the agent recast for the new characters (the staff accountant is a man, older voice for the chair)
 const MESHY_CAST = new URLSearchParams(location.search).get('look') === 'meshy';
 // ?fast=1 (test, Frank 2026-12-16): an agent copy that answers sooner (turn eagerness "eager") plus a livelier mouth and small nods on stressed words
-const FAST = new URLSearchParams(location.search).get('fast') === '1';
+const ALIVE = new URLSearchParams(location.search).get('alive') === '1';   // ?alive=1 (test, Frank 2026-12-19): eyes that move and shine, attentive listening; includes everything in ?fast=1
+const FAST = ALIVE || new URLSearchParams(location.search).get('fast') === '1';
 const AGENT_ID = MESHY_CAST ? (FAST ? 'agent_0301ma0w6x7vef2v3fx8zrpq3adh' : 'agent_1501m9yeggvke9ssabp83dypdrh4') : 'agent_2901m9nz1nk2ewg9gj345d47s6cn';
 const $ = id => document.getElementById(id);
 const panel = $('panel'), statusEl = $('status'), goBtn = $('go'), cap = $('cap'), bubble = $('bubble');
@@ -543,7 +544,86 @@ function proMat(name, key, m) {
 // ---------- load the characters (one model per attendee) ----------
 const rig = new THREE.Group(); scene.add(rig);
 const morphMeshes = [];
-const PARTS = {};   // per model: irises (for eye glances) and brows (for brow lifts)
+const PARTS = {};
+// ---------- ?alive=1: painted Meshy eyes that look around and shine ----------
+// The eyes are painted into the face texture, so a glance shifts the texture lookup inside each eye opening (fading to nothing at the lids),
+// and a gloss + catchlight is drawn on the eye surface. Numbers come from each model's rig settings (tools/<name>_rig.last-args, Blender axes).
+const EYES = {
+  grace_m2: { x: .030, lo: 1.6368, hi: 1.6455, hw: .0145, gy: -.1305 },
+  henry_m:  { x: .0285, lo: 1.647, hi: 1.6585, hw: .0145, gy: -.136 },
+  ben_m:    { x: .031, lo: 1.6232, hi: 1.641, hw: .0165, gy: -.131 },
+  carol_m:  { x: .0299, lo: 1.6378, hi: 1.6522, hw: .0145, gy: -.131 },
+};
+const eyeU = { gaze: { value: new THREE.Vector2() }, catchI: { value: 1.5 } };
+const EYE_R = 0.011;   // metres the painted iris moves per radian of gaze
+function eyeRig(m, E) {
+  // The painted eyes are copied into a small flat texture (one square per eye, laid out by position, not by the model's UV islands);
+  // inside each eye opening the face then shows that texture, shifted for a glance and blended out toward the lids.
+  const g = m.geometry, pos = g.attributes.position, uv = g.attributes.uv, n = pos.count, v = new THREE.Vector3();
+  const cz = (E.lo + E.hi) / 2, hh = (E.hi - E.lo) / 2 * 1.15, hx = E.hw * 0.78, R = 1.35, S = 128;
+  const eye = new Float32Array(n * 4), P = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(m.matrix);           // glTF local (y up); Blender (x, y, z) = (x, -z, y)
+    P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = -v.z;
+    if (P[i * 3 + 2] < E.gy - .002 || P[i * 3 + 2] > E.gy + .02) continue;
+    for (const s of [-1, 1]) {
+      const ex = (v.x - s * E.x) / hx, ez = (v.y - cz) / hh, r = Math.hypot(ex, ez);
+      if (r < R) { const w = 1 - Math.min(1, Math.max(0, (r - .45) / .45)); eye[i * 4] = ex; eye[i * 4 + 1] = ez; eye[i * 4 + 2] = w * w * (3 - 2 * w); eye[i * 4 + 3] = s; }
+    }
+  }
+  // copy the painted eyes: rasterise each eye triangle into the flat texture, reading the face texture at the interpolated uv
+  const img = m.material.map.image, W = img.width, H = img.height;
+  const src = document.createElement('canvas'); src.width = W; src.height = H; const sc = src.getContext('2d'); sc.drawImage(img, 0, 0);
+  const sd = sc.getImageData(0, 0, W, H).data, flipY = m.material.map.flipY;
+  const out = new Uint8ClampedArray(S * 2 * S * 4), got = new Uint8Array(S * 2 * S);
+  const idx = g.index ? g.index.array : null, tc = idx ? idx.length / 3 : n / 3;
+  const toPx = (ex, ez, s) => [(s > 0 ? S : 0) + (ex / R * .5 + .5) * S, (1 - (ez / R * .5 + .5)) * S];
+  for (let t = 0; t < tc; t++) {
+    const a = idx ? idx[t * 3] : t * 3, b = idx ? idx[t * 3 + 1] : t * 3 + 1, c = idx ? idx[t * 3 + 2] : t * 3 + 2;
+    const s = eye[a * 4 + 3]; if (!s || eye[b * 4 + 3] !== s || eye[c * 4 + 3] !== s) continue;
+    const pa = toPx(eye[a * 4], eye[a * 4 + 1], s), pb = toPx(eye[b * 4], eye[b * 4 + 1], s), pc = toPx(eye[c * 4], eye[c * 4 + 1], s);
+    const den = (pb[1] - pc[1]) * (pa[0] - pc[0]) + (pc[0] - pb[0]) * (pa[1] - pc[1]); if (Math.abs(den) < 1e-9) continue;
+    const x0 = Math.max(0, Math.floor(Math.min(pa[0], pb[0], pc[0]))), x1 = Math.min(S * 2 - 1, Math.ceil(Math.max(pa[0], pb[0], pc[0])));
+    const y0 = Math.max(0, Math.floor(Math.min(pa[1], pb[1], pc[1]))), y1 = Math.min(S - 1, Math.ceil(Math.max(pa[1], pb[1], pc[1])));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const px = x + .5, py = y + .5;
+      const l1 = ((pb[1] - pc[1]) * (px - pc[0]) + (pc[0] - pb[0]) * (py - pc[1])) / den, l2 = ((pc[1] - pa[1]) * (px - pc[0]) + (pa[0] - pc[0]) * (py - pc[1])) / den, l3 = 1 - l1 - l2;
+      if (l1 < -.01 || l2 < -.01 || l3 < -.01) continue;
+      const U = l1 * uv.getX(a) + l2 * uv.getX(b) + l3 * uv.getX(c), V = l1 * uv.getY(a) + l2 * uv.getY(b) + l3 * uv.getY(c);
+      const sx = Math.min(W - 1, Math.max(0, Math.floor(U * W))), sy = Math.min(H - 1, Math.max(0, Math.floor((flipY ? 1 - V : V) * H)));
+      const o = (y * S * 2 + x) * 4, q = (sy * W + sx) * 4;
+      out[o] = sd[q]; out[o + 1] = sd[q + 1]; out[o + 2] = sd[q + 2]; out[o + 3] = 255; got[y * S * 2 + x] = 1;
+    }
+  }
+  for (let pass = 0; pass < 8; pass++) for (let y = 0; y < S; y++) for (let x = 0; x < S * 2; x++) {   // fill small gaps from neighbours
+    const k = y * S * 2 + x; if (got[k]) continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= S * 2 || yy >= S) continue; const kk = yy * S * 2 + xx;
+      if (got[kk] === 1) { out.set(out.subarray(kk * 4, kk * 4 + 4), k * 4); got[k] = 2; break; } }
+    if (pass < 7) for (let q = 0; q < got.length; q++) if (got[q] === 2) got[q] = 1;
+  }
+  const eyeTex = new THREE.DataTexture(out, S * 2, S); eyeTex.colorSpace = THREE.SRGBColorSpace; eyeTex.flipY = false; eyeTex.magFilter = eyeTex.minFilter = THREE.LinearFilter; eyeTex.needsUpdate = true;
+  g.setAttribute('aEye', new THREE.BufferAttribute(eye, 4));
+  m.material.onBeforeCompile = sh => {
+    sh.uniforms.uGaze = eyeU.gaze; sh.uniforms.uCatchI = eyeU.catchI; sh.uniforms.uEyeTex = { value: eyeTex };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aEye; varying vec4 vEye;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vEye = aEye;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uGaze; uniform float uCatchI; uniform sampler2D uEyeTex; varying vec4 vEye;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  if (vEye.z > 0.001) {
+    vec2 q = vEye.xy - uGaze * vec2(${(1 / hx).toFixed(2)}, ${(1 / hh).toFixed(2)});
+    vec2 t = vec2((vEye.w > 0.0 ? 0.5 : 0.0) + clamp(q.x / ${R.toFixed(2)} * 0.5 + 0.5, 0.0, 1.0) * 0.5, 1.0 - clamp(q.y / ${R.toFixed(2)} * 0.5 + 0.5, 0.0, 1.0));
+    diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uEyeTex, t).rgb, vEye.z);
+  }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.18, smoothstep(0.0, 0.5, vEye.z));')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  { vec2 c = vec2(-0.16, 0.28) + uGaze * vec2(${(1 / hx).toFixed(2)}, ${(1 / hh).toFixed(2)});
+    float d = length((vEye.xy - c) * vec2(1.0, ${(hh / hx).toFixed(3)}));
+    totalEmissiveRadiance += vec3(1.0) * uCatchI * step(0.001, vEye.z) * smoothstep(0.13, 0.05, d); }`);
+    m.userData.eyeShader = sh;
+  };
+  m.material.customProgramCacheKey = () => 'eyes-' + m.uuid;
+  m.material.needsUpdate = true;
+}   // per model: irises (for eye glances) and brows (for brow lifts)
 const neckPivot = new THREE.Vector3(0, 1.50, -0.03);
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);   // new-cast models are meshopt-compressed
 function prepModel(gltf, key) {
@@ -556,6 +636,7 @@ function prepModel(gltf, key) {
       if (m.morphTargetDictionary) { morphMeshes.push(m); m.morphTargetInfluences.fill(0); }
       if (mname === 'W_meshy') {   // AI-generated bust (frozen test): keep its own textures; soft fade over the cut-off bottom edge
         m.material.metalness = 0; m.material.metalnessMap = null; m.material.roughness = 1; m.material.envMapIntensity = .8; m.castShadow = m.receiveShadow = true;
+        if (ALIVE && EYES[key] && m.name.includes('Face')) eyeRig(m, EYES[key]);
         const VEIL_Y = { dale6: 1.385, grace_m2: 1.142, carol_m: 1.072 }[key], VEIL_RAMP = key === 'dale6' ? .55 : .3;   // grace: a short fade just above the cut (Frank)   // height of the soft fade that hides where the model is cut off
         if (VEIL_Y === undefined) continue;
         const cv = document.createElement('canvas'); cv.width = 4; cv.height = 128; const g = cv.getContext('2d'); const lg = g.createLinearGradient(0, 0, 0, 128);
@@ -901,22 +982,51 @@ function updateMouth(tClock, dt) {
 // ---------- idle life: gentle eye glances, brow lifts, small nods (kept small and slow on purpose) ----------
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gaze = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };     // eye angles in radians
+let ack = 0, lean = 0, tiltL = 0, warm = 0, browL = 0, uTalk = 0, uQuiet = 0, aState = 'idle', thinkT = 0;
+// ?alive=1: the client looks at the learner and reacts to them. Eye contact while the learner talks (tiny eye movements only),
+// a slight lean in and head tilt, small "mm-hm" nods at the learner's pauses, a brief look up to think before answering,
+// and natural glances away mostly while the client is talking (people look away to think while they speak).
+function aliveLife(now, dt, attendeeTalking) {
+  const clientOn = !!conv && speaker !== 'coach' && !reviewing;
+  const learner = clientOn && !attendeeTalking && userLevel > 0.06;
+  if (learner) { uTalk += dt; uQuiet = 0; } else uQuiet += dt;
+  // a small acknowledging nod and brow lift when the learner pauses after a phrase
+  if (clientOn && !attendeeTalking && uTalk > 0.8 && uQuiet > 0.25 && uQuiet < 0.3) { ack = 1; browL = Math.max(browL, 0.35); if (Math.random() < 0.5) thinkT = now + 250; uTalk = 0; }
+  ack *= Math.exp(-dt * 4); browL *= Math.exp(-dt * 1.5);
+  // lean in and tilt the head while listening; relax while talking
+  const listening = clientOn && !attendeeTalking && uQuiet < 1.5;
+  lean += ((listening ? 0.006 : 0) - lean) * (1 - Math.exp(-dt * 2));
+  tiltL += ((listening ? 0.45 : 0) - tiltL) * (1 - Math.exp(-dt * 1.5));
+  warm += ((listening ? 0.12 : 0) - warm) * (1 - Math.exp(-dt * 1.5));
+  if (now > gaze.next) {
+    let away = false, up = false;
+    if (attendeeTalking) away = Math.random() < 0.4;                    // thinking while speaking
+    else if (thinkT && now > thinkT && uQuiet > 0.25) { away = up = true; thinkT = 0; }   // about to answer: a quick look up and to the side
+    else if (!listening) away = Math.random() < 0.15;
+    gaze.tx = away ? (Math.random() < 0.5 ? -1 : 1) * (0.10 + Math.random() * 0.08) : (Math.random() - 0.5) * 0.03;   // contact: tiny movements between the learner's eyes
+    gaze.ty = away ? (up ? 0.08 : (Math.random() < 0.6 ? -0.05 : 0.03)) : (Math.random() - 0.5) * 0.015;
+    gaze.next = now + (away ? 500 + Math.random() * 700 : listening ? 600 + Math.random() * 1200 : 1500 + Math.random() * 2500);
+    if (away && Math.random() < 0.35 && blinkStart < 0) nextBlink = now + 60;   // people often blink as their eyes jump
+  }
+}
 let kick = 0, kLevel = 0, brow = 0, browT = 0, nod = 0, talkLevel = 0, userLevel = 0;
 let smileFor = null, smileStart = -1, smileV = 0;
 const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t = new THREE.Matrix4(), _e = new THREE.Euler();
 function readUserLevel() { if (conv) { try { return conv.getInputVolume(); } catch (e) {} } return 0; }
 function idleLife(now, dt, tb) {
   const attendeeTalking = speaker !== 'coach' && level > 0.05 && (!!conv || !!testSrc);
+  if (ALIVE) aliveLife(now, dt, attendeeTalking);
   // eyes: rest on the learner, now and then drift a little to the side and back
-  if (now > gaze.next) {
+  else if (now > gaze.next) {
     const away = Math.random() < (attendeeTalking ? 0.45 : 0.25);
     gaze.tx = away ? (Math.random() < 0.5 ? -1 : 1) * (0.04 + Math.random() * 0.04) : (Math.random() - 0.5) * 0.02;
     gaze.ty = away ? (Math.random() < 0.6 ? -0.03 : 0.015) * Math.random() : (Math.random() - 0.5) * 0.01;
     gaze.next = now + (away ? 900 + Math.random() * 900 : 2200 + Math.random() * 3000);
     if (away && Math.random() < 0.3 && blinkStart < 0) nextBlink = now;
   }
-  const g = 1 - Math.exp(-dt * 6);                        // slow, soft eye moves
+  const g = 1 - Math.exp(-dt * (ALIVE ? 22 : 6));          // slow, soft eye moves (alive: quick like real eye jumps)
   gaze.x += (gaze.tx - gaze.x) * g; gaze.y += (gaze.ty - gaze.y) * g;
+  eyeU.gaze.value.set(gaze.x * EYE_R, gaze.y * EYE_R);
   const P = PARTS[shown];
   if (P) {
     for (const ir of P.irises) {
@@ -933,7 +1043,7 @@ function idleLife(now, dt, tb) {
   // head: small nods on emphasis, slow nods while the learner talks
   const listenNod = !attendeeTalking && !!conv && speaker !== 'coach' ? 0.005 * Math.sin(tb * 2 * Math.PI / 2.8) * Math.min(1, userLevel * 4) : 0;
   if (FAST) { kick *= Math.exp(-dt * 5); kLevel += ((attendeeTalking ? level : 0) - kLevel) * (1 - Math.exp(-dt * 4)); if (attendeeTalking && level - kLevel > 0.14 && kick < 0.3) kick = 1; }   // test: a small nod on each stressed word
-  nod += ((attendeeTalking ? talkLevel * 0.01 + kick * 0.02 : 0) + listenNod - nod) * (1 - Math.exp(-dt * (FAST ? 7 : 4)));
+  nod += ((attendeeTalking ? talkLevel * 0.01 + kick * 0.02 : 0) + listenNod + ack * 0.016 + lean - nod) * (1 - Math.exp(-dt * (FAST ? 7 : 4)));
   const k = REDUCED ? 0 : 1;
   if (morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined)) {   // models with head shape keys: the head moves on the neck, the body stays put
     face.headNod = k * (nod * 34 + sway * 0.18 * Math.sin(tb * 2 * Math.PI / 7.3));
@@ -942,8 +1052,8 @@ function idleLife(now, dt, tb) {
     if (shown !== smileFor) { smileFor = shown; smileStart = -1; }
     if (attendeeTalking && smileStart < 0) smileStart = now;
     smileV += ((smileStart < 0 ? 0.3 : now - smileStart < 2500 ? 0.8 : 0.08) - smileV) * (1 - Math.exp(-dt * 2.5));
-    face.smile = smileV; face.browUp = brow;
-    face.headTilt = k * sway * 0.38 * Math.sin(tb * 2 * Math.PI / 8.3 + 2);   // about 1.5 degrees each way, slow
+    face.smile = smileV + (ALIVE ? warm : 0); face.browUp = brow + (ALIVE ? browL : 0);
+    face.headTilt = k * (sway * 0.38 * Math.sin(tb * 2 * Math.PI / 8.3 + 2) + tiltL);   // about 1.5 degrees each way, slow
   } else {
     rig.rotation.x += k * nod;
     rig.rotation.y += k * (gaze.x * 0.04);
@@ -1390,7 +1500,7 @@ $('file')?.addEventListener('change', async (ev) => {
 async function recordPrep() { showTitle(false); lineEnv = await loadLine(); manualClock = 0; startLine(0); }
 let recNow = 0; function recordStep(ms) { manualClock += ms; recNow = (recNow || performance.now()) + ms; step(recNow, ms / 1000); }   // recordings run on their own clock
 if (LOOK && new URLSearchParams(location.search).get('show') === '1') showTitle(false);   // ?look=...&show=1: just show the test character, without starting a meeting
-window.__dale = { stageOn, fadeOn: () => document.getElementById("fade").classList.contains("on"), showFeedback, hideFeedback, setScore, briefFor, review, loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
+window.__dale = { gaze, eyeU, stageOn, fadeOn: () => document.getElementById("fade").classList.contains("on"), showFeedback, hideFeedback, setScore, briefFor, review, loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
 }
 </script>
 </body>
