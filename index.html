@@ -183,6 +183,8 @@ const [{ THREE, GLTFLoader, Conversation }, { MeshoptDecoder }] = await Promise.
 // ?look=meshy uses a copy of the agent recast for the new characters (the staff accountant is a man, older voice for the chair)
 const MESHY_CAST = new URLSearchParams(location.search).get('look') === 'meshy';
 // ?fast=1 (test, Frank 2026-12-16): an agent copy that answers sooner (turn eagerness "eager") plus a livelier mouth and small nods on stressed words
+const EYEB = new URLSearchParams(location.search).get('eyes') === '1';   // ?eyes=1: test model with real eyeballs (Grace)
+const eyeMaps = [];
 const ALIVE = new URLSearchParams(location.search).get('alive') === '1';   // ?alive=1 (test, Frank 2026-12-19): eyes that move and shine, attentive listening; includes everything in ?fast=1
 const FAST = ALIVE || new URLSearchParams(location.search).get('fast') === '1';
 const AGENT_ID = MESHY_CAST ? (FAST ? 'agent_0301ma0w6x7vef2v3fx8zrpq3adh' : 'agent_1501m9yeggvke9ssabp83dypdrh4') : 'agent_2901m9nz1nk2ewg9gj345d47s6cn';
@@ -634,10 +636,15 @@ function prepModel(gltf, key) {
     const mname = m.material?.name || '';
     if (mname.startsWith('W_')) {   // new cast (Blender Studio Snow based): keep its own smooth textured material
       if (m.morphTargetDictionary) { morphMeshes.push(m); m.morphTargetInfluences.fill(0); }
+      if (mname.startsWith('W_eye')) {   // real eyeball: a wet, glossy surface; the iris is moved by shifting its picture, so the shine stays put
+        const map = m.material.map; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.anisotropy = 8; map.needsUpdate = true;
+        m.material = new THREE.MeshPhysicalMaterial({ name: mname, map, vertexColors: !!m.geometry.attributes.color, roughness: .16, metalness: 0, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.6 });
+        eyeMaps.push({ map, ox: map.offset.x, oy: map.offset.y, rx: map.repeat.x, ry: map.repeat.y }); continue;
+      }
       if (mname === 'W_meshy') {   // AI-generated bust (frozen test): keep its own textures; soft fade over the cut-off bottom edge
         m.material.metalness = 0; m.material.metalnessMap = null; m.material.roughness = 1; m.material.envMapIntensity = .8; m.castShadow = m.receiveShadow = true;
         if (ALIVE && EYES[key] && m.name.includes('Face')) eyeRig(m, EYES[key]);
-        const VEIL_Y = { dale6: 1.385, grace_m2: 1.142, carol_m: 1.072 }[key], VEIL_RAMP = key === 'dale6' ? .55 : .3;   // grace: a short fade just above the cut (Frank)   // height of the soft fade that hides where the model is cut off
+        const VEIL_Y = { dale6: 1.385, grace_m2: 1.142, grace_m3: 1.142, carol_m: 1.072 }[key], VEIL_RAMP = key === 'dale6' ? .55 : .3;   // grace: a short fade just above the cut (Frank)   // height of the soft fade that hides where the model is cut off
         if (VEIL_Y === undefined) continue;
         const cv = document.createElement('canvas'); cv.width = 4; cv.height = 128; const g = cv.getContext('2d'); const lg = g.createLinearGradient(0, 0, 0, 128);
         lg.addColorStop(0, 'rgba(239,241,244,0)'); lg.addColorStop(VEIL_RAMP, 'rgba(239,241,244,1)'); lg.addColorStop(.78, 'rgba(239,241,244,1)'); lg.addColorStop(1, 'rgba(239,241,244,0)'); g.fillStyle = lg; g.fillRect(0, 0, 4, 128);
@@ -736,11 +743,11 @@ const CHAR_OF = { controller: 'nina2', cfo: 'paul3', owner: 'dale3', staff: 'jes
 const NEW_CAST = new URLSearchParams(location.search).get('new') === '1';
 if (NEW_CAST) CHAR_OF.owner = 'm3';
 const WHO = new URLSearchParams(location.search).get('who') || 'dale';
-const MESHY = { dale: ['owner', 'dale6'], grace: ['controller', 'grace_m2'], henry: ['cfo', 'henry_m'], carol: ['committee', 'carol_m'], ben: ['staff', 'ben_m'] }[WHO] || ['owner', 'dale6'];   // ?look=meshy&who=...: AI-generated test characters and the role each one plays
+const MESHY = { dale: ['owner', 'dale6'], grace: ['controller', EYEB ? 'grace_m3' : 'grace_m2'], henry: ['cfo', 'henry_m'], carol: ['committee', 'carol_m'], ben: ['staff', 'ben_m'] }[WHO] || ['owner', 'dale6'];   // ?look=meshy&who=...: AI-generated test characters and the role each one plays
 // ?look=meshy&who=all: every meeting is played by a new character (no owner meeting until the new Dale can talk)
 const ALL_NEW = LOOK === 'meshy' && WHO === 'all';
 const TEST_ROLE = ALL_NEW ? 'controller' : LOOK === 'meshy' ? MESHY[0] : 'owner';
-if (ALL_NEW) Object.assign(CHAR_OF, { controller: 'grace_m2', cfo: 'henry_m', committee: 'carol_m', staff: 'ben_m' });
+if (ALL_NEW) Object.assign(CHAR_OF, { controller: EYEB ? 'grace_m3' : 'grace_m2', cfo: 'henry_m', committee: 'carol_m', staff: 'ben_m' });
 else if (LOOK) CHAR_OF[TEST_ROLE] = LOOK === 'meshy' ? MESHY[1] : 'dale5';   // soft-look test: Dale only (Frank, 2026-12-15), lapel tips lowered and tie knot narrowed
 const FIRST = CHAR_OF[TEST_ROLE];
 const MODELS = {}, LOADING = {};
@@ -1027,6 +1034,7 @@ function idleLife(now, dt, tb) {
   const g = 1 - Math.exp(-dt * (ALIVE ? 22 : 6));          // slow, soft eye moves (alive: quick like real eye jumps)
   gaze.x += (gaze.tx - gaze.x) * g; gaze.y += (gaze.ty - gaze.y) * g;
   eyeU.gaze.value.set(gaze.x * EYE_R, gaze.y * EYE_R);
+  for (const e of eyeMaps) e.map.offset.set(e.ox - gaze.x * EYE_R / 0.04 * e.rx, e.oy - gaze.y * EYE_R / 0.04 * e.ry);   // real eyeballs: the picture is 4 cm wide
   const P = PARTS[shown];
   if (P) {
     for (const ir of P.irises) {
@@ -1500,7 +1508,7 @@ $('file')?.addEventListener('change', async (ev) => {
 async function recordPrep() { showTitle(false); lineEnv = await loadLine(); manualClock = 0; startLine(0); }
 let recNow = 0; function recordStep(ms) { manualClock += ms; recNow = (recNow || performance.now()) + ms; step(recNow, ms / 1000); }   // recordings run on their own clock
 if (LOOK && new URLSearchParams(location.search).get('show') === '1') showTitle(false);   // ?look=...&show=1: just show the test character, without starting a meeting
-window.__dale = { gaze, eyeU, stageOn, fadeOn: () => document.getElementById("fade").classList.contains("on"), showFeedback, hideFeedback, setScore, briefFor, review, loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
+window.__dale = { gaze, eyeU, camera, stageOn, fadeOn: () => document.getElementById("fade").classList.contains("on"), showFeedback, hideFeedback, setScore, briefFor, review, loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
 }
 </script>
 </body>
