@@ -185,7 +185,10 @@ if a.get('eyeballs', 0):
         lab, nl = ndimage.label(scl); keep = np.zeros_like(scl)
         for k in range(1, nl + 1):
             if (lab == k).sum() >= a.get('scl_min', 25): keep |= lab == k
-        pts = np.stack([xw[keep], zw[keep]], 1); hull = pts[ConvexHull(pts).vertices]
+        shape = keep
+        if a.get('eye_dark'):   # large irises hide most of the eye whites, so the whites alone give an outline that cuts across the iris: add the dark iris itself, between the lid lines
+            shape = keep | (got & (mx < a.get('iris_dark', 0.42)) & (abs(xw - cx0) < a['eye_dark']) & (zw < a['lid_top']) & (zw > a['lid_low']))
+        pts = np.stack([xw[shape], zw[shape]], 1); hull = pts[ConvexHull(pts).vertices]
         cen = hull.mean(0); ang = np.linspace(0, 2 * math.pi, a.get('eye_sides', 20), endpoint=False)
         idx = []; 
         for t in ang:
@@ -203,7 +206,7 @@ if a.get('eyeballs', 0):
         pin = inside(np.stack([xw.ravel(), zw.ravel()], 1)).reshape(SS_, SS_)
         iris = pin & got & ~scl; wid = iris.sum(1); rows = np.where(wid >= wid.max() * 0.96)[0]
         Ri = a.get('iris_r_fix', wid.max() / 2 / PPM_); icx = float(xw[iris].mean()) if not a.get('iris_cx') else sg * a['iris_cx']; icz = float(zw[rows, 0].mean())
-        rr = np.hypot(xw - icx, zw - icz) / Ri; ring = iris & (rr > 0.55) & (rr < 0.9); icol = np.median(ras[ring], 0); scol = np.median(ras[keep], 0)
+        rr = np.hypot(xw - icx, zw - icz) / Ri; ring = iris & (rr > 0.55) & (rr < 0.9); icol = np.array(a['iris_col'], 'f') if a.get('iris_col') else np.median(ras[ring], 0); scol = np.median(ras[keep], 0)
         vin = inb & inside(_co[:, [0, 2]]); Pf = _co[vin]
         Af = np.c_[2 * Pf, np.ones(len(Pf))]; sol, *_ = np.linalg.lstsq(Af, (Pf ** 2).sum(1), rcond=None); sc = sol[:3]; sR = float(np.sqrt(sol[3] + sc @ sc))
         if a.get('eye_R'):                                                 # fixed radius: keep the fitted front point, move the centre
@@ -219,6 +222,8 @@ if a.get('eyeballs', 0):
         mid = len(xs) // 2; sag = lin[mid] - (zlo[mid] + a.get('lid_meet', 0.15) * (zhi[mid] - zlo[mid])); zc = lin - sag * (1 - t_ ** 2)   # closed line: a parabola through both corners
         EYES[sg] = dict(poly=poly, c=sc, R=sR, ic=(icx, icz), Ri=float(Ri), icol=icol, scol=scol, xs=xs, zlo=zlo, zhi=zhi, zlo_s=zlo_s, zhi_s=np.maximum(zhi_s, zlo_s + 1e-5), zc=zc, inside=inside)
         print('eye', sg, 'opening', len(poly), 'pts x', poly[:, 0].min(), poly[:, 0].max(), 'z', poly[:, 1].min(), poly[:, 1].max(), '| ball', sc, sR, 'fit err mm', float(abs(res).mean() * 1000), float(abs(res).max() * 1000), '| iris', icx, icz, Ri, icol, 'white', scol)
+if a.get('eye_dump'): json.dump({str(k_): {'poly': E_['poly'].tolist(), 'ic': list(map(float, E_['ic'])), 'Ri': E_['Ri'], 'xs': E_['xs'].tolist(), 'zc': E_['zc'].tolist()} for k_, E_ in EYES.items()}, open(a['eye_dump'], 'w'))
+if a.get('stop_after_eyes'): sys.exit(0)
 bm = bmesh.new(); bm.from_mesh(me); uvl = bm.loops.layers.uv.active
 inn = bm.verts.layers.float.new('inner'); fth = bm.verts.layers.float.new('feather')                       # how much the lip edge darkens toward the mouth inside (soft edge when the mouth opens)
 side = bm.verts.layers.int.new('side')                              # 1 upper rim, 2 lower rim
@@ -418,6 +423,30 @@ def blink_ball(p, s):            # with real eyeballs: both lids go to one clean
     m = min(1.0, abs(zn - p.z) / 0.0015)
     return (0, min(0.0, ty - p.y) * m - 0.0003 * m, zn - p.z)
 for nm, fn in (('jawOpen', jawOpen), ('mouthWide', mouthWide), ('mouthRound', mouthRound), ('mouthPress', mouthPress), ('mouthFV', mouthFV), ('blink', blink_ball if EYES else blink)): key(nm, fn)
+# arms (models that have them): first let the arms hang closer to the body (a true rotation at the shoulder, blended into the chest),
+# then the keys armL/armR (whole arm swings a little forward from the shoulder) and foreL/foreR (forearm and hand bend a little forward at the elbow).
+# L is the character's own left (x > 0). The page plays them slowly and only a little.
+ARM = a.get('arms'); ARMK = []
+if ARM:
+    def rot(v, ax, ang):
+        ax = np.array(ax, 'd'); c, s_ = math.cos(ang), math.sin(ang); return v * c + np.cross(ax, v) * s_ + ax * (ax @ v) * (1 - c)
+    for sg in (1, -1):
+        S = np.array(ARM['S'], 'd') * (sg, 1, 1); W = np.array(ARM['W'], 'd') * (sg, 1, 1); L = float(np.linalg.norm(W - S)); d = (W - S) / L
+        R0, R1 = ARM.get('r0', 0.045), ARM.get('r1', 0.07); th = math.radians(ARM.get('in_deg', 0)) * sg
+        def wts(p, S=S, d=d):
+            q = np.array(p, 'd') - S; t = float(q @ d); r = float(np.linalg.norm(q - t * d)); return ss(ARM.get('t0', 0.0), ARM.get('t1', 0.10), t) * (1 - ss(R0, R1, r)) * (1 if t < L * 0.7 else 1), t
+        idx = []
+        for v in me.vertices:
+            if v.co.x * sg < 0.09 or v.co.z > S[2] + 0.03: continue
+            w, t = wts(v.co)
+            if t > L * 0.6:                                                          # forearm and hand: a wider reach (open fingers), but never the hip beside them
+                q_ = np.array(v.co, 'd') - S; w = 1.0 if float(np.linalg.norm(q_ - t * d)) < ARM.get('hand_r', 0.075) else 0.0
+            if w < 1e-4: continue
+            idx.append((v.index, w, t / L))
+            if th: v.co = Vector(S + rot(np.array(v.co, 'd') - S, (0, 1, 0), th * w))
+        W2 = S + rot(W - S, (0, 1, 0), th); E = S + (W2 - S) * ARM.get('elbow', 0.58)
+        ARMK.append((('L' if sg > 0 else 'R'), S, E, idx)); print('arm', sg, 'verts', len(idx), 'wrist now', W2.round(3))
+    me.update()
 # breathing on the body part: chest swells forward and sideways, shoulders rise a little; neck and head stay still
 if a.get('breath', 1):
     BP = [v.co.copy() for v in me.vertices]; o.shape_key_add(name='Basis'); kb = o.shape_key_add(name='breath'); kb.value = 0
@@ -427,6 +456,16 @@ if a.get('breath', 1):
         neck = 1 - ss(1.47, 1.53, p.z); wz = math.exp(-((p.z - 1.38) / 0.10) ** 2) * neck
         front = ss(0.0, 0.05, ty - p.y)
         kb.data[i].co = p + Vector((p.x * 0.012 * wz * B, -0.0040 * wz * front * B, 0.0028 * ss(1.15, 1.42, p.z) * neck * B))
+if ARMK:
+    if not o.data.shape_keys: o.shape_key_add(name='Basis')
+    for nm, S, E, idx in ARMK:
+        ka = o.shape_key_add(name='arm' + nm); ka.value = 0; kf = o.shape_key_add(name='fore' + nm); kf.value = 0
+        A1, A2 = math.radians(ARM.get('swing_deg', 3.0)), math.radians(ARM.get('bend_deg', 8.0))
+        for i, w, u in idx:
+            p = np.array(me.vertices[i].co, 'd')
+            ka.data[i].co = Vector(S + rot(p - S, (1, 0, 0), -A1 * w))
+            wf = ss(ARM.get('elbow', 0.58) - 0.09, ARM.get('elbow', 0.58) + 0.09, u)
+            if wf > 1e-4: kf.data[i].co = Vector(E + rot(p - E, (1, 0, 0), -A2 * wf))
 # shrug on the body part: shoulders and arms rise and pull in a touch, chest follows less, neck and head stay still
 if a.get('shrug', 1):
     if not o.data.shape_keys: o.shape_key_add(name='Basis')
