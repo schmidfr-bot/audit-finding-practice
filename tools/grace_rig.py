@@ -156,6 +156,66 @@ if a.get('seam_h', 0) or a.get('under_h', 0):
             ch = ch.sum()
         img.pixels.foreach_set(px.ravel()); img.pack()
         print('seam fill', img.name, int(np.sum(ch)), 'texels')
+# optional: real eyeballs. Meshy paints the eyes on the skin; here the eye opening is found from the painted eye whites, cut out of the skin,
+# and a glossy ball with a drawn iris (in the painted iris colour) is set just behind the lids. The eye then has a real surface that can shine and turn.
+EYES = {}
+if a.get('eyeballs', 0):
+    from scipy import ndimage
+    from scipy.spatial import ConvexHull
+    _n = me.materials[0].node_tree.nodes
+    _img = _n[[nd.name for nd in _n if nd.type == 'BSDF_PRINCIPLED'][0]].inputs['Base Color'].links[0].from_node.image
+    _W, _H = _img.size; _px = np.array(_img.pixels[:], 'f').reshape(_H, _W, 4)
+    _nv = len(me.vertices); _co = np.empty(_nv * 3, 'f'); me.vertices.foreach_get('co', _co); _co = _co.reshape(_nv, 3)
+    me.calc_loop_triangles(); _nt = len(me.loop_triangles)
+    _tv = np.empty(_nt * 3, 'i'); me.loop_triangles.foreach_get('vertices', _tv); _tl = np.empty(_nt * 3, 'i'); me.loop_triangles.foreach_get('loops', _tl)
+    _uv = np.empty(len(me.loops) * 2, 'f'); me.uv_layers[0].data.foreach_get('uv', _uv); _uv = _uv.reshape(-1, 2)
+    _EX, _EZ, _GY = a['eye_x'], a['eye_z'], a['glasses_y']; HWN = 0.02; SS_ = 256; PPM_ = SS_ / (2 * HWN)
+    for sg in (1, -1):
+        cx0 = sg * _EX; inb = (abs(_co[:, 0] - cx0) < HWN) & (abs(_co[:, 2] - _EZ) < HWN) & (_co[:, 1] > _GY) & (_co[:, 1] < _GY + 0.025)
+        sel = inb[_tv].reshape(_nt, 3).all(1); T = _uv[_tl].reshape(_nt, 3, 2)[sel]; P3 = _co[_tv].reshape(_nt, 3, 3)[sel]
+        rng = np.random.default_rng(1); ras = np.zeros((SS_, SS_, 3), 'f'); got = np.zeros((SS_, SS_), bool)
+        for _ in range(300):
+            b = rng.dirichlet((1, 1, 1), len(T)); U = (T * b[:, :, None]).sum(1); X = (P3 * b[:, :, None]).sum(1)
+            c = _px[np.clip((U[:, 1] * _H).astype(int), 0, _H - 1), np.clip((U[:, 0] * _W).astype(int), 0, _W - 1), :3]
+            i = np.clip(((X[:, 2] - (_EZ - HWN)) * PPM_).astype(int), 0, SS_ - 1); j = np.clip(((X[:, 0] - (cx0 - HWN)) * PPM_).astype(int), 0, SS_ - 1); ras[i, j] = c; got[i, j] = True
+        mx = ras.max(2); sat = (mx - ras.min(2)) / np.maximum(mx, 1e-4)
+        scl = got & (sat < a.get('scl_sat', 0.16)) & (mx > a.get('scl_val', 0.72))
+        zz, xx = np.mgrid[0:SS_, 0:SS_]; xw = cx0 - HWN + (xx + 0.5) / PPM_; zw = _EZ - HWN + (zz + 0.5) / PPM_
+        scl &= (abs(xw - cx0) < a['eye_hw'] + 0.004) & (abs(zw - _EZ) < 0.009)
+        lab, nl = ndimage.label(scl); keep = np.zeros_like(scl)
+        for k in range(1, nl + 1):
+            if (lab == k).sum() >= a.get('scl_min', 25): keep |= lab == k
+        pts = np.stack([xw[keep], zw[keep]], 1); hull = pts[ConvexHull(pts).vertices]
+        cen = hull.mean(0); ang = np.linspace(0, 2 * math.pi, a.get('eye_sides', 20), endpoint=False)
+        idx = []; 
+        for t in ang:
+            k = int(np.argmax((hull - cen) @ np.array([math.cos(t), math.sin(t)])))
+            if k not in idx: idx.append(k)
+        poly = hull[idx]; poly = cen + (poly - cen) * a.get('eye_grow', 1.0)                       # counter-clockwise in (x, z)
+        # the upper lid hides the top of the iris, so the eye whites alone give a flat top edge there: lift it in a soft arc up to the lash line
+        ARC = a.get('lid_arc', 0.0006); x0_, x1_ = poly[:, 0].min(), poly[:, 0].max(); xa = np.linspace(x0_, x1_, 17)[1:-1]; top = []
+        for xq in xa:
+            zq = max(A_[1] + (xq - A_[0]) / (B_[0] - A_[0]) * (B_[1] - A_[1]) for A_, B_ in zip(poly, np.roll(poly, -1, 0)) if abs(B_[0] - A_[0]) > 1e-9 and min(A_[0], B_[0]) <= xq <= max(A_[0], B_[0]))
+            top.append((xq, zq + ARC * (1 - ((xq - (x0_ + x1_) / 2) / ((x1_ - x0_) / 2)) ** 2)))
+        pts2 = np.vstack([poly, np.array(top)]); poly = pts2[ConvexHull(pts2).vertices]
+        def inside(q, poly=poly):
+            d = np.roll(poly, -1, 0) - poly; r = q[:, None, :] - poly[None]; return ((d[None, :, 0] * r[:, :, 1] - d[None, :, 1] * r[:, :, 0]) >= -1e-9).all(1)
+        pin = inside(np.stack([xw.ravel(), zw.ravel()], 1)).reshape(SS_, SS_)
+        iris = pin & got & ~scl; wid = iris.sum(1); rows = np.where(wid >= wid.max() * 0.96)[0]
+        Ri = a.get('iris_r_fix', wid.max() / 2 / PPM_); icx = float(xw[iris].mean()) if not a.get('iris_cx') else sg * a['iris_cx']; icz = float(zw[rows, 0].mean())
+        rr = np.hypot(xw - icx, zw - icz) / Ri; ring = iris & (rr > 0.55) & (rr < 0.9); icol = np.median(ras[ring], 0); scol = np.median(ras[keep], 0)
+        vin = inb & inside(_co[:, [0, 2]]); Pf = _co[vin]
+        Af = np.c_[2 * Pf, np.ones(len(Pf))]; sol, *_ = np.linalg.lstsq(Af, (Pf ** 2).sum(1), rcond=None); sc = sol[:3]; sR = float(np.sqrt(sol[3] + sc @ sc))
+        if a.get('eye_R'):                                                 # fixed radius: keep the fitted front point, move the centre
+            fy = sc[1] - sR; sR = a['eye_R']; sc = np.array([sc[0], fy + sR, sc[2]])
+        res = np.linalg.norm(Pf - sc, axis=1) - sR
+        xs = np.linspace(poly[:, 0].min(), poly[:, 0].max(), 200); zlo = np.full(200, 1e9); zhi = np.full(200, -1e9)
+        for A_, B_ in zip(poly, np.roll(poly, -1, 0)):
+            lo_, hi_ = min(A_[0], B_[0]), max(A_[0], B_[0]); m = (xs >= lo_) & (xs <= hi_)
+            if hi_ - lo_ < 1e-9: continue
+            z_ = A_[1] + (xs[m] - A_[0]) / (B_[0] - A_[0]) * (B_[1] - A_[1]); zlo[m] = np.minimum(zlo[m], z_); zhi[m] = np.maximum(zhi[m], z_)
+        EYES[sg] = dict(poly=poly, c=sc, R=sR, ic=(icx, icz), Ri=float(Ri), icol=icol, scol=scol, xs=xs, zlo=zlo, zhi=zhi, inside=inside)
+        print('eye', sg, 'opening', len(poly), 'pts x', poly[:, 0].min(), poly[:, 0].max(), 'z', poly[:, 1].min(), poly[:, 1].max(), '| ball', sc, sR, 'fit err mm', float(abs(res).mean() * 1000), float(abs(res).max() * 1000), '| iris', icx, icz, Ri, icol, 'white', scol)
 bm = bmesh.new(); bm.from_mesh(me); uvl = bm.loops.layers.uv.active
 inn = bm.verts.layers.float.new('inner'); fth = bm.verts.layers.float.new('feather')                       # how much the lip edge darkens toward the mouth inside (soft edge when the mouth opens)
 side = bm.verts.layers.int.new('side')                              # 1 upper rim, 2 lower rim
@@ -208,6 +268,20 @@ if a.get('band_orient', 0):
         if (s_ == 1 and f.normal.z > 0) or (s_ == 2 and f.normal.z < 0): f.normal_flip()
 else:
     bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if any(v[side] for v in f.verts)])
+# cut the eye openings out of the skin along their outlines and give the lid edge a little thickness
+for sg, E in EYES.items():
+    poly = E['poly']; bx0, bx1, bz0, bz1 = poly[:, 0].min() - 0.003, poly[:, 0].max() + 0.003, poly[:, 1].min() - 0.003, poly[:, 1].max() + 0.003
+    near = lambda f: (lambda c: bx0 < c.x < bx1 and bz0 < c.z < bz1 and a['glasses_y'] < c.y < a['glasses_y'] + 0.025)(f.calc_center_median())
+    for A_, B_ in zip(poly, np.roll(poly, -1, 0)):
+        fs = [f for f in bm.faces if near(f)]; d = B_ - A_
+        geom = list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts}) + fs
+        bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-7, plane_co=(float(A_[0]), 0, float(A_[1])), plane_no=(float(-d[1]), 0, float(d[0])))
+    fs = [f for f in bm.faces if near(f)]; cc = np.array([[(c := f.calc_center_median()).x, c.z] for f in fs]); ins = [f for f, k in zip(fs, E['inside'](cc)) if k]
+    eds = list({e for f in ins for e in f.edges}); bmesh.ops.delete(bm, geom=ins, context='FACES')
+    bnd = [e for e in eds if e.is_valid and e.is_boundary]
+    ex = bmesh.ops.extrude_edge_only(bm, edges=bnd)
+    for v in [x for x in ex['geom'] if isinstance(x, bmesh.types.BMVert)]: v.co.y += a.get('lid_thick', 0.0025)
+    print('eye', sg, 'cut faces', len(ins), 'lid edge', len(bnd))
 # face part: mouth and chin, and the two eye openings (not the glasses in front of them)
 EX, EZ, EHW = a['eye_x'], a['eye_z'], a['eye_hw']; GY = a['glasses_y']
 def in_face(c):
@@ -323,7 +397,19 @@ def blink(p, s):
     else: return None
     f = 1 - ss(EHW - 0.003, EHW + 0.002, abs(dx))
     return (0, -0.0006 * f, (zn - p.z) * f)
-for nm, fn in (('jawOpen', jawOpen), ('mouthWide', mouthWide), ('mouthRound', mouthRound), ('mouthPress', mouthPress), ('mouthFV', mouthFV), ('blink', blink)): key(nm, fn)
+def blink_ball(p, s):            # with real eyeballs: the upper lid slides down over the ball to the lower lid, following the opening's own outline
+    E = EYES[1 if p.x > 0 else -1]; xs = E['xs']
+    if p.x <= xs[0] or p.x >= xs[-1] or abs(p.z - EZ) > 0.02 or p.y < GY: return None
+    zl = float(np.interp(p.x, xs, E['zlo'])); zt = max(float(np.interp(p.x, xs, E['zhi'])), zl + 0.0002); band = a.get('lid_band', 0.010); CL = a.get('lid_gap', 0.02); closed = zl + (zt - zl) * CL
+    RG = a.get('lash_rigid', 0.002)                                  # the lash line just above the edge comes down as it is; the lid skin above it stretches
+    if zl + 1e-6 < p.z <= zt + 1e-6: zn = zl + (p.z - zl) * CL
+    elif zt < p.z <= zt + RG: zn = closed + (p.z - zt)
+    elif zt + RG < p.z < zt + band: u = (p.z - zt - RG) / (band - RG); zn = closed + RG + u * (zt + band - closed - RG)
+    else: return None
+    f = ss(0, a.get('lid_corner', 0.0012), min(p.x - xs[0], xs[-1] - p.x)); c = E['c']; h2 = (E['R'] + 0.0002) ** 2 - (p.x - c[0]) ** 2 - (zn - c[2]) ** 2
+    ty = c[1] - math.sqrt(h2) if h2 > 0 else p.y                      # front of the ball at the lid's new place
+    return (0, (min(0.0, ty - p.y) * min(1.0, abs(zn - p.z) / 0.0015) - 0.0003) * f, (zn - p.z) * f)
+for nm, fn in (('jawOpen', jawOpen), ('mouthWide', mouthWide), ('mouthRound', mouthRound), ('mouthPress', mouthPress), ('mouthFV', mouthFV), ('blink', blink_ball if EYES else blink)): key(nm, fn)
 # breathing on the body part: chest swells forward and sideways, shoulders rise a little; neck and head stay still
 if a.get('breath', 1):
     BP = [v.co.copy() for v in me.vertices]; o.shape_key_add(name='Basis'); kb = o.shape_key_add(name='breath'); kb.value = 0
@@ -404,5 +490,46 @@ for i in range(NT + 1):
     V += [(x, y, T0 + g(x) + a.get('teeth_arc', 0.0008) * (x / TW) ** 2), (x, y, T1 + g(x))]
 for i in range(NT): F.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
 if a.get('teeth', 1): add('X_TeethUpper', V, F, mat('W_teeth', a.get('teeth_col', (0.82, 0.80, 0.74)), 0.35))
-bpy.ops.export_scene.gltf(filepath=a['out'], export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=88, export_morph=True, export_morph_normal=False, export_vertex_color='ACTIVE' if (a.get('feather', 0) or a.get('feather_in', 0) or a.get('feather_band', 0)) else 'NONE', export_extras=True)
+# the eyeballs: a cap of the fitted ball per eye, a drawn iris in the painted colour, and soft shading under the lids (vertex colour, stays put when the eye turns)
+for sg, E in EYES.items():
+    c = E['c']; R = E['R'] - a.get('eye_recess', 0.0008); HW = 0.02; S_ = 1024
+    zz, xx = np.mgrid[0:S_, 0:S_]; xw = c[0] - HW + (xx + 0.5) / S_ * 2 * HW; zw = c[2] - HW + (zz + 0.5) / S_ * 2 * HW
+    dx, dz = xw - E['ic'][0], zw - E['ic'][1]; r = np.hypot(dx, dz) / E['Ri']; th = np.arctan2(dz, dx); rng = np.random.default_rng(7 if sg > 0 else 8)
+    sm = lambda e0, e1, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - e0) / (e1 - e0), 0, 1))
+    fib = sum(rng.uniform(0.4, 1) * np.sin(th * k + rng.uniform(0, 6.28) + 2.5 * np.sin(r * rng.uniform(3, 7) + rng.uniform(0, 6.28))) for k in rng.integers(18, 90, 14)) / 6
+    base = np.array(E['icol'], 'f'); PR = a.get('pupil', 0.36)
+    lum = (0.78 + 0.5 * np.exp(-((r - 0.55) / 0.22) ** 2) + 0.16 * fib * sm(PR, PR + 0.25, r)) * (1 - 0.62 * sm(0.74, 1.0, r))            # lighter mid ring, fine fibres, dark outer ring
+    lum = lum * (1 + 0.28 * np.exp(-((r - PR - 0.07) / 0.06) ** 2))                                                                     # light ring round the pupil
+    iris = np.clip(base[None, None] * a.get('iris_gain', 0.98) * lum[..., None], 0, 1)
+    iris = iris * sm(PR - 0.03, PR + 0.03, r)[..., None] + np.array([0.012, 0.010, 0.010]) * (1 - sm(PR - 0.03, PR + 0.03, r))[..., None]
+    white = np.array(a.get('white_col', (0.93, 0.915, 0.90)), 'f'); pink = np.array(a.get('white_edge', (0.90, 0.82, 0.79)), 'f')
+    de = np.hypot(xw - c[0], zw - c[2]) / R; scl = white[None, None] * (1 - sm(0.45, 1.0, de)[..., None]) + pink[None, None] * sm(0.45, 1.0, de)[..., None]
+    k = sm(0.96, 1.05, r)[..., None]; tex = iris * (1 - k) + scl * k
+    tex = ndimage.gaussian_filter(tex, (1.2, 1.2, 0))
+    im = bpy.data.images.new('eye_' + ('L' if sg > 0 else 'R'), S_, S_, alpha=False); im.pixels.foreach_set(np.dstack([tex, np.ones((S_, S_, 1))]).astype('f').ravel()); im.pack()
+    m = bpy.data.materials.new('W_eye' + ('L' if sg > 0 else 'R')); m.use_nodes = True; bs = m.node_tree.nodes['Principled BSDF']; bs.inputs['Roughness'].default_value = 0.1
+    tn = m.node_tree.nodes.new('ShaderNodeTexImage'); tn.image = im; tn.extension = 'EXTEND'; m.node_tree.links.new(tn.outputs['Color'], bs.inputs['Base Color'])
+    V, F, UV, COL = [], [], [], []; NR, NS = 22, 48; RC = min(0.92 * R, HW * 0.97)
+    def shade(x, z):
+        xs = E['xs']
+        if x <= xs[0] or x >= xs[-1]: return 0.45
+        zl = float(np.interp(x, xs, E['zlo'])); zt = float(np.interp(x, xs, E['zhi']))
+        if z >= zt or z <= zl: return 0.45
+        top = 0.6 + 0.4 * ss(0, a.get('lid_shadow', 0.0028), zt - z); edge = 0.88 + 0.12 * ss(0, 0.0015, min(z - zl, x - xs[0], xs[-1] - x))
+        return top * edge
+    for j in range(NR + 1):
+        rho = RC * j / NR
+        for i in range(NS if j else 1):
+            t = 2 * math.pi * i / NS; x = c[0] + rho * math.cos(t); z = c[2] + rho * math.sin(t)
+            V.append((x, c[1] - math.sqrt(R * R - rho * rho), z)); UV.append(((x - c[0]) / (2 * HW) + 0.5, (z - c[2]) / (2 * HW) + 0.5)); sh = shade(x, z); COL.append((sh, sh, sh, 1))
+    for i in range(NS): F.append((0, 1 + i, 1 + (i + 1) % NS))
+    for j in range(1, NR):
+        b0, b1 = 1 + (j - 1) * NS, 1 + j * NS
+        for i in range(NS): F.append((b0 + i, b1 + i, b1 + (i + 1) % NS, b0 + (i + 1) % NS))
+    eb = add('X_Eye' + ('L' if sg > 0 else 'R'), V, F, m); em = eb.data
+    ul = em.uv_layers.new(name='UVMap'); 
+    for l in em.loops: ul.data[l.index].uv = UV[l.vertex_index]
+    ca = em.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set('color', np.array(COL, 'f').ravel()); em.color_attributes.active_color = ca
+    if a.get('head', 1): head_keys(eb, [Vector(v) for v in V])
+bpy.ops.export_scene.gltf(filepath=a['out'], export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=88, export_morph=True, export_morph_normal=False, export_vertex_color='ACTIVE' if (EYES or a.get('feather', 0) or a.get('feather_in', 0) or a.get('feather_band', 0)) else 'NONE', export_extras=True)
 print('OK')
