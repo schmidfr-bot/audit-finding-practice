@@ -215,7 +215,9 @@ if a.get('eyeballs', 0):
             if hi_ - lo_ < 1e-9: continue
             z_ = A_[1] + (xs[m] - A_[0]) / (B_[0] - A_[0]) * (B_[1] - A_[1]); zlo[m] = np.minimum(zlo[m], z_); zhi[m] = np.maximum(zhi[m], z_)
         zlo_s = ndimage.gaussian_filter1d(zlo, a.get('lid_smooth', 8), mode='nearest'); zhi_s = ndimage.gaussian_filter1d(zhi, a.get('lid_smooth', 8), mode='nearest')   # rounded outline for the blink, so the closed lid has no kinks
-        EYES[sg] = dict(poly=poly, c=sc, R=sR, ic=(icx, icz), Ri=float(Ri), icol=icol, scol=scol, xs=xs, zlo=zlo, zhi=zhi, zlo_s=zlo_s, zhi_s=np.maximum(zhi_s, zlo_s + 1e-5), inside=inside)
+        t_ = (xs - (xs[0] + xs[-1]) / 2) / ((xs[-1] - xs[0]) / 2); e0, e1 = (zlo[0] + zhi[0]) / 2, (zlo[-1] + zhi[-1]) / 2; lin = e0 + (e1 - e0) * (t_ + 1) / 2
+        mid = len(xs) // 2; sag = lin[mid] - (zlo[mid] + a.get('lid_meet', 0.15) * (zhi[mid] - zlo[mid])); zc = lin - sag * (1 - t_ ** 2)   # closed line: a parabola through both corners
+        EYES[sg] = dict(poly=poly, c=sc, R=sR, ic=(icx, icz), Ri=float(Ri), icol=icol, scol=scol, xs=xs, zlo=zlo, zhi=zhi, zlo_s=zlo_s, zhi_s=np.maximum(zhi_s, zlo_s + 1e-5), zc=zc, inside=inside)
         print('eye', sg, 'opening', len(poly), 'pts x', poly[:, 0].min(), poly[:, 0].max(), 'z', poly[:, 1].min(), poly[:, 1].max(), '| ball', sc, sR, 'fit err mm', float(abs(res).mean() * 1000), float(abs(res).max() * 1000), '| iris', icx, icz, Ri, icol, 'white', scol)
 bm = bmesh.new(); bm.from_mesh(me); uvl = bm.loops.layers.uv.active
 inn = bm.verts.layers.float.new('inner'); fth = bm.verts.layers.float.new('feather')                       # how much the lip edge darkens toward the mouth inside (soft edge when the mouth opens)
@@ -398,22 +400,23 @@ def blink(p, s):
     else: return None
     f = 1 - ss(EHW - 0.003, EHW + 0.002, abs(dx))
     return (0, -0.0006 * f, (zn - p.z) * f)
-def blink_ball(p, s):            # with real eyeballs: the upper lid slides down over the ball to the lower lid, following the opening's own outline
+def blink_ball(p, s):            # with real eyeballs: both lids go to one clean closed line (a soft arc from corner to corner, near the lower lid); the upper lid does most of the travel
     E = EYES[1 if p.x > 0 else -1]; xs = E['xs']; T = a.get('lid_taper', 0.004)
     if p.x <= xs[0] - T or p.x >= xs[-1] + T or abs(p.z - EZ) > 0.02 or p.y < GY: return None
-    xe = min(max(p.x, xs[0]), xs[-1]); zl = float(np.interp(xe, xs, E['zlo_s'])); zt = float(np.interp(xe, xs, E['zhi_s']))
+    xe = min(max(p.x, xs[0]), xs[-1]); zl = float(np.interp(xe, xs, E['zlo'])); zt = float(np.interp(xe, xs, E['zhi'])); zc = float(np.interp(xe, xs, E['zc']))
     out = max(xs[0] - p.x, p.x - xs[-1], 0.0)
     if out > 0:                                                       # just past a corner the skin still follows a little, so the closed lid runs out smoothly instead of ending in a point
-        k = 1 - ss(0, T, out); mid = (zl + zt) / 2; zl = mid - (mid - zl) * k; zt = mid + (zt - mid) * k
-    zt = max(zt, zl + 1e-5); band = a.get('lid_band', 0.010); CL = a.get('lid_gap', 0.02); closed = zl + (zt - zl) * CL
-    RG = min(a.get('lash_rigid', 0.002), band * 0.5)                  # the lash line just above the edge comes down as it is; the lid skin above it stretches
-    if zl + 1e-6 < p.z <= zt + 1e-6: zn = zl + (p.z - zl) * CL
-    elif zt < p.z <= zt + RG: zn = closed + (p.z - zt)
-    elif zt + RG < p.z < zt + band: u = (p.z - zt - RG) / (band - RG); u = u * u * (3 - 2 * u) * 0.5 + u * 0.5; zn = closed + RG + u * (zt + band - closed - RG)
+        k = 1 - ss(0, T, out); zl = zc - (zc - zl) * k; zt = zc + (zt - zc) * k
+    band = a.get('lid_band', 0.010); RG = min(a.get('lash_rigid', 0.002), band * 0.5); LB = a.get('lid_low_band', 0.004); eps = 2e-5
+    if zl - eps <= p.z <= zt + eps: zn = zc                            # the lid edges (and their inner rims) meet on the closed line
+    elif zt < p.z <= zt + RG: zn = zc + (p.z - zt)                     # the lash line just above the edge comes down as it is
+    elif zt + RG < p.z < zt + band: u = (p.z - zt - RG) / (band - RG); u = u * u * (3 - 2 * u) * 0.5 + u * 0.5; zn = zc + RG + u * (zt + band - zc - RG)
+    elif zl - LB < p.z < zl: u = (zl - p.z) / LB; zn = p.z + (zc - zl) * (1 - u * u * (3 - 2 * u))   # skin under the lower lid follows it
     else: return None
     c = E['c']; h2 = (E['R'] + 0.0002) ** 2 - (p.x - c[0]) ** 2 - (zn - c[2]) ** 2
     ty = c[1] - math.sqrt(h2) if h2 > 0 else p.y                      # front of the ball at the lid's new place
-    return (0, min(0.0, ty - p.y) * min(1.0, abs(zn - p.z) / 0.0015) - 0.0003 * min(1.0, abs(zn - p.z) / 0.001), zn - p.z)
+    m = min(1.0, abs(zn - p.z) / 0.0015)
+    return (0, min(0.0, ty - p.y) * m - 0.0003 * m, zn - p.z)
 for nm, fn in (('jawOpen', jawOpen), ('mouthWide', mouthWide), ('mouthRound', mouthRound), ('mouthPress', mouthPress), ('mouthFV', mouthFV), ('blink', blink_ball if EYES else blink)): key(nm, fn)
 # breathing on the body part: chest swells forward and sideways, shoulders rise a little; neck and head stay still
 if a.get('breath', 1):
