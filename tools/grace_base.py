@@ -32,7 +32,10 @@ if a.get('bake', 0):
     hi = o.copy(); hi.data = me.copy(); hi.name = 'HI'; bpy.context.collection.objects.link(hi)
 # weld the vertices that the file duplicates along texture seams; otherwise decimation tears the surface open there and dark cracks show on the skin
 import bmesh
-bm = bmesh.new(); bm.from_mesh(me); n0 = len(bm.verts); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=a.get('weld', 2e-6)); print('welded', n0, '->', len(bm.verts)); bm.to_mesh(me); bm.free(); me.update()
+bm = bmesh.new(); bm.from_mesh(me)
+if a.get('cut_z'):   # drop everything below this height (legs that never show in the frame)
+    cz = a['cut_z']; dead = [f for f in bm.faces if all(v.co.z < cz for v in f.verts)]; bmesh.ops.delete(bm, geom=dead, context='FACES'); print('cut', len(dead), 'faces below', cz)
+n0 = len(bm.verts); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=a.get('weld', 2e-6)); print('welded', n0, '->', len(bm.verts)); bm.to_mesh(me); bm.free(); me.update()
 n = len(me.vertices); co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(n, 3)
 face = (co[:, 0] > x0) & (co[:, 0] < x1) & (co[:, 2] > z0) & (co[:, 2] < z1) & (co[:, 1] < ymax)
 vg = o.vertex_groups.new(name='body')
@@ -77,8 +80,12 @@ if hi is not None:
     bpy.data.objects.remove(hi); bpy.data.materials.remove(mat_hi)
     for im in list(bpy.data.images):
         if im.users == 0: bpy.data.images.remove(im)
+colim = None
+for nd in o.data.materials[0].node_tree.nodes:
+    if nd.type == 'BSDF_PRINCIPLED' and nd.inputs['Base Color'].links: colim = nd.inputs['Base Color'].links[0].from_node.image
 for im in bpy.data.images:
-    if im.size[0] > a.get('tex', 2048): im.scale(a.get('tex', 2048), a.get('tex', 2048))
+    t = a.get('tex_col', a.get('tex', 2048)) if im == colim else a.get('tex', 2048)   # tex_col: keep the colour picture larger when the face is a small part of it
+    if im.size[0] > t: im.scale(t, t)
     if im.size[0]: im.pack()
 o.name = 'X_Meshy'; me.materials[0].name = 'W_meshy'
 bpy.ops.wm.save_as_mainfile(filepath=a['out'])
