@@ -1115,7 +1115,7 @@ function armLife(now, dt, talking) {
   for (const k of ['L', 'R']) {
     const A = armS[k];
     if (!A.bones) { A.bones = ['upper', 'fore', 'hand'].map(n => sc.getObjectByName(`arm${k}_${n}`)); if (A.bones.some(b => !b)) { A.bones = null; return; }
-      A.bones[1].rotation.order = 'ZYX'; }   // forearm: bend at the elbow first, then turn about the upper arm's long axis (brings it across the body or out to the side)
+      A.bones[1].rotation.order = 'ZYX'; A.mid = sc.getObjectByName(`arm${k}_elbow`) || null; }   // forearm: bend at the elbow first, then turn about the upper arm's long axis (brings it across the body or out to the side)
     if (now > A.next) {
       A.t = [(Math.random() * 0.9 - 0.3) * ARM_AMT, Math.random() * (talking ? 0.9 : 0.6) * ARM_AMT, (Math.random() * 1.2 - 0.4) * ARM_AMT,
              (Math.random() * 1.2 - 0.2) * (talking ? 1 : 0.7) * ARM_AMT];   // from the resting place: a touch in toward her side (-) or a little out (+)
@@ -1133,6 +1133,7 @@ function armLife(now, dt, talking) {
       r.y = m * ((j === 0 ? val(3) + ARM_REST : j === 1 ? ELB_OUT : 0) + P[j * 3 + 1] * D);   // out from her side (+) or in toward it (-); the forearm sits a little back out so the hand stays beside the hip
       r.z = m * P[j * 3 + 2] * D;                                                     // turn about the bone's long axis
     }
+    if (A.mid) A.mid.quaternion.identity().slerp(A.bones[1].quaternion, 0.5);   // helper joint at the elbow goes half as far as the forearm, which keeps the sleeve full there
   }
 }
 function idleLife(now, dt, tb) {

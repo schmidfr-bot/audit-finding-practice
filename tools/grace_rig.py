@@ -442,8 +442,15 @@ if ARM:
             x0 = XA + (XT - XA) * min(1.0, max(0.0, p[2] - PZ) / 0.09); mem = ss(x0 - 0.008, x0 + 0.008, x)   # soft edge, so a turned joint never tears the sleeve from the body
             wa = mem * ss(BS[0], BS[1], float((p - S) @ d1))
             if wa < 1e-4: continue
-            wf = ss(-BE, BE, float((p - E) @ de)); wh = ss(-BW, BW, float((p - Wr) @ dw)) * wf
-            rows.append((v.index, wa * (1 - wf), wa * wf * (1 - wh), wa * wf * wh))
+            se = float((p - E) @ de); wh = ss(-BW, BW, float((p - Wr) @ dw))
+            if ARM.get('elbow_mid'):
+                # helper joint at the elbow (bone arm?_elbow, which the page turns half as far as the forearm): the skin there goes from upper arm to helper to
+                # forearm, each step only half the turn, so the sleeve does not pinch thin when the elbow bends and turns a lot
+                wu_ = 1 - ss(-BE, 0, se); wf = ss(0, BE, se); wm = 1 - wu_ - wf; wh *= wf
+                rows.append((v.index, wa * wu_, wa * wf * (1 - wh), wa * wf * wh, wa * wm))
+            else:
+                wf = ss(-BE, BE, se); wh *= wf
+                rows.append((v.index, wa * (1 - wf), wa * wf * (1 - wh), wa * wf * wh, 0.0))
             if th: v.co = Vector(S + rot(p - S, (0, 1, 0), th * wa))
         if ARM.get('thick'):
             # fuller sleeve: push the arm out along its surface direction, most on the inner side (facing the body), from the armpit down to the cuff,
@@ -602,13 +609,14 @@ if ARMW:
     root = bone('body_root', (0, 0, 1.2))
     for nm, (S, E, Wr, T) in ARMJ.items():
         u = bone('arm%s_upper' % nm, S, root); f = bone('arm%s_fore' % nm, E, u); bone('arm%s_hand' % nm, Wr, f)
+        if ARM.get('elbow_mid'): bone('arm%s_elbow' % nm, E, u)
     bpy.ops.object.mode_set(mode='OBJECT')
     wroot = np.ones(len(me.vertices)); G = {}
     for nm, rows in ARMW.items():
-        for suf in ('upper', 'fore', 'hand'): G[nm + suf] = o.vertex_groups.new(name='arm%s_%s' % (nm, suf))
-        for i, wu, wf, wh in rows:
-            wroot[i] -= wu + wf + wh
-            for suf, w in (('upper', wu), ('fore', wf), ('hand', wh)):
+        for suf in ('upper', 'fore', 'hand') + (('elbow',) if ARM.get('elbow_mid') else ()): G[nm + suf] = o.vertex_groups.new(name='arm%s_%s' % (nm, suf))
+        for i, wu, wf, wh, wm in rows:
+            wroot[i] -= wu + wf + wh + wm
+            for suf, w in (('upper', wu), ('fore', wf), ('hand', wh), ('elbow', wm)):
                 if w > 1e-5: G[nm + suf].add([i], float(w), 'REPLACE')
     gr = o.vertex_groups.new(name='body_root')
     for i in np.nonzero(wroot > 1e-5)[0]: gr.add([int(i)], float(wroot[i]), 'REPLACE')
