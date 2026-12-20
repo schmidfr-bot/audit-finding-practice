@@ -1101,7 +1101,7 @@ function armGesture(now, talking) {
     if (talking && !armG.was) armG.next = Math.max(armG.next, now + 700 + Math.random() * 2500);   // a moment into the sentence, not on its first word
     armG.was = talking;
     if (!armG.arm && talking && now > armG.next) {
-      const name = Math.random() < 0.55 ? 'low' : 'open', amt = 0.75 + Math.random() * 0.25;
+      const name = 'low', amt = 0.85 + Math.random() * 0.15;   // only the waist move plays for now (Frank); 'open' stays reachable with ?pose=open
       armG.arm = Math.random() < 0.65 ? 'R' : 'L'; armG.pose = ARM_POSES[name].map(v => v * amt); armG.until = now + 2200 + Math.random() * 3800;
     }
     if (armG.arm && !talking) armG.until = Math.min(armG.until, now + 900);   // she stopped: the arm goes back down soon
