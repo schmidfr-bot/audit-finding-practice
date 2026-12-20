@@ -445,6 +445,29 @@ if ARM:
             wf = ss(-BE, BE, float((p - E) @ de)); wh = ss(-BW, BW, float((p - Wr) @ dw)) * wf
             rows.append((v.index, wa * (1 - wf), wa * wf * (1 - wh), wa * wf * wh))
             if th: v.co = Vector(S + rot(p - S, (0, 1, 0), th * wa))
+        if ARM.get('thick'):
+            # fuller sleeve: push the arm out along its surface direction, most on the inner side (facing the body), from the armpit down to the cuff,
+            # then relax that band a little so small dents and points in the scan smooth out
+            TK, TI = ARM['thick'], ARM.get('thick_in', 2.0); Lw = float(np.linalg.norm(Wr - S)); dw_ = nrm(Wr - S)
+            me.update(); idx_ = []; off = {}
+            for i, wa, *_ in rows:
+                v = me.vertices[i]; p = np.array(v.co, 'd'); t = float((p - S) @ dw_) / Lw
+                prof = ss(0.12, 0.30, t) * (1 - ss(0.93, 1.0, t))          # nothing at the shoulder top or past the cuff
+                if prof * wa < 1e-3: continue
+                n_ = np.array(v.normal, 'd'); inner = max(0.0, -n_[0] * sg)
+                off[i] = n_ * TK * prof * wa * (1 + (TI - 1) * inner); idx_.append(i)
+            for i, d_ in off.items(): me.vertices[i].co = Vector(np.array(me.vertices[i].co, 'd') + d_)
+            if ARM.get('thick_smooth', 0):
+                band = set(idx_); nb = {i: [] for i in band}
+                for e in me.edges:
+                    a_, b_ = e.vertices
+                    if a_ in band: nb[a_].append(b_)
+                    if b_ in band: nb[b_].append(a_)
+                for _ in range(ARM['thick_smooth']):
+                    cur = {i: np.array(me.vertices[i].co, 'd') for i in band}
+                    for i in band:
+                        if nb[i]: me.vertices[i].co = Vector(cur[i] * 0.5 + 0.5 * np.mean([np.array(me.vertices[j].co, 'd') if j not in cur else cur[j] for j in nb[i]], 0))
+            print('arm', sg, 'thickened', len(idx_))
         nm = 'L' if sg > 0 else 'R'; ARMW[nm] = rows; ARMJ[nm] = [S] + [S + rot(q - S, (0, 1, 0), th) for q in (E, Wr, T)]
         print('arm', nm, 'verts', len(rows), 'joints', [j.round(3).tolist() for j in ARMJ[nm]])
     me.update()
