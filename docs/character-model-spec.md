@@ -135,8 +135,9 @@ Bones per side (L = her left): upper arm, elbow helper, forearm, hand, knuckles 
 | Gesture pose "low" (palm) | [-3,0,0, -48,0,42, -4,0,-70, -3]: shoulder, elbow, hand (x,y,z degrees) and extra finger curl. Hand comes up to the sweater hem, palm turns open (40% of the turn done by the forearm) |
 | Timing | Rise in about .4-.55 s (springs 6.2 shoulder, 5.4 elbow, 4.6 hand, 3.8 fingers; x1.7 while rising), hold .5 s at the top (`?hold=`), back down in about 1 s |
 | Trigger | Only while she talks: on a stressed word once 5-14 s have passed since the last one (or 4 s later without one) |
-| First answer | Her first answer in each meeting always gets a gesture with a clear nod (x.9-1.15), .6-1.3 s after she starts, on a stressed word (Frank 2026-12-20) |
+| First answer | Her first answer in each meeting always gets a gesture with a clear nod (x1-1.2), .5-1 s after she starts, without waiting for a stressed word; if she stops first, it carries to her next answer (Frank 2026-12-20) |
 | Answering | Counts as still talking until 1 s of quiet, so pauses between words don't restart the wait |
+| Left palm | On palm-up moves her left hand turns 25 degrees further open and fingers straighten 5 degrees (`?lpalm=`; Frank 2026-12-20) |
 | Which arm | Right 45%, left 35%, both 20% |
 | Main point | Both hands, big nod, strong brows, 1.4x hold; fires on "!" at most every 12 s |
 | Off switches | `?bend=0` no gestures, `?pose=low` holds the pose, `?beat=7` brings back the small bounce |

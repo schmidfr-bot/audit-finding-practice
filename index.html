@@ -1138,6 +1138,7 @@ const ARM_VARS = {
   lift:   { pose: [-5, 0, 0, -60, 0, 44, -2, 0, -75, -6], w: 1, hold: 0.8, both: false },   // a little higher and across, palm up
 };
 const ARM_VAR_Q = new URLSearchParams(location.search).get('gest');   // ?gest=palm|small|offer|settle|lift plays only that one
+const L_PALM = +(new URLSearchParams(location.search).get('lpalm') ?? 25);   // extra degrees of palm turn on the left hand (?lpalm=)
 const FORE_TW = 0.4;   // share of the palm turn done by the forearm (the rest at the wrist)
 const FING_AX = [0.33, 0.944, -0.015], FING_REST = +(new URLSearchParams(location.search).get('curl') ?? 14);   // the fingers' bending axis (left hand; mirrored for the right) and their relaxed curl in degrees at each of the two finger joints
 const ARM_POSE_W = [6.2, 6.2, 6.2, 5.4, 5.4, 5.4, 4.6, 4.6, 4.6, 3.8];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
@@ -1165,12 +1166,13 @@ function armGesture(now, talking) {
     if (answering && !armG.was) armG.next = Math.max(armG.next, now + 700 + Math.random() * 2500);   // a moment into the sentence, not on its first word
     // her first answer in each meeting always has a gesture with a clear nod (Frank), a moment in, on the first stressed word
     if (armG.firstFor !== shown) { armG.firstFor = shown; armG.first = true; }
-    if (answering && !armG.was && armG.first && !armG.arm) { armG.next = now + 600 + Math.random() * 700; armG.force = true; armG.first = false; }
+    if (answering && !armG.was && armG.first && !armG.arm) { armG.next = now + 500 + Math.random() * 500; armG.force = true; }
+    if (!answering && armG.was && armG.force) armG.force = false;   // she stopped before it played: keep it for her next answer
     armG.was = answering;
     // land the gesture on a stressed word: a jump in her voice level above its recent average (the same cue as the stressed-word nod), or after 4 s anyway
     const dtl = Math.min(0.1, (now - (armG.lt || now)) / 1000); armG.lt = now; armG.avg = (armG.avg || 0) + ((talking ? level : 0) - (armG.avg || 0)) * (1 - Math.exp(-dtl * 4));
     const stress = talking && level - armG.avg > 0.12;
-    if (!armG.arm && answering && now > armG.next && (stress || (talking && now > armG.next + 4000))) {
+    if (!armG.arm && answering && now > armG.next && (armG.force || stress || (talking && now > armG.next + 4000))) {   // the first-answer gesture doesn't wait for a stressed word, since a short answer may have none
       const amt = 0.88 + Math.random() * 0.12;
       // pick a variation, never the same one twice in a row, and not the same hand three times running
       const names = ARM_VAR_Q && ARM_VARS[ARM_VAR_Q] ? [ARM_VAR_Q] : Object.keys(ARM_VARS).filter(n => n !== armG.lastVar);
@@ -1183,7 +1185,7 @@ function armGesture(now, talking) {
       armG.hands = [...(armG.hands || []).slice(-1), arm];
       armG.arm = arm; armG.big = false; armG.hold = v.hold * (0.8 + Math.random() * 0.4);
       armG.nodAmt = Math.random() < 0.25 ? 0 : 0.5 + Math.random() * 0.6;   // the nod with it varies too, and sometimes there is none
-      if (armG.force) { armG.nodAmt = 0.9 + Math.random() * 0.25; armG.force = false; }
+      if (armG.force) { armG.nodAmt = 1 + Math.random() * 0.2; armG.force = false; armG.first = false; }
       armG.pose = v.pose.map(x => x * amt); armG.t0 = now;
     }
     if (armG.arm) {
@@ -1192,7 +1194,8 @@ function armGesture(now, talking) {
       armG.beat = BEAT_DEG * wave(tb); armG.beatH = BEAT_DEG * 0.6 * wave(tb - 0.07);
       if (tb > T + (BEAT_DEG ? 0.25 : ARM_HOLD * (armG.big ? 1.4 : armG.hold ?? 1))) { armG.arm = null; armG.big = false; armG.hold = 1; armG.nodAmt = 1; armG.next = now + 5000 + Math.random() * 9000; }   // a short rest after the second beat, then back to her side
     }
-    if (armG.arm) for (const k of armG.arm) tgt[k] = armG.pose;
+    // her left hand opens its palm further than the right (Frank): more turn at the wrist and straighter fingers, on the palm-up moves
+    if (armG.arm) for (const k of armG.arm) tgt[k] = k === 'L' && armG.pose[8] < -30 ? armG.pose.map((x, i) => i === 8 ? x - L_PALM : i === 9 ? x - 5 : x) : armG.pose;
   }
   for (const k of ['L', 'R']) armS[k].pt = tgt[k] || armS[k].pt.map(() => 0);
 }
