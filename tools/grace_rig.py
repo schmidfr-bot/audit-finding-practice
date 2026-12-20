@@ -439,8 +439,7 @@ if ARM:
         for v in me.vertices:
             p = np.array(v.co, 'd'); x = p[0] * sg
             if x < XT or p[2] > S[2] + 0.05: continue
-            if p[2] < PZ: mem = 1.0 if x > XA else 0.0
-            else: x0 = XA + (XT - XA) * min(1.0, (p[2] - PZ) / 0.09); mem = ss(x0, max(x0 + 0.01, XA + 0.01), x)
+            x0 = XA + (XT - XA) * min(1.0, max(0.0, p[2] - PZ) / 0.09); mem = ss(x0 - 0.008, x0 + 0.008, x)   # soft edge, so a turned joint never tears the sleeve from the body
             wa = mem * ss(BS[0], BS[1], float((p - S) @ d1))
             if wa < 1e-4: continue
             wf = ss(-BE, BE, float((p - E) @ de)); wh = ss(-BW, BW, float((p - Wr) @ dw)) * wf
