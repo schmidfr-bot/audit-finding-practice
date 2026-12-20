@@ -1085,27 +1085,35 @@ const ELB_OUT = (+(new URLSearchParams(location.search).get('elb') ?? 5) || 0) *
 // resting place and the small drift. Every joint eases there on its own soft spring (no overshoot); the shoulder leads, the elbow follows and the hand trails a
 // little, so the move starts gently, never snaps, and the parts don't arrive at the same instant ("not too rigid and sudden"). ?pose=low|open holds one to look at;
 // ?bend=0 turns the gestures off.
-const ARM_POSES = { low: [-3, 0, 0, -52, 0, 50, -8, 0, 0, 16], open: [-8, 10, 0, -105, 0, -40, 5, 0, -50, -6] };   // the tenth number is extra finger curl
+const ARM_POSES = { low: [-3, 0, 0, -52, 0, 50, -8, 0, -28, 4], open: [-8, 10, 0, -105, 0, -40, 5, 0, -50, -6] };   // the tenth number is extra finger curl
 const FING_AX = [0.33, 0.944, 0.014], FING_REST = +(new URLSearchParams(location.search).get('curl') ?? 14);   // the fingers' bending axis (left hand; mirrored for the right) and their relaxed curl in degrees at each of the two finger joints
-const ARM_POSE_W = [1.9, 1.9, 1.9, 1.6, 1.6, 1.6, 1.25, 1.25, 1.25, 1.0];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
+const ARM_POSE_W = [3.3, 3.3, 3.3, 2.9, 2.9, 2.9, 2.4, 2.4, 2.4, 2.0];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
 const ARM_BEND = new URLSearchParams(location.search).get('bend') !== '0', ARM_POSE_Q = new URLSearchParams(location.search).get('pose');
 const mkArm = () => ({ x: [0, 0, 0, 0], v: [0, 0, 0, 0], t: [0, 0, 0, 0], next: 0, bones: null, p: Array(10).fill(0), pv: Array(10).fill(0), pt: Array(10).fill(0), fc: 0, fv: 0, ft: 0, fnext: 0 });
 const armS = { L: mkArm(), R: mkArm() };
 const armG = { arm: null, until: 0, next: 0, was: false };   // the gesture now playing: which arm, until when, and when the next one may start
+// The emphasis gesture (Frank): the hand comes up to her waist a little briskly with the palm turned slightly open, beats up and down twice quickly as if
+// stressing two words, then goes back to her side. The beats are a short sine at the elbow that fades in and out, with the hand following a moment later.
+const ARM_RISE = 1150, BEAT_HZ = 2.6, BEAT_N = 2, BEAT_DEG = +(new URLSearchParams(location.search).get('beat') ?? 7);   // ms before the beats start; beats per second; how many; size in degrees
 function armGesture(now, talking) {
   const hp = window.__dale?.armPose;   // test hook: { R: 'low' } or { R: [nine angles] }
   const tgt = { L: null, R: null };
+  armG.beat = 0; armG.beatH = 0;
+  if (window.__dale?.armGo) { armG.arm = window.__dale.armGo; armG.pose = ARM_POSES.low; armG.t0 = now; window.__dale.armGo = null; }   // test hook: play the gesture once
   if (hp) { for (const k of ['L', 'R']) tgt[k] = typeof hp[k] === 'string' ? ARM_POSES[hp[k]] : hp[k] || null; }
   else if (ARM_POSE_Q && ARM_POSES[ARM_POSE_Q]) tgt.R = ARM_POSES[ARM_POSE_Q];
   else if (ARM_BEND && ARM_AMT) {
     if (talking && !armG.was) armG.next = Math.max(armG.next, now + 700 + Math.random() * 2500);   // a moment into the sentence, not on its first word
     armG.was = talking;
     if (!armG.arm && talking && now > armG.next) {
-      const name = 'low', amt = 0.85 + Math.random() * 0.15;   // only the waist move plays for now (Frank); 'open' stays reachable with ?pose=open
-      armG.arm = Math.random() < 0.65 ? 'R' : 'L'; armG.pose = ARM_POSES[name].map(v => v * amt); armG.until = now + 2200 + Math.random() * 3800;
+      const amt = 0.88 + Math.random() * 0.12;
+      armG.arm = Math.random() < 0.65 ? 'R' : 'L'; armG.pose = ARM_POSES.low.map(v => v * amt); armG.t0 = now;
     }
-    if (armG.arm && !talking) armG.until = Math.min(armG.until, now + 900);   // she stopped: the arm goes back down soon
-    if (armG.arm && now > armG.until) { armG.arm = null; armG.next = now + 5000 + Math.random() * 9000; }
+    if (armG.arm) {
+      const T = BEAT_N / BEAT_HZ, tb = (now - armG.t0 - ARM_RISE) / 1000, wave = t => t > 0 && t < T ? Math.sin(2 * Math.PI * BEAT_HZ * t) * Math.min(1, t * 9, (T - t) * 9) : 0;
+      armG.beat = BEAT_DEG * wave(tb); armG.beatH = BEAT_DEG * 0.6 * wave(tb - 0.07);
+      if (tb > T + 0.25) { armG.arm = null; armG.next = now + 5000 + Math.random() * 9000; }   // a short rest after the second beat, then back to her side
+    }
     if (armG.arm) tgt[armG.arm] = armG.pose;
   }
   for (const k of ['L', 'R']) armS[k].pt = tgt[k] || armS[k].pt.map(() => 0);
@@ -1131,7 +1139,7 @@ function armLife(now, dt, talking) {
     const D = Math.PI / 180, m = k === 'L' ? -1 : 1, P = A.p;
     for (let j = 0; j < 3; j++) {
       const r = A.bones[j].rotation;
-      r.x = -val(j) + P[j * 3] * D;                                                   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
+      r.x = -val(j) + (P[j * 3] - (armG.arm === k ? (j === 1 ? armG.beat : j === 2 ? armG.beatH : 0) : 0)) * D;                                                   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
       r.y = m * ((j === 0 ? val(3) + ARM_REST : j === 1 ? ELB_OUT : 0) + P[j * 3 + 1] * D);   // out from her side (+) or in toward it (-); the forearm sits a little back out so the hand stays beside the hip
       r.z = m * P[j * 3 + 2] * D;                                                     // turn about the bone's long axis
     }
