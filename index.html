@@ -1080,24 +1080,59 @@ const ARM_AMT = +(new URLSearchParams(location.search).get('arms') ?? 1) || 0;
 const ARM_DEG = [3, 8, 6, 5];   // most the shoulder (forward), elbow, wrist and shoulder (in / out from the body) turn, in degrees, at amount 1
 const ARM_REST = (+(new URLSearchParams(location.search).get('rest') ?? -16) || 0) * Math.PI / 180;   // resting angle at the shoulder: Meshy made her arms out in an A shape, so they hang in toward her sides (Frank: "arms at sides like normal"); ?rest= tries others
 const ELB_OUT = (+(new URLSearchParams(location.search).get('elb') ?? 5) || 0) * Math.PI / 180;
-const mkArm = () => ({ x: [0, 0, 0, 0], v: [0, 0, 0, 0], t: [0, 0, 0, 0], next: 0, bones: null });
+// Bigger gestures (Frank's two reference pictures): 'low' = forearm bent across the front of her waist, 'open' = forearm raised with the open hand out to her side.
+// Each is nine angles in degrees, [upper x, y, z, forearm x, y, z, hand x, y, z], written for her right arm and mirrored for the left. They are added on top of the
+// resting place and the small drift. Every joint eases there on its own soft spring (no overshoot); the shoulder leads, the elbow follows and the hand trails a
+// little, so the move starts gently, never snaps, and the parts don't arrive at the same instant ("not too rigid and sudden"). ?pose=low|open holds one to look at;
+// ?bend=0 turns the gestures off.
+const ARM_POSES = { low: [-4, 3, 0, -72, 0, 70, -5, 0, 0], open: [-8, 10, 0, -105, 0, -40, 5, 0, -50] };
+const ARM_POSE_W = [1.9, 1.9, 1.9, 1.6, 1.6, 1.6, 1.25, 1.25, 1.25];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
+const ARM_BEND = new URLSearchParams(location.search).get('bend') !== '0', ARM_POSE_Q = new URLSearchParams(location.search).get('pose');
+const mkArm = () => ({ x: [0, 0, 0, 0], v: [0, 0, 0, 0], t: [0, 0, 0, 0], next: 0, bones: null, p: Array(9).fill(0), pv: Array(9).fill(0), pt: Array(9).fill(0) });
 const armS = { L: mkArm(), R: mkArm() };
+const armG = { arm: null, until: 0, next: 0, was: false };   // the gesture now playing: which arm, until when, and when the next one may start
+function armGesture(now, talking) {
+  const hp = window.__dale?.armPose;   // test hook: { R: 'low' } or { R: [nine angles] }
+  const tgt = { L: null, R: null };
+  if (hp) { for (const k of ['L', 'R']) tgt[k] = typeof hp[k] === 'string' ? ARM_POSES[hp[k]] : hp[k] || null; }
+  else if (ARM_POSE_Q && ARM_POSES[ARM_POSE_Q]) tgt.R = ARM_POSES[ARM_POSE_Q];
+  else if (ARM_BEND && ARM_AMT) {
+    if (talking && !armG.was) armG.next = Math.max(armG.next, now + 700 + Math.random() * 2500);   // a moment into the sentence, not on its first word
+    armG.was = talking;
+    if (!armG.arm && talking && now > armG.next) {
+      const name = Math.random() < 0.55 ? 'low' : 'open', amt = 0.75 + Math.random() * 0.25;
+      armG.arm = Math.random() < 0.65 ? 'R' : 'L'; armG.pose = ARM_POSES[name].map(v => v * amt); armG.until = now + 2200 + Math.random() * 3800;
+    }
+    if (armG.arm && !talking) armG.until = Math.min(armG.until, now + 900);   // she stopped: the arm goes back down soon
+    if (armG.arm && now > armG.until) { armG.arm = null; armG.next = now + 5000 + Math.random() * 9000; }
+    if (armG.arm) tgt[armG.arm] = armG.pose;
+  }
+  for (const k of ['L', 'R']) armS[k].pt = tgt[k] || armS[k].pt.map(() => 0);
+}
 function armLife(now, dt, talking) {
   const sc = MODELS.grace_h; if (!sc) return;
+  armGesture(now, talking);
   for (const k of ['L', 'R']) {
     const A = armS[k];
-    if (!A.bones) { A.bones = ['upper', 'fore', 'hand'].map(n => sc.getObjectByName(`arm${k}_${n}`)); if (A.bones.some(b => !b)) { A.bones = null; return; } }
+    if (!A.bones) { A.bones = ['upper', 'fore', 'hand'].map(n => sc.getObjectByName(`arm${k}_${n}`)); if (A.bones.some(b => !b)) { A.bones = null; return; }
+      A.bones[1].rotation.order = 'ZYX'; }   // forearm: bend at the elbow first, then turn about the upper arm's long axis (brings it across the body or out to the side)
     if (now > A.next) {
       A.t = [(Math.random() * 0.9 - 0.3) * ARM_AMT, Math.random() * (talking ? 0.9 : 0.6) * ARM_AMT, (Math.random() * 1.2 - 0.4) * ARM_AMT,
              (Math.random() * 1.2 - 0.2) * (talking ? 1 : 0.7) * ARM_AMT];   // from the resting place: a touch in toward her side (-) or a little out (+)
       A.next = now + (talking ? 2500 + Math.random() * 4000 : 5000 + Math.random() * 8000);
     }
-    const W = 1.7, hold = window.__dale?.armHold;   // soft spring: no overshoot, about two seconds to settle
+    const W = 1.7, hold = window.__dale?.armHold, snap = window.__dale?.armSnap;   // soft spring: no overshoot, about two seconds to settle
     for (let i = 0; i < 4; i++) { A.v[i] += (W * W * (A.t[i] - A.x[i]) - 2 * W * A.v[i]) * dt; A.x[i] += A.v[i] * dt; }
+    const h = Math.min(dt, 0.05);
+    for (let i = 0; i < 9; i++) { const w = ARM_POSE_W[i]; if (snap) { A.p[i] = A.pt[i]; A.pv[i] = 0; } else { A.pv[i] += (w * w * (A.pt[i] - A.p[i]) - 2 * w * A.pv[i]) * h; A.p[i] += A.pv[i] * h; } }
     const val = i => (hold ? hold[i] ?? 0 : A.x[i]) * ARM_DEG[i] * Math.PI / 180;
-    for (let i = 0; i < 3; i++) A.bones[i].rotation.x = -val(i);
-    A.bones[1].rotation.y = (k === 'L' ? -1 : 1) * ELB_OUT;   // forearm turned back out a little at the elbow, so the upper arm can rest against her side while the hand stays beside the hip   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
-    A.bones[0].rotation.y = (k === 'L' ? -1 : 1) * (val(3) + ARM_REST);   // the whole arm swings out from her side (+) or in toward it (-); the bone's own y axis points backward after export, its z axis up
+    const D = Math.PI / 180, m = k === 'L' ? -1 : 1, P = A.p;
+    for (let j = 0; j < 3; j++) {
+      const r = A.bones[j].rotation;
+      r.x = -val(j) + P[j * 3] * D;                                                   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
+      r.y = m * ((j === 0 ? val(3) + ARM_REST : j === 1 ? ELB_OUT : 0) + P[j * 3 + 1] * D);   // out from her side (+) or in toward it (-); the forearm sits a little back out so the hand stays beside the hip
+      r.z = m * P[j * 3 + 2] * D;                                                     // turn about the bone's long axis
+    }
   }
 }
 function idleLife(now, dt, tb) {
