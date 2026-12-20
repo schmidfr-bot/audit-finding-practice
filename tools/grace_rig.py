@@ -426,7 +426,7 @@ for nm, fn in (('jawOpen', jawOpen), ('mouthWide', mouthWide), ('mouthRound', mo
 # arms (models that have them): a real joint chain per arm, shoulder -> elbow -> wrist -> hand (bones armL_upper / armL_fore / armL_hand, same for R;
 # L is the character's own left, x > 0). Every arm vertex follows its bone fully and the weights blend only across each joint, so the sleeve keeps its
 # thickness all the way up. The arms are first lowered toward the body by a rotation at the shoulder (in_deg). The page turns the bones a little.
-ARM = a.get('arms'); ARMW = {}; ARMJ = {}
+ARM = a.get('arms'); ARMW = {}; ARMJ = {}; ARMF = {}
 if ARM:
     def rot(v, ax, ang):
         ax = np.array(ax, 'd'); c, s_ = math.cos(ang), math.sin(ang); return v * c + np.cross(ax, v) * s_ + ax * (ax @ v) * (1 - c)
@@ -476,7 +476,24 @@ if ARM:
                     for i in band:
                         if nb[i]: me.vertices[i].co = Vector(cur[i] * 0.5 + 0.5 * np.mean([np.array(me.vertices[j].co, 'd') if j not in cur else cur[j] for j in nb[i]], 0))
             print('arm', sg, 'thickened', len(idx_))
-        nm = 'L' if sg > 0 else 'R'; ARMW[nm] = rows; ARMJ[nm] = [S] + [S + rot(q - S, (0, 1, 0), th) for q in (E, Wr, T)]
+        nm = 'L' if sg > 0 else 'R'
+        if ARM.get('fingers'):
+            # finger joints: the four fingers bend together at the knuckles (bone arm?_fing1) and again half way along (arm?_fing2). Meshy's fingers are partly
+            # joined, so one pair of joints per hand is enough for a relaxed curl. The hand's own directions come from its shape: long axis = wrist to
+            # fingertips, thin axis = through the palm; the curl turns about the third. The page reads the axis from the printed line.
+            FG = ARM['fingers']; hp = np.array([np.array(me.vertices[r[0]].co, 'd') for r in rows if r[3] > 0.5]); c0 = hp.mean(0)
+            m_ax = nrm(T - Wr); pn = np.array(FG.get('palm', (-1, 0.35, 0)), 'd') * np.array([sg, 1, 1]); n_ax = nrm(pn - m_ax * (pn @ m_ax))   # palm faces her thigh and a little back
+            print('hand box', hp.min(0).round(3).tolist(), hp.max(0).round(3).tolist(), len(hp))
+            if FG.get('flip'): n_ax = -n_ax
+            c_ax = nrm(np.cross(m_ax, n_ax)); tmax = float(((hp - Wr) @ m_ax).max()); K1, K2 = Wr + m_ax * tmax * FG.get('k1', 0.52), Wr + m_ax * tmax * FG.get('k2', 0.75); bf = FG.get('blend', 0.007)
+            fr = []
+            for r in rows:
+                p = np.array(me.vertices[r[0]].co, 'd'); g1 = ss(-bf, bf, float((p - K1) @ m_ax)); g2 = ss(-bf, bf, float((p - K2) @ m_ax))
+                fr.append((r[0], r[1], r[2], r[3] * (1 - g1), r[4], r[3] * g1 * (1 - g2), r[3] * g1 * g2))
+            rows = fr; ARMF[nm] = (K1, K2)
+            print('arm', nm, 'fingers: hand length %.3f' % tmax, 'curl axis', c_ax.round(3).tolist(), 'long', m_ax.round(3).tolist(), 'palm', n_ax.round(3).tolist())
+        else: rows = [r + (0.0, 0.0) for r in rows]
+        ARMW[nm] = rows; ARMJ[nm] = [S] + [S + rot(q - S, (0, 1, 0), th) for q in (E, Wr, T)]
         print('arm', nm, 'verts', len(rows), 'joints', [j.round(3).tolist() for j in ARMJ[nm]])
     me.update()
 # breathing on the body part: chest swells forward and sideways, shoulders rise a little; neck and head stay still
@@ -609,15 +626,16 @@ if ARMW:
         b = arm_d.edit_bones.new(name); b.head = Vector(head); b.tail = Vector(head) + Vector((0, 0.03, 0)); b.roll = 0; b.parent = parent; b.use_connect = False; return b
     root = bone('body_root', (0, 0, 1.2))
     for nm, (S, E, Wr, T) in ARMJ.items():
-        u = bone('arm%s_upper' % nm, S, root); f = bone('arm%s_fore' % nm, E, u); bone('arm%s_hand' % nm, Wr, f)
+        u = bone('arm%s_upper' % nm, S, root); f = bone('arm%s_fore' % nm, E, u); h_ = bone('arm%s_hand' % nm, Wr, f)
+        if nm in ARMF: bone('arm%s_fing2' % nm, ARMF[nm][1], bone('arm%s_fing1' % nm, ARMF[nm][0], h_))
         if ARM.get('elbow_mid'): bone('arm%s_elbow' % nm, E, u)
     bpy.ops.object.mode_set(mode='OBJECT')
     wroot = np.ones(len(me.vertices)); G = {}
     for nm, rows in ARMW.items():
-        for suf in ('upper', 'fore', 'hand') + (('elbow',) if ARM.get('elbow_mid') else ()): G[nm + suf] = o.vertex_groups.new(name='arm%s_%s' % (nm, suf))
-        for i, wu, wf, wh, wm in rows:
-            wroot[i] -= wu + wf + wh + wm
-            for suf, w in (('upper', wu), ('fore', wf), ('hand', wh), ('elbow', wm)):
+        for suf in ('upper', 'fore', 'hand') + (('elbow',) if ARM.get('elbow_mid') else ()) + (('fing1', 'fing2') if nm in ARMF else ()): G[nm + suf] = o.vertex_groups.new(name='arm%s_%s' % (nm, suf))
+        for i, wu, wf, wh, wm, w1, w2 in rows:
+            wroot[i] -= wu + wf + wh + wm + w1 + w2
+            for suf, w in (('upper', wu), ('fore', wf), ('hand', wh), ('elbow', wm), ('fing1', w1), ('fing2', w2)):
                 if w > 1e-5: G[nm + suf].add([i], float(w), 'REPLACE')
     gr = o.vertex_groups.new(name='body_root')
     for i in np.nonzero(wroot > 1e-5)[0]: gr.add([int(i)], float(wroot[i]), 'REPLACE')
