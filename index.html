@@ -1138,6 +1138,7 @@ const ARM_VARS = {
   lift:   { pose: [-5, 0, 0, -60, 0, 44, -2, 0, -75, -6], w: 1, hold: 0.8, both: false },   // a little higher and across, palm up
 };
 const ARM_VAR_Q = new URLSearchParams(location.search).get('gest');   // ?gest=palm|small|offer|settle|lift plays only that one
+const L_PALM = +(new URLSearchParams(location.search).get('lpalm') ?? 25);   // extra degrees of palm turn on the left hand (?lpalm=)
 const FORE_TW = 0.4;   // share of the palm turn done by the forearm (the rest at the wrist)
 const FING_AX = [0.33, 0.944, -0.015], FING_REST = +(new URLSearchParams(location.search).get('curl') ?? 14);   // the fingers' bending axis (left hand; mirrored for the right) and their relaxed curl in degrees at each of the two finger joints
 const ARM_POSE_W = [6.2, 6.2, 6.2, 5.4, 5.4, 5.4, 4.6, 4.6, 4.6, 3.8];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
@@ -1193,7 +1194,8 @@ function armGesture(now, talking) {
       armG.beat = BEAT_DEG * wave(tb); armG.beatH = BEAT_DEG * 0.6 * wave(tb - 0.07);
       if (tb > T + (BEAT_DEG ? 0.25 : ARM_HOLD * (armG.big ? 1.4 : armG.hold ?? 1))) { armG.arm = null; armG.big = false; armG.hold = 1; armG.nodAmt = 1; armG.next = now + 5000 + Math.random() * 9000; }   // a short rest after the second beat, then back to her side
     }
-    if (armG.arm) for (const k of armG.arm) tgt[k] = armG.pose;
+    // her left hand opens its palm further than the right (Frank): more turn at the wrist and straighter fingers, on the palm-up moves
+    if (armG.arm) for (const k of armG.arm) tgt[k] = k === 'L' && armG.pose[8] < -30 ? armG.pose.map((x, i) => i === 8 ? x - L_PALM : i === 9 ? x - 5 : x) : armG.pose;
   }
   for (const k of ['L', 'R']) armS[k].pt = tgt[k] || armS[k].pt.map(() => 0);
 }

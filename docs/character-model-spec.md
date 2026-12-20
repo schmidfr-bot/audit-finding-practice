@@ -137,6 +137,7 @@ Bones per side (L = her left): upper arm, elbow helper, forearm, hand, knuckles 
 | Trigger | Only while she talks: on a stressed word once 5-14 s have passed since the last one (or 4 s later without one) |
 | First answer | Her first answer in each meeting always gets a gesture with a clear nod (x1-1.2), .5-1 s after she starts, without waiting for a stressed word; if she stops first, it carries to her next answer (Frank 2026-12-20) |
 | Answering | Counts as still talking until 1 s of quiet, so pauses between words don't restart the wait |
+| Left palm | On palm-up moves her left hand turns 25 degrees further open and fingers straighten 5 degrees (`?lpalm=`; Frank 2026-12-20) |
 | Which arm | Right 45%, left 35%, both 20% |
 | Main point | Both hands, big nod, strong brows, 1.4x hold; fires on "!" at most every 12 s |
 | Off switches | `?bend=0` no gestures, `?pose=low` holds the pose, `?beat=7` brings back the small bounce |
