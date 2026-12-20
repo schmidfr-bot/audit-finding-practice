@@ -455,7 +455,7 @@ if ARM:
         if ARM.get('thick'):
             # fuller sleeve: push the arm out along its surface direction, most on the inner side (facing the body), from the armpit down to the cuff,
             # then relax that band a little so small dents and points in the scan smooth out
-            TK, TI = ARM['thick'], ARM.get('thick_in', 2.0); Lw = float(np.linalg.norm(Wr - S)); dw_ = nrm(Wr - S)
+            TK, TI = ARM['thick'], ARM.get('thick_in', 2.0); Wt = np.array(ARM.get('thick_W', ARM['Wr']), 'd') * m_; Lw = float(np.linalg.norm(Wt - S)); dw_ = nrm(Wt - S)   # thick_W: the sleeve profile keeps its old length when the wrist joint moves
             me.update(); idx_ = []; off = {}
             for i, wa, *_ in rows:
                 v = me.vertices[i]; p = np.array(v.co, 'd'); t = float((p - S) @ dw_) / Lw
@@ -484,11 +484,30 @@ if ARM:
             FG = ARM['fingers']; hp = np.array([np.array(me.vertices[r[0]].co, 'd') for r in rows if r[3] > 0.5]); c0 = hp.mean(0)
             m_ax = nrm(T - Wr); pn = np.array(FG.get('palm', (-1, 0.35, 0)), 'd') * np.array([sg, 1, 1]); n_ax = nrm(pn - m_ax * (pn @ m_ax))   # palm faces her thigh and a little back
             print('hand box', hp.min(0).round(3).tolist(), hp.max(0).round(3).tolist(), len(hp))
+            if FG.get('dump'): np.save('/tmp/hand_%s.npy' % nm, np.array([list(me.vertices[r[0]].co) + [r[3], r[0]] for r in rows if me.vertices[r[0]].co[2] < Wr[2] + 0.08]))
             if FG.get('flip'): n_ax = -n_ax
             c_ax = nrm(np.cross(m_ax, n_ax)); tmax = float(((hp - Wr) @ m_ax).max()); K1, K2 = Wr + m_ax * tmax * FG.get('k1', 0.52), Wr + m_ax * tmax * FG.get('k2', 0.75); bf = FG.get('blend', 0.007)
             fr = []
+            # the thumb must not curl with the fingers: past the knuckle line the fused fingers are one connected piece and the thumb tip another
+            near = {r[0] for r in rows if r[3] > 0.5 and float((np.array(me.vertices[r[0]].co, 'd') - K1) @ m_ax) > -bf - 0.004}
+            nbr = {i: [] for i in near}
+            for e in me.edges:
+                a_, b_ = e.vertices
+                if a_ in near and b_ in near: nbr[a_].append(b_); nbr[b_].append(a_)
+            comps, seen = [], set()
+            for i in near:
+                if i in seen: continue
+                st, cp = [i], []; seen.add(i)
+                while st:
+                    j = st.pop(); cp.append(j)
+                    for q in nbr[j]:
+                        if q not in seen: seen.add(q); st.append(q)
+                comps.append(cp)
+            comps.sort(key=len, reverse=True); thumb = set(j for cp in comps[1:] for j in cp)
+            print('arm', nm, 'finger pieces', [len(c) for c in comps[:6]], 'thumb verts', len(thumb))
             for r in rows:
                 p = np.array(me.vertices[r[0]].co, 'd'); g1 = ss(-bf, bf, float((p - K1) @ m_ax)); g2 = ss(-bf, bf, float((p - K2) @ m_ax))
+                if r[0] in thumb: g1 = g2 = 0.0
                 fr.append((r[0], r[1], r[2], r[3] * (1 - g1), r[4], r[3] * g1 * (1 - g2), r[3] * g1 * g2))
             rows = fr; ARMF[nm] = (K1, K2)
             print('arm', nm, 'fingers: hand length %.3f' % tmax, 'curl axis', c_ax.round(3).tolist(), 'long', m_ax.round(3).tolist(), 'palm', n_ax.round(3).tolist())
@@ -525,8 +544,10 @@ def smile_d(p):
     return (sg * (0.0020 * c) * S, 0.0010 * c * S, (0.0030 * c + 0.0009 * ch) * S) if (c > 2e-3 or ch > 2e-3) else None
 BZ = a.get('brow_z', 1.660)
 def brow_d(p):
-    if not (GY < p.y < GY + 0.03): return None
-    w = math.exp(-(((abs(p.x) - EX) / 0.018) ** 2 + ((p.z - BZ) / 0.009) ** 2))
+    if not (GY - 0.004 < p.y < GY + 0.045): return None
+    # soft edges in depth too: a hard window left a step where the inner brow curves back (Grace with hands)
+    wy = ss(GY - 0.004, GY + 0.004, p.y) * (1 - ss(GY + 0.03, GY + 0.045, p.y)) if a.get('brow_soft') else (1.0 if p.y < GY + 0.03 and p.y > GY else 0.0)
+    w = wy * math.exp(-(((abs(p.x) - EX) / 0.018) ** 2 + ((p.z - BZ) / 0.009) ** 2))
     return (0, 0, a.get('brow_amp', 0.0024) * w) if w > 2e-3 else None
 def pos_keys(ob, pts):
     if not ob.data.shape_keys: ob.shape_key_add(name='Basis')

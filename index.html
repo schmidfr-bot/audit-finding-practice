@@ -862,6 +862,7 @@ const LEAD_MS = 60;          // mouth moves slightly before the sound
 let timeline = [];
 let lastAlignAt = -1e9;
 function addAlignment(chars, starts, durs, clockNow) {
+  if (HANDS) for (let q = 0; q < chars.length; q++) if ('?!.'.includes(chars[q])) punctQ.push({ t: clockNow + starts[q], c: chars[q] });   // micro-expressions keyed to punctuation (hands test)
   // group characters into words so spelling rules see whole words
   // spell-outs (CPA.com -> "see pee ay dot com") are spread over that word's own time only
   const cs = [], st = [], du = [];
@@ -1068,7 +1069,49 @@ function seeLife(now, dt, attendeeTalking) {
     if (away && Math.random() < 0.3 && blinkStart < 0) nextBlink = now + 40;
   }
 }
-let kick = 0, kLevel = 0, brow = 0, browT = 0, nod = 0, talkLevel = 0, userLevel = 0;
+// ?hands=1: a more human upper face (Frank's notes). Tiny quick eye darts (micro-saccades) while she talks or thinks; brows and a head tilt on questions,
+// a brow lift and small nod on exclamations, a soft blink chance at sentence ends; when she smiles the lower lids rise a touch, like real eyes do.
+// eye contact: this wider view puts the camera below her eye line, so eyes painted looking straight ahead read as looking over the viewer's head; aim them down at the lens
+const EYE_AIM = +(new URLSearchParams(location.search).get('aim') ?? 0.14);
+const LID_REST = +(new URLSearchParams(location.search).get('lids') ?? 0.04); let lidOpen = 0;   // upper lids lowered this much at rest (0 = as wide as the model)
+const BROW_REST = +(new URLSearchParams(location.search).get('browrest') ?? 0.5);   // hands: brows held a little raised at rest, which opens the eyes (Frank's pick from the main-point still, 2026-12-20); ?browrest=0 is the old face
+const BROW_GAIN = +(new URLSearchParams(location.search).get('brows') ?? 1);   // strength of the brow lifts (Frank asked to see it turned up: ?brows=1.8)
+const punctQ = []; let pBrow = 0, pBrowT = 0, pTilt = 0, pTiltT = 0, pNod = 0, sac = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };
+function mainPoint(now) {   // a main point (Frank): both hands up, a strong brow lift and a big nod together
+  if (!ARM_BEND || !ARM_AMT) return; armG.arm = 'LR'; armG.pose = ARM_POSES.low; armG.hold = 1; armG.nodAmt = 1; armG.t0 = now; armG.big = true; armG.bigNext = now + 12000;
+}
+function faceLife(now, dt, talking) {
+  const hk = window.__dale?.punct; if (hk) { punctQ.push({ t: now, c: hk }); window.__dale.punct = null; }   // test hook
+  while (punctQ.length && punctQ[0].t - (punctQ[0].c === '?' ? 450 : 150) <= now) {   // a question shows a little before its end, as the voice rises
+    const c = punctQ.shift().c;
+    if (c === '?') { pBrowT = 0.85 + Math.random() * 0.25; pTiltT = (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.25); }
+    else if (c === '!') { pBrowT = Math.max(pBrowT, 0.7 + Math.random() * 0.25); if (!armG.arm && now > (armG.bigNext || 0)) mainPoint(now); else pNod = 1; }
+    else if (Math.random() < 0.35 && blinkStart < 0) nextBlink = now + 60 + Math.random() * 120;   // people often blink at the end of a sentence
+  }
+  while (punctQ.length > 60) punctQ.shift();
+  // brows lift with the voice: on about half the stressed words (a jump in loudness), never twice within a second, and a touch with each hand gesture
+  if (talking && level - (armG.avg || 0) > 0.12 && now > (faceLife.browNext || 0)) {
+    if (Math.random() < 0.5) pBrowT = Math.max(pBrowT, 0.35 + Math.random() * 0.3);
+    faceLife.browNext = now + 900 + Math.random() * 1500;
+  }
+  pBrowT = Math.max(pBrowT, (armG.big ? 0.5 : 0.3) * (armG.nodK || 0));
+  // how open her eyes are (Frank): relaxed lids by default (LID_REST), now and then a slow drift wider or a touch heavier; brows up opens them fully
+  if (now > (faceLife.lidNext || 0)) { const r = Math.random(); faceLife.lidT = r < 0.3 ? -1 : r < 0.8 ? 0 : 0.4; faceLife.lidNext = now + 2500 + Math.random() * 5000; }
+  faceLife.lid = (faceLife.lid || 0) + ((faceLife.lidT || 0) - (faceLife.lid || 0)) * (1 - Math.exp(-dt * 1.5));
+  lidOpen = Math.max(0, LID_REST * (1 + 0.8 * faceLife.lid) * (1 - Math.min(1, pBrow * 1.6)));
+  pBrow += (pBrowT - pBrow) * (1 - Math.exp(-dt * 7)); pBrowT *= Math.exp(-dt * 1.4);
+  pTilt += (pTiltT - pTilt) * (1 - Math.exp(-dt * 3)); pTiltT *= Math.exp(-dt * 0.9);
+  pNod *= Math.exp(-dt * 5);
+  if (now > sac.next) {   // micro-saccades: small, fast, irregular; only while talking or just after (thinking), never a fixed beat
+    const busy = talking || now - (faceLife.lastTalk || -1e9) < 1500;
+    sac.tx = (Math.random() - 0.5) * (busy ? 0.02 : 0.01); sac.ty = (Math.random() - 0.5) * (busy ? 0.008 : 0.004);   // a bit more movement (Frank), small ones even while quiet
+    sac.next = now + (busy ? 450 + Math.random() * 900 : 900 + Math.random() * 1600);
+  }
+  if (talking) faceLife.lastTalk = now;
+  const g = 1 - Math.exp(-dt * 12); sac.x += (sac.tx - sac.x) * g; sac.y += (sac.ty - sac.y) * g;   // soft shifts of about a quarter second, never a snap (Frank: not jerky)
+}
+const NOD_GAIN = +(new URLSearchParams(location.search).get('nods') ?? 1);   // hands: strength of the speech nods (?nods=)
+let kickAmt = 1, kick = 0, kLevel = 0, brow = 0, browT = 0, nod = 0, talkLevel = 0, userLevel = 0;
 let smileFor = null, smileStart = -1, smileV = 0;
 const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t = new THREE.Matrix4(), _e = new THREE.Euler();
 function readUserLevel() { if (window.__userLevel !== undefined) return window.__userLevel;   // test hook
@@ -1085,28 +1128,64 @@ const ELB_OUT = (+(new URLSearchParams(location.search).get('elb') ?? 5) || 0) *
 // resting place and the small drift. Every joint eases there on its own soft spring (no overshoot); the shoulder leads, the elbow follows and the hand trails a
 // little, so the move starts gently, never snaps, and the parts don't arrive at the same instant ("not too rigid and sudden"). ?pose=low|open holds one to look at;
 // ?bend=0 turns the gestures off.
-const ARM_POSES = { low: [-3, 0, 0, -52, 0, 50, -8, 0, 0, 16], open: [-8, 10, 0, -105, 0, -40, 5, 0, -50, -6] };   // the tenth number is extra finger curl
-const FING_AX = [0.33, 0.944, 0.014], FING_REST = +(new URLSearchParams(location.search).get('curl') ?? 14);   // the fingers' bending axis (left hand; mirrored for the right) and their relaxed curl in degrees at each of the two finger joints
-const ARM_POSE_W = [1.9, 1.9, 1.9, 1.6, 1.6, 1.6, 1.25, 1.25, 1.25, 1.0];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
+const ARM_POSES = { low: [-3, 0, 0, -48, 0, 42, -4, 0, -70, -3], open: [-8, 10, 0, -105, 0, -40, 5, 0, -50, -6] };   // the tenth number is extra finger curl
+// variations of the waist gesture so she doesn't repeat herself (Frank): pose, how often (weight), hold at the top (x ARM_HOLD), and whether both hands may do it
+const ARM_VARS = {
+  palm:   { pose: ARM_POSES.low,                          w: 3, hold: 1,   both: true },    // the original: up to the sweater hem, palm turns open
+  small:  { pose: [-2, 0, 0, -32, 0, 32, -4, 0, -45, 0],  w: 3, hold: 0.6, both: true },    // a smaller, lower flick for lighter words
+  offer:  { pose: [-9, 0, 0, -58, 0, 22, -6, 0, -80, -8], w: 2, hold: 1.1, both: true },    // hand forward and a little out, palm up, as if offering the point
+  settle: { pose: [-4, 0, 0, -50, 0, 38, -12, 0, -15, 8], w: 2, hold: 0.9, both: false },   // palm turned in, edge down: settling or stating a fact
+  lift:   { pose: [-5, 0, 0, -60, 0, 44, -2, 0, -75, -6], w: 1, hold: 0.8, both: false },   // a little higher and across, palm up
+};
+const ARM_VAR_Q = new URLSearchParams(location.search).get('gest');   // ?gest=palm|small|offer|settle|lift plays only that one
+const FORE_TW = 0.4;   // share of the palm turn done by the forearm (the rest at the wrist)
+const FING_AX = [0.33, 0.944, -0.015], FING_REST = +(new URLSearchParams(location.search).get('curl') ?? 14);   // the fingers' bending axis (left hand; mirrored for the right) and their relaxed curl in degrees at each of the two finger joints
+const ARM_POSE_W = [6.2, 6.2, 6.2, 5.4, 5.4, 5.4, 4.6, 4.6, 4.6, 3.8];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
 const ARM_BEND = new URLSearchParams(location.search).get('bend') !== '0', ARM_POSE_Q = new URLSearchParams(location.search).get('pose');
 const mkArm = () => ({ x: [0, 0, 0, 0], v: [0, 0, 0, 0], t: [0, 0, 0, 0], next: 0, bones: null, p: Array(10).fill(0), pv: Array(10).fill(0), pt: Array(10).fill(0), fc: 0, fv: 0, ft: 0, fnext: 0 });
 const armS = { L: mkArm(), R: mkArm() };
 const armG = { arm: null, until: 0, next: 0, was: false };   // the gesture now playing: which arm, until when, and when the next one may start
+// The emphasis gesture (Frank): the hand comes up to her waist a little briskly with the palm turned slightly open, beats up and down twice quickly as if
+// stressing two words, then goes back to her side. The beats are a short sine at the elbow that fades in and out, with the hand following a moment later.
+const ARM_HOLD = +(new URLSearchParams(location.search).get('hold') ?? 0.5);   // seconds the hand pauses at the top (Frank: "pause briefly at the top"); ?hold= tries others
+const ARM_RISE = 550, BEAT_HZ = 2.6, BEAT_N = 2, BEAT_DEG = +(new URLSearchParams(location.search).get('beat') ?? 0);   // ms before the beats start; beats per second; how many; size in degrees
 function armGesture(now, talking) {
   const hp = window.__dale?.armPose;   // test hook: { R: 'low' } or { R: [nine angles] }
   const tgt = { L: null, R: null };
+  armG.beat = 0; armG.beatH = 0; armG.nodK = 0;
+  if (window.__dale?.mainPoint) { window.__dale.mainPoint = null; armG.arm = 'LR'; armG.pose = ARM_POSES.low; armG.t0 = now; armG.big = true; }   // test hook
+  if (window.__dale?.armGo) { armG.big = false; armG.arm = window.__dale.armGo;   // 'R', 'L' or 'LR'
+    const v = ARM_VARS[window.__dale.armVar] || ARM_VARS.palm; armG.pose = v.pose; armG.hold = v.hold; armG.nodAmt = 1; armG.t0 = now; window.__dale.armGo = null; }   // __dale.armVar picks the variation   // test hook: play the gesture once
   if (hp) { for (const k of ['L', 'R']) tgt[k] = typeof hp[k] === 'string' ? ARM_POSES[hp[k]] : hp[k] || null; }
   else if (ARM_POSE_Q && ARM_POSES[ARM_POSE_Q]) tgt.R = ARM_POSES[ARM_POSE_Q];
   else if (ARM_BEND && ARM_AMT) {
     if (talking && !armG.was) armG.next = Math.max(armG.next, now + 700 + Math.random() * 2500);   // a moment into the sentence, not on its first word
     armG.was = talking;
-    if (!armG.arm && talking && now > armG.next) {
-      const name = 'low', amt = 0.85 + Math.random() * 0.15;   // only the waist move plays for now (Frank); 'open' stays reachable with ?pose=open
-      armG.arm = Math.random() < 0.65 ? 'R' : 'L'; armG.pose = ARM_POSES[name].map(v => v * amt); armG.until = now + 2200 + Math.random() * 3800;
+    // land the gesture on a stressed word: a jump in her voice level above its recent average (the same cue as the stressed-word nod), or after 4 s anyway
+    const dtl = Math.min(0.1, (now - (armG.lt || now)) / 1000); armG.lt = now; armG.avg = (armG.avg || 0) + ((talking ? level : 0) - (armG.avg || 0)) * (1 - Math.exp(-dtl * 4));
+    const stress = talking && level - armG.avg > 0.12;
+    if (!armG.arm && talking && now > armG.next && (stress || now > armG.next + 4000)) {
+      const amt = 0.88 + Math.random() * 0.12;
+      // pick a variation, never the same one twice in a row, and not the same hand three times running
+      const names = ARM_VAR_Q && ARM_VARS[ARM_VAR_Q] ? [ARM_VAR_Q] : Object.keys(ARM_VARS).filter(n => n !== armG.lastVar);
+      let pick = Math.random() * names.reduce((a, n) => a + ARM_VARS[n].w, 0), name = names[0];
+      for (const n of names) { pick -= ARM_VARS[n].w; if (pick <= 0) { name = n; break; } }
+      const v = ARM_VARS[name]; armG.lastVar = name;
+      const r = Math.random(); let arm = r < 0.45 ? 'R' : r < 0.8 ? 'L' : 'LR';   // either hand, now and then both (Frank: the other arm should move too)
+      if (arm === 'LR' && !v.both) arm = Math.random() < 0.5 ? 'R' : 'L';
+      if (arm !== 'LR' && armG.hands && armG.hands.length >= 2 && armG.hands.every(h => h === arm)) arm = arm === 'R' ? 'L' : 'R';
+      armG.hands = [...(armG.hands || []).slice(-1), arm];
+      armG.arm = arm; armG.big = false; armG.hold = v.hold * (0.8 + Math.random() * 0.4);
+      armG.nodAmt = Math.random() < 0.25 ? 0 : 0.5 + Math.random() * 0.6;   // the nod with it varies too, and sometimes there is none
+      armG.pose = v.pose.map(x => x * amt); armG.t0 = now;
     }
-    if (armG.arm && !talking) armG.until = Math.min(armG.until, now + 900);   // she stopped: the arm goes back down soon
-    if (armG.arm && now > armG.until) { armG.arm = null; armG.next = now + 5000 + Math.random() * 9000; }
-    if (armG.arm) tgt[armG.arm] = armG.pose;
+    if (armG.arm) {
+      const T = BEAT_DEG ? BEAT_N / BEAT_HZ : 0, tb = (now - armG.t0 - ARM_RISE) / 1000, wave = t => t > 0 && t < T ? Math.sin(2 * Math.PI * BEAT_HZ * t) * Math.min(1, t * 9, (T - t) * 9) : 0;
+      armG.nodK = Math.exp(-(((tb + 0.08) / (armG.big ? 0.3 : 0.2)) ** 2)) * (armG.big ? 2.2 : armG.nodAmt ?? 1);   // a head nod that lands as the hands reach the top; a big one for a main point
+      armG.beat = BEAT_DEG * wave(tb); armG.beatH = BEAT_DEG * 0.6 * wave(tb - 0.07);
+      if (tb > T + (BEAT_DEG ? 0.25 : ARM_HOLD * (armG.big ? 1.4 : armG.hold ?? 1))) { armG.arm = null; armG.big = false; armG.hold = 1; armG.nodAmt = 1; armG.next = now + 5000 + Math.random() * 9000; }   // a short rest after the second beat, then back to her side
+    }
+    if (armG.arm) for (const k of armG.arm) tgt[k] = armG.pose;
   }
   for (const k of ['L', 'R']) armS[k].pt = tgt[k] || armS[k].pt.map(() => 0);
 }
@@ -1117,7 +1196,8 @@ function armLife(now, dt, talking) {
     const A = armS[k];
     if (!A.bones) { A.bones = ['upper', 'fore', 'hand'].map(n => sc.getObjectByName(`arm${k}_${n}`)); if (A.bones.some(b => !b)) { A.bones = null; return; }
       A.bones[1].rotation.order = 'ZYX'; A.mid = sc.getObjectByName(`arm${k}_elbow`) || null;
-      A.fing = [1, 2].map(n => sc.getObjectByName(`arm${k}_fing${n}`)); if (A.fing.some(b => !b)) A.fing = null; A.fax = new THREE.Vector3(FING_AX[0], (k === 'L' ? 1 : -1) * FING_AX[1], (k === 'L' ? 1 : -1) * FING_AX[2]).normalize(); }   // forearm: bend at the elbow first, then turn about the upper arm's long axis (brings it across the body or out to the side)
+      A.fing = [1, 2].map(n => sc.getObjectByName(`arm${k}_fing${n}`)); if (A.fing.some(b => !b)) A.fing = null; A.qtw = new THREE.Quaternion(); A.fax2 = new THREE.Vector3((k === 'L' ? 1 : -1) * 0.316, -0.207, -0.926).normalize(); A.fax = new THREE.Vector3(FING_AX[0], (k === 'L' ? 1 : -1) * FING_AX[1], (k === 'L' ? 1 : -1) * FING_AX[2]).normalize(); }   // forearm: bend at the elbow first, then turn about the upper arm's long axis (brings it across the body or out to the side)
+      // fax2: the forearm's long axis in the bone's own frame (bone frames use Blender's axes: x, y back, z up)
     if (now > A.next) {
       A.t = [(Math.random() * 0.9 - 0.3) * ARM_AMT, Math.random() * (talking ? 0.9 : 0.6) * ARM_AMT, (Math.random() * 1.2 - 0.4) * ARM_AMT,
              (Math.random() * 1.2 - 0.2) * (talking ? 1 : 0.7) * ARM_AMT];   // from the resting place: a touch in toward her side (-) or a little out (+)
@@ -1126,14 +1206,16 @@ function armLife(now, dt, talking) {
     const W = 1.7, hold = window.__dale?.armHold, snap = window.__dale?.armSnap;   // soft spring: no overshoot, about two seconds to settle
     for (let i = 0; i < 4; i++) { A.v[i] += (W * W * (A.t[i] - A.x[i]) - 2 * W * A.v[i]) * dt; A.x[i] += A.v[i] * dt; }
     const h = Math.min(dt, 0.05);
-    for (let i = 0; i < 10; i++) { const w = ARM_POSE_W[i]; if (snap) { A.p[i] = A.pt[i]; A.pv[i] = 0; } else { A.pv[i] += (w * w * (A.pt[i] - A.p[i]) - 2 * w * A.pv[i]) * h; A.p[i] += A.pv[i] * h; } }
+    const up = A.pt.some(v => v);   // rising: a brisker spring, so the hand really arrives and then holds still at the top
+    for (let i = 0; i < 10; i++) { const w = ARM_POSE_W[i] * (up ? 1.7 : 1); if (snap) { A.p[i] = A.pt[i]; A.pv[i] = 0; } else { A.pv[i] += (w * w * (A.pt[i] - A.p[i]) - 2 * w * A.pv[i]) * h; A.p[i] += A.pv[i] * h; } }
     const val = i => (hold ? hold[i] ?? 0 : A.x[i]) * ARM_DEG[i] * Math.PI / 180;
     const D = Math.PI / 180, m = k === 'L' ? -1 : 1, P = A.p;
     for (let j = 0; j < 3; j++) {
       const r = A.bones[j].rotation;
-      r.x = -val(j) + P[j * 3] * D;                                                   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
+      r.x = -val(j) + (P[j * 3] - (armG.arm?.includes(k) ? (j === 1 ? armG.beat : j === 2 ? armG.beatH : 0) : 0)) * D;                                                   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
       r.y = m * ((j === 0 ? val(3) + ARM_REST : j === 1 ? ELB_OUT : 0) + P[j * 3 + 1] * D);   // out from her side (+) or in toward it (-); the forearm sits a little back out so the hand stays beside the hip
-      r.z = m * P[j * 3 + 2] * D;                                                     // turn about the bone's long axis
+      r.z = m * P[j * 3 + 2] * D * (j === 2 ? 1 - FORE_TW : 1);                       // turn about the bone's long axis
+      if (j === 1 && P[8]) A.bones[1].quaternion.multiply(A.qtw.setFromAxisAngle(A.fax2, -m * P[8] * FORE_TW * D));   // part of the palm turn happens along the forearm, as in a real arm, so the wrist doesn't wring thin
     }
     if (A.fing) {
       // the hand is never frozen: the fingers rest a little curled, and at their own irregular times they close or open a few degrees, slowly
@@ -1147,21 +1229,23 @@ function armLife(now, dt, talking) {
 }
 function idleLife(now, dt, tb) {
   const attendeeTalking = speaker !== 'coach' && level > 0.05 && (!!conv || !!testSrc);
-  if (HANDS) armLife(now, dt, attendeeTalking);
+  if (HANDS) { armLife(now, dt, attendeeTalking); faceLife(now, dt, attendeeTalking); }
   if (SEE) seeLife(now, dt, attendeeTalking);
   else if (ALIVE) aliveLife(now, dt, attendeeTalking);
   // eyes: rest on the learner, now and then drift a little to the side and back
   else if (now > gaze.next) {
-    const away = Math.random() < (attendeeTalking ? 0.45 : 0.25);
+    const away = Math.random() < (HANDS ? (attendeeTalking ? 0.2 : 0.1) : attendeeTalking ? 0.45 : 0.25);   // hands: mostly straight at the viewer (Frank)
     gaze.tx = away ? (Math.random() < 0.5 ? -1 : 1) * (0.04 + Math.random() * 0.04) : (Math.random() - 0.5) * 0.02;
-    gaze.ty = away ? (Math.random() < 0.6 ? -0.03 : 0.015) * Math.random() : (Math.random() - 0.5) * 0.01;
+    gaze.ty = HANDS ? (away ? 0.008 + Math.random() * 0.02 : (Math.random() - 0.5) * 0.006)   // hands: glances go to the side or slightly down, never up past the viewer (on these eyes + is down)
+      : away ? (Math.random() < 0.6 ? -0.03 : 0.015) * Math.random() : (Math.random() - 0.5) * 0.01;
     gaze.next = now + (away ? 900 + Math.random() * 900 : 2200 + Math.random() * 3000);
     if (away && Math.random() < 0.3 && blinkStart < 0) nextBlink = now;
   }
   const g = 1 - Math.exp(-dt * (SEE ? 11 : ALIVE ? 22 : 6));          // slow, soft eye moves (alive: quick like real eye jumps)
   gaze.x += (gaze.tx - gaze.x) * g; gaze.y += (gaze.ty - gaze.y) * g;
-  eyeU.gaze.value.set(gaze.x * EYE_R, gaze.y * EYE_R);
-  for (const e of eyeMaps) e.map.offset.set(e.ox - gaze.x * EYE_R / 0.04 * e.rx, e.oy - gaze.y * EYE_R / 0.04 * e.ry);   // real eyeballs: the picture is 4 cm wide
+  const gx = gaze.x + (HANDS ? sac.x : 0), gy = gaze.y + (HANDS ? sac.y + EYE_AIM : 0);
+  eyeU.gaze.value.set(gx * EYE_R, gy * EYE_R);
+  for (const e of eyeMaps) e.map.offset.set(e.ox - gx * EYE_R / 0.04 * e.rx, e.oy - gy * EYE_R / 0.04 * e.ry);   // real eyeballs: the picture is 4 cm wide
   const P = PARTS[shown];
   if (P) {
     for (const ir of P.irises) {
@@ -1177,8 +1261,10 @@ function idleLife(now, dt, tb) {
   }
   // head: small nods on emphasis, slow nods while the learner talks
   const listenNod = !SEE && !attendeeTalking && !!conv && speaker !== 'coach' ? 0.005 * Math.sin(tb * 2 * Math.PI / 2.8) * Math.min(1, userLevel * 4) : 0;
-  if (FAST) { kick *= Math.exp(-dt * 5); kLevel += ((attendeeTalking ? level : 0) - kLevel) * (1 - Math.exp(-dt * 4)); if (attendeeTalking && level - kLevel > 0.14 && kick < 0.3) kick = 1; }   // test: a small nod on each stressed word
-  nod += ((attendeeTalking ? talkLevel * 0.01 + kick * 0.02 : 0) + listenNod + ack * (SEE ? 0.022 : 0.016) + lean - nod) * (1 - Math.exp(-dt * (FAST ? 7 : 4)));
+  if (FAST) { kick *= Math.exp(-dt * 5); kLevel += ((attendeeTalking ? level : 0) - kLevel) * (1 - Math.exp(-dt * 4)); if (attendeeTalking && level - kLevel > 0.14 && kick < 0.3) kick = 1; }
+  // hands: small nods on stressed words too (Frank: "a bit more nodding"), each a slightly different size, about 3 in 4 stressed words
+  if (HANDS) { kick *= Math.exp(-dt * 5); kLevel += ((attendeeTalking ? level : 0) - kLevel) * (1 - Math.exp(-dt * 4)); if (attendeeTalking && level - kLevel > 0.14 && kick < 0.3 && Math.random() < 0.75) { kick = 1; kickAmt = 0.6 + Math.random() * 0.5; } }   // test: a small nod on each stressed word
+  nod += ((attendeeTalking ? talkLevel * 0.01 + kick * (HANDS ? 0.018 * kickAmt * NOD_GAIN : 0.02) : 0) + listenNod + ack * (SEE ? 0.022 : 0.016) + lean + (HANDS ? ((armG.nodK || 0) * 0.03 + pNod * 0.02) * NOD_GAIN : 0) - nod) * (1 - Math.exp(-dt * (FAST || HANDS ? 7 : 4)));
   const k = REDUCED ? 0 : 1;
   if (morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined)) {   // models with head shape keys: the head moves on the neck, the body stays put
     face.headNod = k * (nod * 34 + sway * 0.18 * Math.sin(tb * 2 * Math.PI / 7.3));
@@ -1187,8 +1273,9 @@ function idleLife(now, dt, tb) {
     if (shown !== smileFor) { smileFor = shown; smileStart = -1; }
     if (attendeeTalking && smileStart < 0) smileStart = now;
     smileV += ((smileStart < 0 ? 0.3 : now - smileStart < 2500 ? 0.8 : 0.08) - smileV) * (1 - Math.exp(-dt * 2.5));
-    face.smile = smileV + (ALIVE || SEE ? warm : 0); face.browUp = brow + (ALIVE || SEE ? browL : 0);
-    face.headTilt = k * (sway * 0.38 * Math.sin(tb * 2 * Math.PI / 8.3 + 2) + tiltL);   // about 1.5 degrees each way, slow
+    face.smile = smileV + (ALIVE || SEE ? warm : 0); face.browUp = brow + (ALIVE || SEE ? browL : 0) + (HANDS ? Math.min(1.4, BROW_REST + pBrow * BROW_GAIN) : 0);
+    if (HANDS) face.blink = Math.max(face.blink, 0.1 * Math.min(1, face.smile), lidOpen);   // smiling eyes: lids narrow a touch; relaxed lids
+    face.headTilt = k * (sway * 0.38 * Math.sin(tb * 2 * Math.PI / 8.3 + 2) + tiltL + (HANDS ? pTilt : 0));   // about 1.5 degrees each way, slow
   } else {
     rig.rotation.x += k * nod;
     rig.rotation.y += k * (gaze.x * 0.04);
@@ -1207,7 +1294,7 @@ function step(now, dt) {
     const softBlink = morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined);   // AI-generated models: a slower, eased blink (quick close, gentler opening, lids not pressed fully shut), which reads softer on their detailed eyes (Frank)
     const t = (now - blinkStart) / (softBlink ? 360 : 200), sm = x => x * x * (3 - 2 * x);
     face.blink = t >= 1 ? 0 : softBlink ? (eyeMaps.length ? 1 : 0.93) * (t < 0.36 ? sm(t / 0.36) : 1 - sm((t - 0.36) / 0.64)) : Math.pow(Math.sin(Math.PI * t), 0.8);
-    if (t >= 1) { blinkStart = -1; nextBlink = now + 2200 + Math.random() * 3800; }
+    if (t >= 1) { blinkStart = -1; nextBlink = now + (HANDS ? 1400 + Math.random() * 2600 : 2200 + Math.random() * 3800); }   // hands: about 22 blinks a minute (Frank: more)
   }
   // subtle idle life: slow breathing and a gentle weight shift (kept tiny on purpose)
   const tb = lipClock() / 1000;

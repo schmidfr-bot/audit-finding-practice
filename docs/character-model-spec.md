@@ -1,0 +1,161 @@
+# Character model spec (Meshy cast)
+
+Reference character: **Grace with hands** (`chars/grace_h.glb`), test link
+https://schmidfr-bot.github.io/audit-finding-practice/?look=meshy&who=all&hands=1
+
+This is the full list of what makes a character move and look alive, with the current settings, so the same model can be applied to Henry, Ben, Carol, Dale and future characters. Updated 2026-12-20 (PR 52 state).
+
+Where things live:
+- Build scripts: `tools/grace_base.py` (clean up and shrink the Meshy model), `tools/grace_rig.py` (face shapes, eyeballs, arm skeleton). Per-character settings: `tools/<name>_base.last-args`, `tools/<name>_rig.last-args`.
+- Motion: `index.html` (functions `idleLife`, `faceLife`, `armLife`, `armGesture`, `mainPoint`, lip sync in `addAlignment` / `visemeAt`).
+- Every setting below marked `?x=` can be tried live by adding it to the link (for example `&brows=1.8`).
+
+---
+
+## 1. Source picture and Meshy settings
+
+| Item | Setting |
+|---|---|
+| Picture (Gemini) | Full body or waist down to mid-thigh, facing camera, arms slightly away from the torso with background between, hands open, neutral face, lips closed with level corners, soft natural lip colour, eyes open |
+| Prompt template | `graphics/meshy/gemini-prompt-v3-hands.txt` (glossy eyes, skin sheen, side light) |
+| Meshy | 7.5 High Detail, Ultra 2K geometry, texture Meshy 7 at 4K |
+| Keep | Meshy's original eye picture (it becomes the iris of the real eyeballs) |
+
+## 2. Base build (`grace_base.py`)
+
+| Setting | Grace with hands | Purpose |
+|---|---|---|
+| scale | .658 | Eye spacing about x ±.030 m (sizing rule for all characters) |
+| top, dy | 1.765, -.058 | Place the head height |
+| ratio, factor | .3, 3 | Decimation (fewer points, same look) |
+| cut_z | .86 | Cut the legs off below the frame |
+| tex_col | 4096 | Keep colour at 4K, since the face is a small part of the picture |
+| bake | 0 | Only use 1 for fine cloth patterns (Carol); check earrings, glasses, cheeks after |
+
+## 3. Face rig (`grace_rig.py`, shape keys)
+
+| Key | What it does | Grace settings |
+|---|---|---|
+| jawOpen, mouthWide, mouthRound, mouthPress, mouthFV | Mouth shapes for lip sync | lip_z 1.5698, lip_x .025, lip_curve .0003 |
+| Soft mouth edges | Inner lip edge gets its own points, rolls in, lip-coloured band | rim_split 1, rim_dz 0, rim_roll .3, feather_in 1, feather_col [.5,.3,.3], cav_y .0095, cav_h .005 |
+| blink | Both lids meet on one curve; lash band rigid | eyeballs 1, lid_low 1.6335, lid_top 1.6462, lid_meet .15, lid_taper 4 mm |
+| browUp | Brow lift, soft depth edge | brow_soft 1, brow_amp .004 |
+| smile | Soft smile, slight eye narrowing | |
+| headNod, headTurn, headTilt | Head moves on the neck, body stays | |
+| breath | Chest rise | |
+
+Rule: if a dark rim shows around the open mouth, lower lip_z in .0007 steps.
+
+## 4. Eyes (real eyeballs)
+
+| Element | Setting | Notes |
+|---|---|---|
+| Eyeballs | eyeballs 1, eye_x .0305, eye_z 1.640, eye_R .015 | Sphere fitted to the painted eye, set back .8 mm |
+| Iris | iris_r_fix .0069, iris_col [.17,.085,.05], eye_dark .0075 | Iris painted from Meshy's eye colour |
+| Gloss | clearcoat material | Wet look |
+| Eye contact | EYE_AIM .14 (`?aim=`) | Irises slightly low so she looks at the lens. On these eyes a positive value looks DOWN |
+| Micro-darts (saccades) | ±.01 across, ±.004 up/down, every .45-1.35 s while talking (.9-2.5 s idle), eased at rate 12 (about .25 s) | Small and smooth, not jerky |
+| Glances away | 20% of eye moves while talking, 10% idle; only to the side or slightly down | Back to the viewer after .9-1.8 s |
+| Blink rate | every 1.4-4 s (about 22 a minute) | 360 ms soft blink, closes in the first 36%, slower opening |
+| Blink extras | 30% chance with a glance away; 35% chance at a full stop | |
+| Lid rest | LID_REST .04 (`?lids=`; .14 was the earlier relaxed look) | Lids nearly fully open (Frank 2026-12-20, from the main-point still) |
+| Lid variation | Drifts every 2.5-7.5 s: wider 30%, normal 50%, heavier 20% | Opens fully when the brows lift |
+| Smile eyes | Lids narrow by 10% of the smile | Upper-face engagement |
+
+## 5. Brows
+
+| Trigger | Amount |
+|---|---|
+| Stressed word (louder than her recent average) | Lift on about half of them, .35-.65, at least .9 s apart |
+| Question mark | .85-1.1, starts 450 ms before the "?", with a head tilt .55-.8 (2-3 degrees) |
+| Exclamation | .7-.95 |
+| Gesture nod | .3 x the nod (main point: .5) |
+| Rest | BROW_REST .5 (`?browrest=`, 0 = old face): brows held a little raised, which opens the eyes; lifts add on top (max 1.4) |
+| Strength | BROW_GAIN 1 (`?brows=`; 1.8 shown in the brows demo) |
+
+## 6. Head
+
+| Motion | Setting |
+|---|---|
+| Idle sway (head) | Nod period 7.3 s, tilt 8.3 s (about 1.5 degrees), turn 13.1 s (about half a degree). No shrug |
+| Idle sway (whole body) | Side lean about .25 degree (9.5 s and 5.3 s waves), turn about .35 degree (12.7 s). Stays on while she talks (Frank 2026-12-20: keep as is); ?fast=1 fades it out instead |
+| Talk nod | Follows loudness (x.01) |
+| Stressed-word nod | On about 3 in 4 stressed words (voice jumps .14 above its recent average), size .018 x .6-1.1 at random, fades in about .2 s (Frank 2026-12-20: "a bit more nodding") |
+| Gesture nod | Timed to the top of the hand gesture (x.03) |
+| Nod strength | NOD_GAIN 1 (`?nods=`) scales stressed-word, gesture and punctuation nods; head follows at rate 7 |
+| Main-point nod | 2.2 x wider |
+| Punctuation nod | "!" adds a small nod when no main point fires |
+
+## 7. Breathing
+
+| Setting | Value |
+|---|---|
+| Period | 4.2 s, smooth in and out (chest shape key) |
+| Runs | Always, including while talking |
+
+## 8. Mouth and lip sync
+
+| Setting | Value |
+|---|---|
+| Source | Word timings (ElevenLabs alignment) turned into mouth shapes, plus loudness |
+| Lead | Mouth moves 60 ms before the sound |
+| JAW_GAIN | 1.5 (`?jaw=`); 2 used in demo videos |
+| MOUTH_MAX | 1.5 |
+| Style | Subtle by default (Frank), no teeth |
+
+## 9. Arm, hand and finger skeleton (`grace_rig.py` option `arms`)
+
+Bones per side (L = her left): upper arm, elbow helper, forearm, hand, knuckles (fing1), mid-finger (fing2), under a body root. The body keeps its face shape keys while also being skinned.
+
+| Joint | Position (Grace, metres) | Notes |
+|---|---|---|
+| Shoulder S | [.145, -.03, 1.47] | |
+| Elbow E | [.203, -.043, 1.255] | Helper bone takes half of the forearm turn (needed for any joint that turns more than about 45 degrees) |
+| Wrist Wr | [.258, -.079, 1.097] | Must sit just under the cuff, NOT at the knuckles, or the palm tears when it turns |
+| Fingertip T | [.285, -.09, 1.0] | Finger bend axis runs wrist to tip |
+
+| Setting | Value | Purpose |
+|---|---|---|
+| in_deg | 0 | Never lower Meshy's arms with weights; lower them with the shoulder bone instead |
+| arm_x, pit_z, chest_x | .15, 1.31, .115 | Which points belong to the arm |
+| blend_e, blend_w | .05, .03 | Soft blend across elbow and wrist |
+| thick, thick_in, thick_smooth | .003, 2.2, 6 | Fuller sleeve, inner side x2.2 |
+| thick_up | .005 | Extra fullness on the upper arm |
+| fingers k1, k2 | .36, .58 | Knuckle and mid-finger lines (fraction wrist to tip); thumb left out |
+
+## 10. Arm motion
+
+| Element | Setting |
+|---|---|
+| Rest | ARM_REST -16 degrees at the shoulder (`?rest=`), forearm back out 5 degrees (`?elb=`), arms beside the hips |
+| Idle drift | Small random shifts every 5-13 s idle, 2.5-6.5 s while talking; ARM_AMT 1 (`?arms=`, 0 = still) |
+| Fingers | Relaxed curl 14 degrees (`?curl=`), slow drift ±7 degrees every 2-8 s |
+| Variations | palm (weight 3, the original), small [-2,0,0,-32,0,32,-4,0,-45,0] (3, hold x.6), offer [-9,0,0,-58,0,22,-6,0,-80,-8] (2, hold x1.1, hand forward palm up), settle [-4,0,0,-50,0,38,-12,0,-15,8] (2, palm in, one hand only), lift [-5,0,0,-60,0,44,-2,0,-75,-6] (1, higher and across, one hand only). `?gest=` plays only one |
+| Variety rules | Never the same variation twice in a row; never the same hand three times running; hold x.8-1.2 at random; the nod with a gesture is .5-1.1 of normal and skipped 25% of the time (brows follow the nod) |
+| Gesture pose "low" (palm) | [-3,0,0, -48,0,42, -4,0,-70, -3]: shoulder, elbow, hand (x,y,z degrees) and extra finger curl. Hand comes up to the sweater hem, palm turns open (40% of the turn done by the forearm) |
+| Timing | Rise in about .4-.55 s (springs 6.2 shoulder, 5.4 elbow, 4.6 hand, 3.8 fingers; x1.7 while rising), hold .5 s at the top (`?hold=`), back down in about 1 s |
+| Trigger | Only while she talks: on a stressed word once 5-14 s have passed since the last one (or 4 s later without one) |
+| Which arm | Right 45%, left 35%, both 20% |
+| Main point | Both hands, big nod, strong brows, 1.4x hold; fires on "!" at most every 12 s |
+| Off switches | `?bend=0` no gestures, `?pose=low` holds the pose, `?beat=7` brings back the small bounce |
+
+## 11. Framing and look
+
+| Setting | Value |
+|---|---|
+| Camera | (0, 1.44, 1.46) aimed at (0, 1.33, .04); `?zoom=` changes distance |
+| Bottom fade | VEIL_Y .855 |
+| Skin sheen | .4 (`?sheen=`) |
+| Lip gloss | .6 (`?lips=`), LIP_AT [half width, lip line height, half height] per model |
+
+## 12. Steps to apply this to a new character
+
+1. Gemini picture with the v3 hands prompt, then Meshy with the settings in section 1. Save the GLB to Downloads.
+2. Base build: copy `graceh_base.last-args`, set scale so the eyes sit at about x ±.030, set cut_z below the frame, keep tex_col 4096.
+3. Measure the face with `facemap.py` and `probe3.py`: lip line, eye centres, lid heights, brow height.
+4. Rig build: copy `graceh_rig.last-args`, replace the face measurements, then set the four arm joints (S, E, Wr, T) from the new model. Check the wrist is at the cuff, not the knuckles.
+5. Check stills: open mouth (dark rim), blink closed, brows up, both gesture poses, armpits and inner sleeve at rest.
+6. Add the model to the page tables: MESHY cast, EYES, LIP_AT, VEIL_Y, camera.
+7. Make a voiced test video (as in `graphics/meshy/grace-talking-paragraph.mp4`) and compare with Grace.
+
+Things that don't carry over automatically: the joint positions, face heights and iris colour are measured per model; everything in sections 4-8 and 10 (timing, rates, amounts) carries over unchanged.
