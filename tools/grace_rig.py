@@ -462,7 +462,8 @@ if ARM:
                 prof = ss(0.12, 0.30, t) * (1 - ss(0.93, 1.0, t))          # nothing at the shoulder top or past the cuff
                 if prof * wa < 1e-3: continue
                 n_ = np.array(v.normal, 'd'); inner = max(0.0, -n_[0] * sg)
-                off[i] = n_ * TK * prof * wa * (1 + (TI - 1) * inner); idx_.append(i)
+                pu = ss(0.12, 0.26, t) * (1 - ss(0.50, 0.64, t))            # thick_up: extra on the upper arm only (shoulder to just past the elbow)
+                off[i] = n_ * (TK * prof + ARM.get('thick_up', 0) * pu) * wa * (1 + (TI - 1) * inner); idx_.append(i)
             for i, d_ in off.items(): me.vertices[i].co = Vector(np.array(me.vertices[i].co, 'd') + d_)
             if ARM.get('thick_smooth', 0):
                 band = set(idx_); nb = {i: [] for i in band}

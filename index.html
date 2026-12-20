@@ -1085,7 +1085,7 @@ const ELB_OUT = (+(new URLSearchParams(location.search).get('elb') ?? 5) || 0) *
 // resting place and the small drift. Every joint eases there on its own soft spring (no overshoot); the shoulder leads, the elbow follows and the hand trails a
 // little, so the move starts gently, never snaps, and the parts don't arrive at the same instant ("not too rigid and sudden"). ?pose=low|open holds one to look at;
 // ?bend=0 turns the gestures off.
-const ARM_POSES = { low: [-4, 3, 0, -72, 0, 70, -5, 0, 0], open: [-8, 10, 0, -105, 0, -40, 5, 0, -50] };
+const ARM_POSES = { low: [-4, 0, 0, -72, 0, 70, -5, 0, 0], open: [-8, 10, 0, -105, 0, -40, 5, 0, -50] };
 const ARM_POSE_W = [1.9, 1.9, 1.9, 1.6, 1.6, 1.6, 1.25, 1.25, 1.25];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
 const ARM_BEND = new URLSearchParams(location.search).get('bend') !== '0', ARM_POSE_Q = new URLSearchParams(location.search).get('pose');
 const mkArm = () => ({ x: [0, 0, 0, 0], v: [0, 0, 0, 0], t: [0, 0, 0, 0], next: 0, bones: null, p: Array(9).fill(0), pv: Array(9).fill(0), pt: Array(9).fill(0) });
