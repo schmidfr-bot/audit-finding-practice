@@ -1109,7 +1109,8 @@ function faceLife(now, dt, talking) {
   if (talking) faceLife.lastTalk = now;
   const g = 1 - Math.exp(-dt * 12); sac.x += (sac.tx - sac.x) * g; sac.y += (sac.ty - sac.y) * g;   // soft shifts of about a quarter second, never a snap (Frank: not jerky)
 }
-let kick = 0, kLevel = 0, brow = 0, browT = 0, nod = 0, talkLevel = 0, userLevel = 0;
+const NOD_GAIN = +(new URLSearchParams(location.search).get('nods') ?? 1);   // hands: strength of the speech nods (?nods=)
+let kickAmt = 1, kick = 0, kLevel = 0, brow = 0, browT = 0, nod = 0, talkLevel = 0, userLevel = 0;
 let smileFor = null, smileStart = -1, smileV = 0;
 const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t = new THREE.Matrix4(), _e = new THREE.Euler();
 function readUserLevel() { if (window.__userLevel !== undefined) return window.__userLevel;   // test hook
@@ -1259,8 +1260,10 @@ function idleLife(now, dt, tb) {
   }
   // head: small nods on emphasis, slow nods while the learner talks
   const listenNod = !SEE && !attendeeTalking && !!conv && speaker !== 'coach' ? 0.005 * Math.sin(tb * 2 * Math.PI / 2.8) * Math.min(1, userLevel * 4) : 0;
-  if (FAST) { kick *= Math.exp(-dt * 5); kLevel += ((attendeeTalking ? level : 0) - kLevel) * (1 - Math.exp(-dt * 4)); if (attendeeTalking && level - kLevel > 0.14 && kick < 0.3) kick = 1; }   // test: a small nod on each stressed word
-  nod += ((attendeeTalking ? talkLevel * 0.01 + kick * 0.02 : 0) + listenNod + ack * (SEE ? 0.022 : 0.016) + lean + (HANDS ? (armG.nodK || 0) * 0.022 + pNod * 0.016 : 0) - nod) * (1 - Math.exp(-dt * (FAST ? 7 : 4)));
+  if (FAST) { kick *= Math.exp(-dt * 5); kLevel += ((attendeeTalking ? level : 0) - kLevel) * (1 - Math.exp(-dt * 4)); if (attendeeTalking && level - kLevel > 0.14 && kick < 0.3) kick = 1; }
+  // hands: small nods on stressed words too (Frank: "a bit more nodding"), each a slightly different size, about 3 in 4 stressed words
+  if (HANDS) { kick *= Math.exp(-dt * 5); kLevel += ((attendeeTalking ? level : 0) - kLevel) * (1 - Math.exp(-dt * 4)); if (attendeeTalking && level - kLevel > 0.14 && kick < 0.3 && Math.random() < 0.75) { kick = 1; kickAmt = 0.6 + Math.random() * 0.5; } }   // test: a small nod on each stressed word
+  nod += ((attendeeTalking ? talkLevel * 0.01 + kick * (HANDS ? 0.018 * kickAmt * NOD_GAIN : 0.02) : 0) + listenNod + ack * (SEE ? 0.022 : 0.016) + lean + (HANDS ? ((armG.nodK || 0) * 0.03 + pNod * 0.02) * NOD_GAIN : 0) - nod) * (1 - Math.exp(-dt * (FAST || HANDS ? 7 : 4)));
   const k = REDUCED ? 0 : 1;
   if (morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined)) {   // models with head shape keys: the head moves on the neck, the body stays put
     face.headNod = k * (nod * 34 + sway * 0.18 * Math.sin(tb * 2 * Math.PI / 7.3));
