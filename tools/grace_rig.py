@@ -544,8 +544,10 @@ def smile_d(p):
     return (sg * (0.0020 * c) * S, 0.0010 * c * S, (0.0030 * c + 0.0009 * ch) * S) if (c > 2e-3 or ch > 2e-3) else None
 BZ = a.get('brow_z', 1.660)
 def brow_d(p):
-    if not (GY < p.y < GY + 0.03): return None
-    w = math.exp(-(((abs(p.x) - EX) / 0.018) ** 2 + ((p.z - BZ) / 0.009) ** 2))
+    if not (GY - 0.004 < p.y < GY + 0.045): return None
+    # soft edges in depth too: a hard window left a step where the inner brow curves back (Grace with hands)
+    wy = ss(GY - 0.004, GY + 0.004, p.y) * (1 - ss(GY + 0.03, GY + 0.045, p.y)) if a.get('brow_soft') else (1.0 if p.y < GY + 0.03 and p.y > GY else 0.0)
+    w = wy * math.exp(-(((abs(p.x) - EX) / 0.018) ** 2 + ((p.z - BZ) / 0.009) ** 2))
     return (0, 0, a.get('brow_amp', 0.0024) * w) if w > 2e-3 else None
 def pos_keys(ob, pts):
     if not ob.data.shape_keys: ob.shape_key_add(name='Basis')
