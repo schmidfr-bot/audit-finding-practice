@@ -1165,12 +1165,13 @@ function armGesture(now, talking) {
     if (answering && !armG.was) armG.next = Math.max(armG.next, now + 700 + Math.random() * 2500);   // a moment into the sentence, not on its first word
     // her first answer in each meeting always has a gesture with a clear nod (Frank), a moment in, on the first stressed word
     if (armG.firstFor !== shown) { armG.firstFor = shown; armG.first = true; }
-    if (answering && !armG.was && armG.first && !armG.arm) { armG.next = now + 600 + Math.random() * 700; armG.force = true; armG.first = false; }
+    if (answering && !armG.was && armG.first && !armG.arm) { armG.next = now + 500 + Math.random() * 500; armG.force = true; }
+    if (!answering && armG.was && armG.force) armG.force = false;   // she stopped before it played: keep it for her next answer
     armG.was = answering;
     // land the gesture on a stressed word: a jump in her voice level above its recent average (the same cue as the stressed-word nod), or after 4 s anyway
     const dtl = Math.min(0.1, (now - (armG.lt || now)) / 1000); armG.lt = now; armG.avg = (armG.avg || 0) + ((talking ? level : 0) - (armG.avg || 0)) * (1 - Math.exp(-dtl * 4));
     const stress = talking && level - armG.avg > 0.12;
-    if (!armG.arm && answering && now > armG.next && (stress || (talking && now > armG.next + 4000))) {
+    if (!armG.arm && answering && now > armG.next && (armG.force || stress || (talking && now > armG.next + 4000))) {   // the first-answer gesture doesn't wait for a stressed word, since a short answer may have none
       const amt = 0.88 + Math.random() * 0.12;
       // pick a variation, never the same one twice in a row, and not the same hand three times running
       const names = ARM_VAR_Q && ARM_VARS[ARM_VAR_Q] ? [ARM_VAR_Q] : Object.keys(ARM_VARS).filter(n => n !== armG.lastVar);
@@ -1183,7 +1184,7 @@ function armGesture(now, talking) {
       armG.hands = [...(armG.hands || []).slice(-1), arm];
       armG.arm = arm; armG.big = false; armG.hold = v.hold * (0.8 + Math.random() * 0.4);
       armG.nodAmt = Math.random() < 0.25 ? 0 : 0.5 + Math.random() * 0.6;   // the nod with it varies too, and sometimes there is none
-      if (armG.force) { armG.nodAmt = 0.9 + Math.random() * 0.25; armG.force = false; }
+      if (armG.force) { armG.nodAmt = 1 + Math.random() * 0.2; armG.force = false; armG.first = false; }
       armG.pose = v.pose.map(x => x * amt); armG.t0 = now;
     }
     if (armG.arm) {
