@@ -1085,16 +1085,16 @@ const ELB_OUT = (+(new URLSearchParams(location.search).get('elb') ?? 5) || 0) *
 // resting place and the small drift. Every joint eases there on its own soft spring (no overshoot); the shoulder leads, the elbow follows and the hand trails a
 // little, so the move starts gently, never snaps, and the parts don't arrive at the same instant ("not too rigid and sudden"). ?pose=low|open holds one to look at;
 // ?bend=0 turns the gestures off.
-const ARM_POSES = { low: [-2, 0, 0, -37, 0, 35, -6, 0, -20, 4], open: [-8, 10, 0, -105, 0, -40, 5, 0, -50, -6] };   // the tenth number is extra finger curl
+const ARM_POSES = { low: [-2, 0, 0, -37, 0, 35, -4, 0, -70, -3], open: [-8, 10, 0, -105, 0, -40, 5, 0, -50, -6] };   // the tenth number is extra finger curl
 const FING_AX = [0.33, 0.944, 0.014], FING_REST = +(new URLSearchParams(location.search).get('curl') ?? 14);   // the fingers' bending axis (left hand; mirrored for the right) and their relaxed curl in degrees at each of the two finger joints
-const ARM_POSE_W = [3.3, 3.3, 3.3, 2.9, 2.9, 2.9, 2.4, 2.4, 2.4, 2.0];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
+const ARM_POSE_W = [4.1, 4.1, 4.1, 3.6, 3.6, 3.6, 3.0, 3.0, 3.0, 2.5];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
 const ARM_BEND = new URLSearchParams(location.search).get('bend') !== '0', ARM_POSE_Q = new URLSearchParams(location.search).get('pose');
 const mkArm = () => ({ x: [0, 0, 0, 0], v: [0, 0, 0, 0], t: [0, 0, 0, 0], next: 0, bones: null, p: Array(10).fill(0), pv: Array(10).fill(0), pt: Array(10).fill(0), fc: 0, fv: 0, ft: 0, fnext: 0 });
 const armS = { L: mkArm(), R: mkArm() };
 const armG = { arm: null, until: 0, next: 0, was: false };   // the gesture now playing: which arm, until when, and when the next one may start
 // The emphasis gesture (Frank): the hand comes up to her waist a little briskly with the palm turned slightly open, beats up and down twice quickly as if
 // stressing two words, then goes back to her side. The beats are a short sine at the elbow that fades in and out, with the hand following a moment later.
-const ARM_RISE = 1150, BEAT_HZ = 2.6, BEAT_N = 2, BEAT_DEG = +(new URLSearchParams(location.search).get('beat') ?? 0);   // ms before the beats start; beats per second; how many; size in degrees
+const ARM_RISE = 900, BEAT_HZ = 2.6, BEAT_N = 2, BEAT_DEG = +(new URLSearchParams(location.search).get('beat') ?? 0);   // ms before the beats start; beats per second; how many; size in degrees
 function armGesture(now, talking) {
   const hp = window.__dale?.armPose;   // test hook: { R: 'low' } or { R: [nine angles] }
   const tgt = { L: null, R: null };
