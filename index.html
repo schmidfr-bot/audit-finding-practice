@@ -783,7 +783,7 @@ rig.position.copy(neckPivot);
 resize();
 
 // ---------- face controls ----------
-const face = { jawOpen: 0, mouthWide: 0, mouthRound: 0, mouthPress: 0, mouthFV: 0, blink: 0, breath: 0, headNod: 0, headTurn: 0, headTilt: 0, smile: 0, browUp: 0, armL: 0, armR: 0, foreL: 0, foreR: 0 };   // breath: chest shape key on models that have one
+const face = { jawOpen: 0, mouthWide: 0, mouthRound: 0, mouthPress: 0, mouthFV: 0, blink: 0, breath: 0, headNod: 0, headTurn: 0, headTilt: 0, smile: 0, browUp: 0 };   // breath: chest shape key on models that have one
 const BASE_MORPH = { relax: 0.55 };   // resting expression on models that have these keys (new cast: half-relaxed lids)
 const JAW_GAIN = +(new URLSearchParams(location.search).get('jaw') || 1.5);   // ?jaw= tries other values
 function applyFace() {
@@ -1073,21 +1073,27 @@ let smileFor = null, smileStart = -1, smileV = 0;
 const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t = new THREE.Matrix4(), _e = new THREE.Euler();
 function readUserLevel() { if (window.__userLevel !== undefined) return window.__userLevel;   // test hook
   if (conv) { try { return conv.getInputVolume(); } catch (e) {} } return 0; }
-// ?hands=1 test: a very small, slow shift of the arms and hands. Each arm picks a new resting place at its own irregular times and eases there over about two seconds
-// (no rhythm, so it doesn't read as a machine); a little more often while she talks. ?arms= scales the amount (0 = still).
+// ?hands=1 test: a very small, slow shift of the arms and hands. The model has a joint chain per arm (shoulder, elbow, wrist: bones armL_upper, armL_fore, armL_hand
+// and the same for R). Each arm picks a new resting place at its own irregular times and eases there over about two seconds (no rhythm, so it doesn't read as a
+// machine); a little more often while she talks. ?arms= scales the amount (0 = still).
 const ARM_AMT = +(new URLSearchParams(location.search).get('arms') ?? 1) || 0;
-const armS = { L: { a: 0, f: 0, va: 0, vf: 0, ta: 0, tf: 0, next: 0 }, R: { a: 0, f: 0, va: 0, vf: 0, ta: 0, tf: 0, next: 0 } };
+const ARM_DEG = [3, 8, 6];   // most the shoulder, elbow and wrist turn, in degrees, at amount 1
+const mkArm = () => ({ x: [0, 0, 0], v: [0, 0, 0], t: [0, 0, 0], next: 0, bones: null });
+const armS = { L: mkArm(), R: mkArm() };
 function armLife(now, dt, talking) {
+  const sc = MODELS.grace_h; if (!sc) return;
   for (const k of ['L', 'R']) {
     const A = armS[k];
+    if (!A.bones) { A.bones = ['upper', 'fore', 'hand'].map(n => sc.getObjectByName(`arm${k}_${n}`)); if (A.bones.some(b => !b)) { A.bones = null; return; } }
     if (now > A.next) {
-      A.ta = (Math.random() * 0.9 - 0.3) * ARM_AMT; A.tf = Math.random() * (talking ? 0.9 : 0.6) * ARM_AMT;
+      A.t = [(Math.random() * 0.9 - 0.3) * ARM_AMT, Math.random() * (talking ? 0.9 : 0.6) * ARM_AMT, (Math.random() * 1.2 - 0.4) * ARM_AMT];
       A.next = now + (talking ? 2500 + Math.random() * 4000 : 5000 + Math.random() * 8000);
     }
-    const W = 1.7;   // soft spring: no overshoot, about two seconds to settle
-    A.va += (W * W * (A.ta - A.a) - 2 * W * A.va) * dt; A.a += A.va * dt;
-    A.vf += (W * W * (A.tf - A.f) - 2 * W * A.vf) * dt; A.f += A.vf * dt;
-    face['arm' + k] = A.a; face['fore' + k] = A.f;
+    const W = 1.7, hold = window.__dale?.armHold;   // soft spring: no overshoot, about two seconds to settle
+    for (let i = 0; i < 3; i++) {
+      A.v[i] += (W * W * (A.t[i] - A.x[i]) - 2 * W * A.v[i]) * dt; A.x[i] += A.v[i] * dt;
+      A.bones[i].rotation.x = -(hold ? hold[i] : A.x[i]) * ARM_DEG[i] * Math.PI / 180;   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
+    }
   }
 }
 function idleLife(now, dt, tb) {
