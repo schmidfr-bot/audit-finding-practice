@@ -119,8 +119,8 @@ Bones per side (L = her left): upper arm, elbow helper, forearm, hand, knuckles 
 | in_deg | 0 | Never lower Meshy's arms with weights; lower them with the shoulder bone instead |
 | arm_x, pit_z, chest_x | .15, 1.31, .115 | Which points belong to the arm |
 | blend_e, blend_w | .05, .03 | Soft blend across elbow and wrist |
-| thick, thick_in, thick_smooth | .003, 2.2, 6 | Fuller sleeve, inner side x2.2 |
-| thick_up | .005 | Extra fullness on the upper arm |
+| thick, thick_in, thick_smooth | .003, 3.0, 6 | Fuller sleeve, inner side x3 (was 2.2; Frank saw background between arm and side, 2026-12-20) |
+| thick_up | .009 (was .005) | Extra fullness on the upper arm |
 | fingers k1, k2 | .36, .58 | Knuckle and mid-finger lines (fraction wrist to tip); thumb left out |
 
 ## 10. Arm motion
@@ -128,7 +128,7 @@ Bones per side (L = her left): upper arm, elbow helper, forearm, hand, knuckles 
 | Element | Setting |
 |---|---|
 | Rest | ARM_REST -16 degrees at the shoulder (`?rest=`), forearm back out 5 degrees (`?elb=`), arms beside the hips |
-| Idle drift | Small random shifts every 5-13 s idle, 2.5-6.5 s while talking; ARM_AMT 1 (`?arms=`, 0 = still) |
+| Idle drift | Out from the body at most 2 degrees (more opens a gap at the armpit). Small random shifts every 5-13 s idle, 2.5-6.5 s while talking; ARM_AMT 1 (`?arms=`, 0 = still) |
 | Fingers | Relaxed curl 14 degrees (`?curl=`), slow drift ±7 degrees every 2-8 s |
 | Variations | palm (weight 3, the original), small [-2,0,0,-32,0,32,-4,0,-45,0] (3, hold x.6), offer [-9,0,0,-58,0,22,-6,0,-80,-8] (2, hold x1.1, hand forward palm up), settle [-4,0,0,-50,0,38,-12,0,-15,8] (2, palm in, one hand only), lift [-5,0,0,-60,0,44,-2,0,-75,-6] (1, higher and across, one hand only). `?gest=` plays only one |
 | Variety rules | Never the same variation twice in a row; never the same hand three times running; hold x.8-1.2 at random; the nod with a gesture is .5-1.1 of normal and skipped 25% of the time (brows follow the nod) |
