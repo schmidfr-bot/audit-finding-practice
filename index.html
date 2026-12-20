@@ -1077,7 +1077,7 @@ const LID_REST = +(new URLSearchParams(location.search).get('lids') ?? 0.14); le
 const BROW_GAIN = +(new URLSearchParams(location.search).get('brows') ?? 1);   // strength of the brow lifts (Frank asked to see it turned up: ?brows=1.8)
 const punctQ = []; let pBrow = 0, pBrowT = 0, pTilt = 0, pTiltT = 0, pNod = 0, sac = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };
 function mainPoint(now) {   // a main point (Frank): both hands up, a strong brow lift and a big nod together
-  if (!ARM_BEND || !ARM_AMT) return; armG.arm = 'LR'; armG.pose = ARM_POSES.low; armG.t0 = now; armG.big = true; armG.bigNext = now + 12000;
+  if (!ARM_BEND || !ARM_AMT) return; armG.arm = 'LR'; armG.pose = ARM_POSES.low; armG.hold = 1; armG.nodAmt = 1; armG.t0 = now; armG.big = true; armG.bigNext = now + 12000;
 }
 function faceLife(now, dt, talking) {
   const hk = window.__dale?.punct; if (hk) { punctQ.push({ t: now, c: hk }); window.__dale.punct = null; }   // test hook
@@ -1127,6 +1127,15 @@ const ELB_OUT = (+(new URLSearchParams(location.search).get('elb') ?? 5) || 0) *
 // little, so the move starts gently, never snaps, and the parts don't arrive at the same instant ("not too rigid and sudden"). ?pose=low|open holds one to look at;
 // ?bend=0 turns the gestures off.
 const ARM_POSES = { low: [-3, 0, 0, -48, 0, 42, -4, 0, -70, -3], open: [-8, 10, 0, -105, 0, -40, 5, 0, -50, -6] };   // the tenth number is extra finger curl
+// variations of the waist gesture so she doesn't repeat herself (Frank): pose, how often (weight), hold at the top (x ARM_HOLD), and whether both hands may do it
+const ARM_VARS = {
+  palm:   { pose: ARM_POSES.low,                          w: 3, hold: 1,   both: true },    // the original: up to the sweater hem, palm turns open
+  small:  { pose: [-2, 0, 0, -32, 0, 32, -4, 0, -45, 0],  w: 3, hold: 0.6, both: true },    // a smaller, lower flick for lighter words
+  offer:  { pose: [-9, 0, 0, -58, 0, 22, -6, 0, -80, -8], w: 2, hold: 1.1, both: true },    // hand forward and a little out, palm up, as if offering the point
+  settle: { pose: [-4, 0, 0, -50, 0, 38, -12, 0, -15, 8], w: 2, hold: 0.9, both: false },   // palm turned in, edge down: settling or stating a fact
+  lift:   { pose: [-5, 0, 0, -60, 0, 44, -2, 0, -75, -6], w: 1, hold: 0.8, both: false },   // a little higher and across, palm up
+};
+const ARM_VAR_Q = new URLSearchParams(location.search).get('gest');   // ?gest=palm|small|offer|settle|lift plays only that one
 const FORE_TW = 0.4;   // share of the palm turn done by the forearm (the rest at the wrist)
 const FING_AX = [0.33, 0.944, -0.015], FING_REST = +(new URLSearchParams(location.search).get('curl') ?? 14);   // the fingers' bending axis (left hand; mirrored for the right) and their relaxed curl in degrees at each of the two finger joints
 const ARM_POSE_W = [6.2, 6.2, 6.2, 5.4, 5.4, 5.4, 4.6, 4.6, 4.6, 3.8];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
@@ -1144,7 +1153,7 @@ function armGesture(now, talking) {
   armG.beat = 0; armG.beatH = 0; armG.nodK = 0;
   if (window.__dale?.mainPoint) { window.__dale.mainPoint = null; armG.arm = 'LR'; armG.pose = ARM_POSES.low; armG.t0 = now; armG.big = true; }   // test hook
   if (window.__dale?.armGo) { armG.big = false; armG.arm = window.__dale.armGo;   // 'R', 'L' or 'LR'
-    armG.pose = ARM_POSES.low; armG.t0 = now; window.__dale.armGo = null; }   // test hook: play the gesture once
+    const v = ARM_VARS[window.__dale.armVar] || ARM_VARS.palm; armG.pose = v.pose; armG.hold = v.hold; armG.nodAmt = 1; armG.t0 = now; window.__dale.armGo = null; }   // __dale.armVar picks the variation   // test hook: play the gesture once
   if (hp) { for (const k of ['L', 'R']) tgt[k] = typeof hp[k] === 'string' ? ARM_POSES[hp[k]] : hp[k] || null; }
   else if (ARM_POSE_Q && ARM_POSES[ARM_POSE_Q]) tgt.R = ARM_POSES[ARM_POSE_Q];
   else if (ARM_BEND && ARM_AMT) {
@@ -1155,14 +1164,24 @@ function armGesture(now, talking) {
     const stress = talking && level - armG.avg > 0.12;
     if (!armG.arm && talking && now > armG.next && (stress || now > armG.next + 4000)) {
       const amt = 0.88 + Math.random() * 0.12;
-      const r = Math.random(); armG.arm = r < 0.45 ? 'R' : r < 0.8 ? 'L' : 'LR'; armG.big = false;   // either hand, now and then both (Frank: the other arm should move too)
-      armG.pose = ARM_POSES.low.map(v => v * amt); armG.t0 = now;
+      // pick a variation, never the same one twice in a row, and not the same hand three times running
+      const names = ARM_VAR_Q && ARM_VARS[ARM_VAR_Q] ? [ARM_VAR_Q] : Object.keys(ARM_VARS).filter(n => n !== armG.lastVar);
+      let pick = Math.random() * names.reduce((a, n) => a + ARM_VARS[n].w, 0), name = names[0];
+      for (const n of names) { pick -= ARM_VARS[n].w; if (pick <= 0) { name = n; break; } }
+      const v = ARM_VARS[name]; armG.lastVar = name;
+      const r = Math.random(); let arm = r < 0.45 ? 'R' : r < 0.8 ? 'L' : 'LR';   // either hand, now and then both (Frank: the other arm should move too)
+      if (arm === 'LR' && !v.both) arm = Math.random() < 0.5 ? 'R' : 'L';
+      if (arm !== 'LR' && armG.hands && armG.hands.length >= 2 && armG.hands.every(h => h === arm)) arm = arm === 'R' ? 'L' : 'R';
+      armG.hands = [...(armG.hands || []).slice(-1), arm];
+      armG.arm = arm; armG.big = false; armG.hold = v.hold * (0.8 + Math.random() * 0.4);
+      armG.nodAmt = Math.random() < 0.25 ? 0 : 0.5 + Math.random() * 0.6;   // the nod with it varies too, and sometimes there is none
+      armG.pose = v.pose.map(x => x * amt); armG.t0 = now;
     }
     if (armG.arm) {
       const T = BEAT_DEG ? BEAT_N / BEAT_HZ : 0, tb = (now - armG.t0 - ARM_RISE) / 1000, wave = t => t > 0 && t < T ? Math.sin(2 * Math.PI * BEAT_HZ * t) * Math.min(1, t * 9, (T - t) * 9) : 0;
-      armG.nodK = Math.exp(-(((tb + 0.08) / (armG.big ? 0.3 : 0.2)) ** 2)) * (armG.big ? 2.2 : 1);   // a head nod that lands as the hands reach the top; a big one for a main point
+      armG.nodK = Math.exp(-(((tb + 0.08) / (armG.big ? 0.3 : 0.2)) ** 2)) * (armG.big ? 2.2 : armG.nodAmt ?? 1);   // a head nod that lands as the hands reach the top; a big one for a main point
       armG.beat = BEAT_DEG * wave(tb); armG.beatH = BEAT_DEG * 0.6 * wave(tb - 0.07);
-      if (tb > T + (BEAT_DEG ? 0.25 : ARM_HOLD * (armG.big ? 1.4 : 1))) { armG.arm = null; armG.big = false; armG.next = now + 5000 + Math.random() * 9000; }   // a short rest after the second beat, then back to her side
+      if (tb > T + (BEAT_DEG ? 0.25 : ARM_HOLD * (armG.big ? 1.4 : armG.hold ?? 1))) { armG.arm = null; armG.big = false; armG.hold = 1; armG.nodAmt = 1; armG.next = now + 5000 + Math.random() * 9000; }   // a short rest after the second beat, then back to her side
     }
     if (armG.arm) for (const k of armG.arm) tgt[k] = armG.pose;
   }

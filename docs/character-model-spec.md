@@ -127,7 +127,9 @@ Bones per side (L = her left): upper arm, elbow helper, forearm, hand, knuckles 
 | Rest | ARM_REST -16 degrees at the shoulder (`?rest=`), forearm back out 5 degrees (`?elb=`), arms beside the hips |
 | Idle drift | Small random shifts every 5-13 s idle, 2.5-6.5 s while talking; ARM_AMT 1 (`?arms=`, 0 = still) |
 | Fingers | Relaxed curl 14 degrees (`?curl=`), slow drift ±7 degrees every 2-8 s |
-| Gesture pose "low" | [-3,0,0, -48,0,42, -4,0,-70, -3]: shoulder, elbow, hand (x,y,z degrees) and extra finger curl. Hand comes up to the sweater hem, palm turns open (40% of the turn done by the forearm) |
+| Variations | palm (weight 3, the original), small [-2,0,0,-32,0,32,-4,0,-45,0] (3, hold x.6), offer [-9,0,0,-58,0,22,-6,0,-80,-8] (2, hold x1.1, hand forward palm up), settle [-4,0,0,-50,0,38,-12,0,-15,8] (2, palm in, one hand only), lift [-5,0,0,-60,0,44,-2,0,-75,-6] (1, higher and across, one hand only). `?gest=` plays only one |
+| Variety rules | Never the same variation twice in a row; never the same hand three times running; hold x.8-1.2 at random; the nod with a gesture is .5-1.1 of normal and skipped 25% of the time (brows follow the nod) |
+| Gesture pose "low" (palm) | [-3,0,0, -48,0,42, -4,0,-70, -3]: shoulder, elbow, hand (x,y,z degrees) and extra finger curl. Hand comes up to the sweater hem, palm turns open (40% of the turn done by the forearm) |
 | Timing | Rise in about .4-.55 s (springs 6.2 shoulder, 5.4 elbow, 4.6 hand, 3.8 fingers; x1.7 while rising), hold .5 s at the top (`?hold=`), back down in about 1 s |
 | Trigger | Only while she talks: on a stressed word once 5-14 s have passed since the last one (or 4 s later without one) |
 | Which arm | Right 45%, left 35%, both 20% |
