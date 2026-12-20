@@ -1077,8 +1077,8 @@ function readUserLevel() { if (window.__userLevel !== undefined) return window._
 // and the same for R). Each arm picks a new resting place at its own irregular times and eases there over about two seconds (no rhythm, so it doesn't read as a
 // machine); a little more often while she talks. ?arms= scales the amount (0 = still).
 const ARM_AMT = +(new URLSearchParams(location.search).get('arms') ?? 1) || 0;
-const ARM_DEG = [3, 8, 6];   // most the shoulder, elbow and wrist turn, in degrees, at amount 1
-const mkArm = () => ({ x: [0, 0, 0], v: [0, 0, 0], t: [0, 0, 0], next: 0, bones: null });
+const ARM_DEG = [3, 8, 6, 5];   // most the shoulder (forward), elbow, wrist and shoulder (in / out from the body) turn, in degrees, at amount 1
+const mkArm = () => ({ x: [0, 0, 0, 0], v: [0, 0, 0, 0], t: [0, 0, 0, 0], next: 0, bones: null });
 const armS = { L: mkArm(), R: mkArm() };
 function armLife(now, dt, talking) {
   const sc = MODELS.grace_h; if (!sc) return;
@@ -1086,14 +1086,15 @@ function armLife(now, dt, talking) {
     const A = armS[k];
     if (!A.bones) { A.bones = ['upper', 'fore', 'hand'].map(n => sc.getObjectByName(`arm${k}_${n}`)); if (A.bones.some(b => !b)) { A.bones = null; return; } }
     if (now > A.next) {
-      A.t = [(Math.random() * 0.9 - 0.3) * ARM_AMT, Math.random() * (talking ? 0.9 : 0.6) * ARM_AMT, (Math.random() * 1.2 - 0.4) * ARM_AMT];
+      A.t = [(Math.random() * 0.9 - 0.3) * ARM_AMT, Math.random() * (talking ? 0.9 : 0.6) * ARM_AMT, (Math.random() * 1.2 - 0.4) * ARM_AMT,
+             (Math.random() * 2 - 1) * (talking ? 1 : 0.7) * ARM_AMT];   // in toward her side (-) or a little out (+)
       A.next = now + (talking ? 2500 + Math.random() * 4000 : 5000 + Math.random() * 8000);
     }
     const W = 1.7, hold = window.__dale?.armHold;   // soft spring: no overshoot, about two seconds to settle
-    for (let i = 0; i < 3; i++) {
-      A.v[i] += (W * W * (A.t[i] - A.x[i]) - 2 * W * A.v[i]) * dt; A.x[i] += A.v[i] * dt;
-      A.bones[i].rotation.x = -(hold ? hold[i] : A.x[i]) * ARM_DEG[i] * Math.PI / 180;   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
-    }
+    for (let i = 0; i < 4; i++) { A.v[i] += (W * W * (A.t[i] - A.x[i]) - 2 * W * A.v[i]) * dt; A.x[i] += A.v[i] * dt; }
+    const val = i => (hold ? hold[i] ?? 0 : A.x[i]) * ARM_DEG[i] * Math.PI / 180;
+    for (let i = 0; i < 3; i++) A.bones[i].rotation.x = -val(i);   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
+    A.bones[0].rotation.z = (k === 'L' ? 1 : -1) * val(3);           // the whole arm swings out from her side (+) or in toward it (-)
   }
 }
 function idleLife(now, dt, tb) {
