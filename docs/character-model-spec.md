@@ -58,7 +58,7 @@ Rule: if a dark rim shows around the open mouth, lower lip_z in .0007 steps.
 | Glances away | 20% of eye moves while talking, 10% idle; only to the side or slightly down | Back to the viewer after .9-1.8 s |
 | Blink rate | every 1.4-4 s (about 22 a minute) | 360 ms soft blink, closes in the first 36%, slower opening |
 | Blink extras | 30% chance with a glance away; 35% chance at a full stop | |
-| Lid rest | LID_REST .14 (`?lids=`) | Relaxed lids by default |
+| Lid rest | LID_REST .04 (`?lids=`; .14 was the earlier relaxed look) | Lids nearly fully open (Frank 2026-12-20, from the main-point still) |
 | Lid variation | Drifts every 2.5-7.5 s: wider 30%, normal 50%, heavier 20% | Opens fully when the brows lift |
 | Smile eyes | Lids narrow by 10% of the smile | Upper-face engagement |
 
@@ -70,6 +70,7 @@ Rule: if a dark rim shows around the open mouth, lower lip_z in .0007 steps.
 | Question mark | .85-1.1, starts 450 ms before the "?", with a head tilt .55-.8 (2-3 degrees) |
 | Exclamation | .7-.95 |
 | Gesture nod | .3 x the nod (main point: .5) |
+| Rest | BROW_REST .5 (`?browrest=`, 0 = old face): brows held a little raised, which opens the eyes; lifts add on top (max 1.4) |
 | Strength | BROW_GAIN 1 (`?brows=`; 1.8 shown in the brows demo) |
 
 ## 6. Head
