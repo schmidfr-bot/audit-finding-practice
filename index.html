@@ -1078,7 +1078,8 @@ function readUserLevel() { if (window.__userLevel !== undefined) return window._
 // machine); a little more often while she talks. ?arms= scales the amount (0 = still).
 const ARM_AMT = +(new URLSearchParams(location.search).get('arms') ?? 1) || 0;
 const ARM_DEG = [3, 8, 6, 5];   // most the shoulder (forward), elbow, wrist and shoulder (in / out from the body) turn, in degrees, at amount 1
-const ARM_REST = (+(new URLSearchParams(location.search).get('rest') ?? -12) || 0) * Math.PI / 180;   // resting angle at the shoulder: Meshy made her arms out in an A shape, so they hang in toward her sides (Frank: "arms at sides like normal"); ?rest= tries others
+const ARM_REST = (+(new URLSearchParams(location.search).get('rest') ?? -16) || 0) * Math.PI / 180;   // resting angle at the shoulder: Meshy made her arms out in an A shape, so they hang in toward her sides (Frank: "arms at sides like normal"); ?rest= tries others
+const ELB_OUT = (+(new URLSearchParams(location.search).get('elb') ?? 5) || 0) * Math.PI / 180;
 const mkArm = () => ({ x: [0, 0, 0, 0], v: [0, 0, 0, 0], t: [0, 0, 0, 0], next: 0, bones: null });
 const armS = { L: mkArm(), R: mkArm() };
 function armLife(now, dt, talking) {
@@ -1088,13 +1089,14 @@ function armLife(now, dt, talking) {
     if (!A.bones) { A.bones = ['upper', 'fore', 'hand'].map(n => sc.getObjectByName(`arm${k}_${n}`)); if (A.bones.some(b => !b)) { A.bones = null; return; } }
     if (now > A.next) {
       A.t = [(Math.random() * 0.9 - 0.3) * ARM_AMT, Math.random() * (talking ? 0.9 : 0.6) * ARM_AMT, (Math.random() * 1.2 - 0.4) * ARM_AMT,
-             (Math.random() * 1.5 - 0.5) * (talking ? 1 : 0.7) * ARM_AMT];   // from the resting place: a touch in toward her side (-) or a little out (+)
+             (Math.random() * 1.2 - 0.2) * (talking ? 1 : 0.7) * ARM_AMT];   // from the resting place: a touch in toward her side (-) or a little out (+)
       A.next = now + (talking ? 2500 + Math.random() * 4000 : 5000 + Math.random() * 8000);
     }
     const W = 1.7, hold = window.__dale?.armHold;   // soft spring: no overshoot, about two seconds to settle
     for (let i = 0; i < 4; i++) { A.v[i] += (W * W * (A.t[i] - A.x[i]) - 2 * W * A.v[i]) * dt; A.x[i] += A.v[i] * dt; }
     const val = i => (hold ? hold[i] ?? 0 : A.x[i]) * ARM_DEG[i] * Math.PI / 180;
-    for (let i = 0; i < 3; i++) A.bones[i].rotation.x = -val(i);   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
+    for (let i = 0; i < 3; i++) A.bones[i].rotation.x = -val(i);
+    A.bones[1].rotation.y = (k === 'L' ? -1 : 1) * ELB_OUT;   // forearm turned back out a little at the elbow, so the upper arm can rest against her side while the hand stays beside the hip   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
     A.bones[0].rotation.y = (k === 'L' ? -1 : 1) * (val(3) + ARM_REST);   // the whole arm swings out from her side (+) or in toward it (-); the bone's own y axis points backward after export, its z axis up
   }
 }
