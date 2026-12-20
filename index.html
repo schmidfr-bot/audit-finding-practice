@@ -1100,8 +1100,9 @@ const ARM_RISE = 550, BEAT_HZ = 2.6, BEAT_N = 2, BEAT_DEG = +(new URLSearchParam
 function armGesture(now, talking) {
   const hp = window.__dale?.armPose;   // test hook: { R: 'low' } or { R: [nine angles] }
   const tgt = { L: null, R: null };
-  armG.beat = 0; armG.beatH = 0;
-  if (window.__dale?.armGo) { armG.arm = window.__dale.armGo; armG.pose = ARM_POSES.low; armG.t0 = now; window.__dale.armGo = null; }   // test hook: play the gesture once
+  armG.beat = 0; armG.beatH = 0; armG.nodK = 0;
+  if (window.__dale?.armGo) { armG.arm = window.__dale.armGo;   // 'R', 'L' or 'LR'
+    armG.pose = ARM_POSES.low; armG.t0 = now; window.__dale.armGo = null; }   // test hook: play the gesture once
   if (hp) { for (const k of ['L', 'R']) tgt[k] = typeof hp[k] === 'string' ? ARM_POSES[hp[k]] : hp[k] || null; }
   else if (ARM_POSE_Q && ARM_POSES[ARM_POSE_Q]) tgt.R = ARM_POSES[ARM_POSE_Q];
   else if (ARM_BEND && ARM_AMT) {
@@ -1112,14 +1113,16 @@ function armGesture(now, talking) {
     const stress = talking && level - armG.avg > 0.12;
     if (!armG.arm && talking && now > armG.next && (stress || now > armG.next + 4000)) {
       const amt = 0.88 + Math.random() * 0.12;
-      armG.arm = Math.random() < 0.65 ? 'R' : 'L'; armG.pose = ARM_POSES.low.map(v => v * amt); armG.t0 = now;
+      const r = Math.random(); armG.arm = r < 0.45 ? 'R' : r < 0.8 ? 'L' : 'LR';   // either hand, now and then both (Frank: the other arm should move too)
+      armG.pose = ARM_POSES.low.map(v => v * amt); armG.t0 = now;
     }
     if (armG.arm) {
       const T = BEAT_DEG ? BEAT_N / BEAT_HZ : 0, tb = (now - armG.t0 - ARM_RISE) / 1000, wave = t => t > 0 && t < T ? Math.sin(2 * Math.PI * BEAT_HZ * t) * Math.min(1, t * 9, (T - t) * 9) : 0;
+      armG.nodK = Math.exp(-(((tb + 0.08) / 0.2) ** 2));   // a small head nod that lands as the hand reaches the top
       armG.beat = BEAT_DEG * wave(tb); armG.beatH = BEAT_DEG * 0.6 * wave(tb - 0.07);
       if (tb > T + (BEAT_DEG ? 0.25 : ARM_HOLD)) { armG.arm = null; armG.next = now + 5000 + Math.random() * 9000; }   // a short rest after the second beat, then back to her side
     }
-    if (armG.arm) tgt[armG.arm] = armG.pose;
+    if (armG.arm) for (const k of armG.arm) tgt[k] = armG.pose;
   }
   for (const k of ['L', 'R']) armS[k].pt = tgt[k] || armS[k].pt.map(() => 0);
 }
@@ -1146,7 +1149,7 @@ function armLife(now, dt, talking) {
     const D = Math.PI / 180, m = k === 'L' ? -1 : 1, P = A.p;
     for (let j = 0; j < 3; j++) {
       const r = A.bones[j].rotation;
-      r.x = -val(j) + (P[j * 3] - (armG.arm === k ? (j === 1 ? armG.beat : j === 2 ? armG.beatH : 0) : 0)) * D;                                                   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
+      r.x = -val(j) + (P[j * 3] - (armG.arm?.includes(k) ? (j === 1 ? armG.beat : j === 2 ? armG.beatH : 0) : 0)) * D;                                                   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
       r.y = m * ((j === 0 ? val(3) + ARM_REST : j === 1 ? ELB_OUT : 0) + P[j * 3 + 1] * D);   // out from her side (+) or in toward it (-); the forearm sits a little back out so the hand stays beside the hip
       r.z = m * P[j * 3 + 2] * D * (j === 2 ? 1 - FORE_TW : 1);                       // turn about the bone's long axis
       if (j === 1 && P[8]) A.bones[1].quaternion.multiply(A.qtw.setFromAxisAngle(A.fax2, -m * P[8] * FORE_TW * D));   // part of the palm turn happens along the forearm, as in a real arm, so the wrist doesn't wring thin
@@ -1194,7 +1197,7 @@ function idleLife(now, dt, tb) {
   // head: small nods on emphasis, slow nods while the learner talks
   const listenNod = !SEE && !attendeeTalking && !!conv && speaker !== 'coach' ? 0.005 * Math.sin(tb * 2 * Math.PI / 2.8) * Math.min(1, userLevel * 4) : 0;
   if (FAST) { kick *= Math.exp(-dt * 5); kLevel += ((attendeeTalking ? level : 0) - kLevel) * (1 - Math.exp(-dt * 4)); if (attendeeTalking && level - kLevel > 0.14 && kick < 0.3) kick = 1; }   // test: a small nod on each stressed word
-  nod += ((attendeeTalking ? talkLevel * 0.01 + kick * 0.02 : 0) + listenNod + ack * (SEE ? 0.022 : 0.016) + lean - nod) * (1 - Math.exp(-dt * (FAST ? 7 : 4)));
+  nod += ((attendeeTalking ? talkLevel * 0.01 + kick * 0.02 : 0) + listenNod + ack * (SEE ? 0.022 : 0.016) + lean + (HANDS ? (armG.nodK || 0) * 0.022 : 0) - nod) * (1 - Math.exp(-dt * (FAST ? 7 : 4)));
   const k = REDUCED ? 0 : 1;
   if (morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined)) {   // models with head shape keys: the head moves on the neck, the body stays put
     face.headNod = k * (nod * 34 + sway * 0.18 * Math.sin(tb * 2 * Math.PI / 7.3));
