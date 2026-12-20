@@ -423,29 +423,78 @@ def blink_ball(p, s):            # with real eyeballs: both lids go to one clean
     m = min(1.0, abs(zn - p.z) / 0.0015)
     return (0, min(0.0, ty - p.y) * m - 0.0003 * m, zn - p.z)
 for nm, fn in (('jawOpen', jawOpen), ('mouthWide', mouthWide), ('mouthRound', mouthRound), ('mouthPress', mouthPress), ('mouthFV', mouthFV), ('blink', blink_ball if EYES else blink)): key(nm, fn)
-# arms (models that have them): first let the arms hang closer to the body (a true rotation at the shoulder, blended into the chest),
-# then the keys armL/armR (whole arm swings a little forward from the shoulder) and foreL/foreR (forearm and hand bend a little forward at the elbow).
-# L is the character's own left (x > 0). The page plays them slowly and only a little.
-ARM = a.get('arms'); ARMK = []
+# arms (models that have them): a real joint chain per arm, shoulder -> elbow -> wrist -> hand (bones armL_upper / armL_fore / armL_hand, same for R;
+# L is the character's own left, x > 0). Every arm vertex follows its bone fully and the weights blend only across each joint, so the sleeve keeps its
+# thickness all the way up. The arms are first lowered toward the body by a rotation at the shoulder (in_deg). The page turns the bones a little.
+ARM = a.get('arms'); ARMW = {}; ARMJ = {}; ARMF = {}
 if ARM:
     def rot(v, ax, ang):
         ax = np.array(ax, 'd'); c, s_ = math.cos(ang), math.sin(ang); return v * c + np.cross(ax, v) * s_ + ax * (ax @ v) * (1 - c)
+    nrm = lambda v: v / np.linalg.norm(v)
+    PZ, XA, XT = ARM.get('pit_z', 1.31), ARM.get('arm_x', 0.15), ARM.get('chest_x', 0.115)   # below the armpit the arm is free of the body: everything further out than arm_x is arm
     for sg in (1, -1):
-        S = np.array(ARM['S'], 'd') * (sg, 1, 1); W = np.array(ARM['W'], 'd') * (sg, 1, 1); L = float(np.linalg.norm(W - S)); d = (W - S) / L
-        R0, R1 = ARM.get('r0', 0.045), ARM.get('r1', 0.07); th = math.radians(ARM.get('in_deg', 0)) * sg
-        def wts(p, S=S, d=d):
-            q = np.array(p, 'd') - S; t = float(q @ d); r = float(np.linalg.norm(q - t * d)); return ss(ARM.get('t0', 0.0), ARM.get('t1', 0.10), t) * (1 - ss(R0, R1, r)) * (1 if t < L * 0.7 else 1), t
-        idx = []
+        m_ = np.array([sg, 1, 1], 'd'); S, E, Wr, T = (np.array(ARM[k], 'd') * m_ for k in ('S', 'E', 'Wr', 'T'))
+        d1, d2, d3 = nrm(E - S), nrm(Wr - E), nrm(T - Wr); de, dw = nrm(d1 + d2), nrm(d2 + d3); th = math.radians(ARM.get('in_deg', 0)) * sg
+        BS, BE, BW = ARM.get('blend_s', (-0.02, 0.07)), ARM.get('blend_e', 0.035), ARM.get('blend_w', 0.015); rows = []
         for v in me.vertices:
-            if v.co.x * sg < 0.09 or v.co.z > S[2] + 0.03: continue
-            w, t = wts(v.co)
-            if t > L * 0.6:                                                          # forearm and hand: a wider reach (open fingers), but never the hip beside them
-                q_ = np.array(v.co, 'd') - S; w = 1.0 if float(np.linalg.norm(q_ - t * d)) < ARM.get('hand_r', 0.075) else 0.0
-            if w < 1e-4: continue
-            idx.append((v.index, w, t / L))
-            if th: v.co = Vector(S + rot(np.array(v.co, 'd') - S, (0, 1, 0), th * w))
-        W2 = S + rot(W - S, (0, 1, 0), th); E = S + (W2 - S) * ARM.get('elbow', 0.58)
-        ARMK.append((('L' if sg > 0 else 'R'), S, E, idx)); print('arm', sg, 'verts', len(idx), 'wrist now', W2.round(3))
+            p = np.array(v.co, 'd'); x = p[0] * sg
+            if x < XT or p[2] > S[2] + 0.05: continue
+            x0 = XA + (XT - XA) * min(1.0, max(0.0, p[2] - PZ) / 0.09); mem = ss(x0 - 0.008, x0 + 0.008, x)   # soft edge, so a turned joint never tears the sleeve from the body
+            wa = mem * ss(BS[0], BS[1], float((p - S) @ d1))
+            if wa < 1e-4: continue
+            se = float((p - E) @ de); wh = ss(-BW, BW, float((p - Wr) @ dw))
+            if ARM.get('elbow_mid'):
+                # helper joint at the elbow (bone arm?_elbow, which the page turns half as far as the forearm): the skin there goes from upper arm to helper to
+                # forearm, each step only half the turn, so the sleeve does not pinch thin when the elbow bends and turns a lot
+                wu_ = 1 - ss(-BE, 0, se); wf = ss(0, BE, se); wm = 1 - wu_ - wf; wh *= wf
+                rows.append((v.index, wa * wu_, wa * wf * (1 - wh), wa * wf * wh, wa * wm))
+            else:
+                wf = ss(-BE, BE, se); wh *= wf
+                rows.append((v.index, wa * (1 - wf), wa * wf * (1 - wh), wa * wf * wh, 0.0))
+            if th: v.co = Vector(S + rot(p - S, (0, 1, 0), th * wa))
+        if ARM.get('thick'):
+            # fuller sleeve: push the arm out along its surface direction, most on the inner side (facing the body), from the armpit down to the cuff,
+            # then relax that band a little so small dents and points in the scan smooth out
+            TK, TI = ARM['thick'], ARM.get('thick_in', 2.0); Lw = float(np.linalg.norm(Wr - S)); dw_ = nrm(Wr - S)
+            me.update(); idx_ = []; off = {}
+            for i, wa, *_ in rows:
+                v = me.vertices[i]; p = np.array(v.co, 'd'); t = float((p - S) @ dw_) / Lw
+                prof = ss(0.12, 0.30, t) * (1 - ss(0.93, 1.0, t))          # nothing at the shoulder top or past the cuff
+                if prof * wa < 1e-3: continue
+                n_ = np.array(v.normal, 'd'); inner = max(0.0, -n_[0] * sg)
+                pu = ss(0.12, 0.26, t) * (1 - ss(0.50, 0.64, t))            # thick_up: extra on the upper arm only (shoulder to just past the elbow)
+                off[i] = n_ * (TK * prof + ARM.get('thick_up', 0) * pu) * wa * (1 + (TI - 1) * inner); idx_.append(i)
+            for i, d_ in off.items(): me.vertices[i].co = Vector(np.array(me.vertices[i].co, 'd') + d_)
+            if ARM.get('thick_smooth', 0):
+                band = set(idx_); nb = {i: [] for i in band}
+                for e in me.edges:
+                    a_, b_ = e.vertices
+                    if a_ in band: nb[a_].append(b_)
+                    if b_ in band: nb[b_].append(a_)
+                for _ in range(ARM['thick_smooth']):
+                    cur = {i: np.array(me.vertices[i].co, 'd') for i in band}
+                    for i in band:
+                        if nb[i]: me.vertices[i].co = Vector(cur[i] * 0.5 + 0.5 * np.mean([np.array(me.vertices[j].co, 'd') if j not in cur else cur[j] for j in nb[i]], 0))
+            print('arm', sg, 'thickened', len(idx_))
+        nm = 'L' if sg > 0 else 'R'
+        if ARM.get('fingers'):
+            # finger joints: the four fingers bend together at the knuckles (bone arm?_fing1) and again half way along (arm?_fing2). Meshy's fingers are partly
+            # joined, so one pair of joints per hand is enough for a relaxed curl. The hand's own directions come from its shape: long axis = wrist to
+            # fingertips, thin axis = through the palm; the curl turns about the third. The page reads the axis from the printed line.
+            FG = ARM['fingers']; hp = np.array([np.array(me.vertices[r[0]].co, 'd') for r in rows if r[3] > 0.5]); c0 = hp.mean(0)
+            m_ax = nrm(T - Wr); pn = np.array(FG.get('palm', (-1, 0.35, 0)), 'd') * np.array([sg, 1, 1]); n_ax = nrm(pn - m_ax * (pn @ m_ax))   # palm faces her thigh and a little back
+            print('hand box', hp.min(0).round(3).tolist(), hp.max(0).round(3).tolist(), len(hp))
+            if FG.get('flip'): n_ax = -n_ax
+            c_ax = nrm(np.cross(m_ax, n_ax)); tmax = float(((hp - Wr) @ m_ax).max()); K1, K2 = Wr + m_ax * tmax * FG.get('k1', 0.52), Wr + m_ax * tmax * FG.get('k2', 0.75); bf = FG.get('blend', 0.007)
+            fr = []
+            for r in rows:
+                p = np.array(me.vertices[r[0]].co, 'd'); g1 = ss(-bf, bf, float((p - K1) @ m_ax)); g2 = ss(-bf, bf, float((p - K2) @ m_ax))
+                fr.append((r[0], r[1], r[2], r[3] * (1 - g1), r[4], r[3] * g1 * (1 - g2), r[3] * g1 * g2))
+            rows = fr; ARMF[nm] = (K1, K2)
+            print('arm', nm, 'fingers: hand length %.3f' % tmax, 'curl axis', c_ax.round(3).tolist(), 'long', m_ax.round(3).tolist(), 'palm', n_ax.round(3).tolist())
+        else: rows = [r + (0.0, 0.0) for r in rows]
+        ARMW[nm] = rows; ARMJ[nm] = [S] + [S + rot(q - S, (0, 1, 0), th) for q in (E, Wr, T)]
+        print('arm', nm, 'verts', len(rows), 'joints', [j.round(3).tolist() for j in ARMJ[nm]])
     me.update()
 # breathing on the body part: chest swells forward and sideways, shoulders rise a little; neck and head stay still
 if a.get('breath', 1):
@@ -456,16 +505,6 @@ if a.get('breath', 1):
         neck = 1 - ss(1.47, 1.53, p.z); wz = math.exp(-((p.z - 1.38) / 0.10) ** 2) * neck
         front = ss(0.0, 0.05, ty - p.y)
         kb.data[i].co = p + Vector((p.x * 0.012 * wz * B, -0.0040 * wz * front * B, 0.0028 * ss(1.15, 1.42, p.z) * neck * B))
-if ARMK:
-    if not o.data.shape_keys: o.shape_key_add(name='Basis')
-    for nm, S, E, idx in ARMK:
-        ka = o.shape_key_add(name='arm' + nm); ka.value = 0; kf = o.shape_key_add(name='fore' + nm); kf.value = 0
-        A1, A2 = math.radians(ARM.get('swing_deg', 3.0)), math.radians(ARM.get('bend_deg', 8.0))
-        for i, w, u in idx:
-            p = np.array(me.vertices[i].co, 'd')
-            ka.data[i].co = Vector(S + rot(p - S, (1, 0, 0), -A1 * w))
-            wf = ss(ARM.get('elbow', 0.58) - 0.09, ARM.get('elbow', 0.58) + 0.09, u)
-            if wf > 1e-4: kf.data[i].co = Vector(E + rot(p - E, (1, 0, 0), -A2 * wf))
 # shrug on the body part: shoulders and arms rise and pull in a touch, chest follows less, neck and head stay still
 if a.get('shrug', 1):
     if not o.data.shape_keys: o.shape_key_add(name='Basis')
@@ -578,5 +617,28 @@ for sg, E in EYES.items():
     for l in em.loops: ul.data[l.index].uv = UV[l.vertex_index]
     ca = em.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set('color', np.array(COL, 'f').ravel()); em.color_attributes.active_color = ca
     if a.get('head', 1): head_keys(eb, [Vector(v) for v in V])
-bpy.ops.export_scene.gltf(filepath=a['out'], export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=88, export_morph=True, export_morph_normal=False, export_vertex_color='ACTIVE' if (EYES or a.get('feather', 0) or a.get('feather_in', 0) or a.get('feather_band', 0)) else 'NONE', export_extras=True)
+if ARMW:
+    # the skeleton: short bones that all point the same way, so every joint's own axes equal the model's axes and the page can turn them about plain x / y / z
+    arm_d = bpy.data.armatures.new('ArmRig'); arm_o = bpy.data.objects.new('ArmRig', arm_d); bpy.context.collection.objects.link(arm_o)
+    for ob in bpy.data.objects: ob.select_set(False)
+    bpy.context.view_layer.objects.active = arm_o; arm_o.select_set(True); bpy.ops.object.mode_set(mode='EDIT')
+    def bone(name, head, parent=None):
+        b = arm_d.edit_bones.new(name); b.head = Vector(head); b.tail = Vector(head) + Vector((0, 0.03, 0)); b.roll = 0; b.parent = parent; b.use_connect = False; return b
+    root = bone('body_root', (0, 0, 1.2))
+    for nm, (S, E, Wr, T) in ARMJ.items():
+        u = bone('arm%s_upper' % nm, S, root); f = bone('arm%s_fore' % nm, E, u); h_ = bone('arm%s_hand' % nm, Wr, f)
+        if nm in ARMF: bone('arm%s_fing2' % nm, ARMF[nm][1], bone('arm%s_fing1' % nm, ARMF[nm][0], h_))
+        if ARM.get('elbow_mid'): bone('arm%s_elbow' % nm, E, u)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    wroot = np.ones(len(me.vertices)); G = {}
+    for nm, rows in ARMW.items():
+        for suf in ('upper', 'fore', 'hand') + (('elbow',) if ARM.get('elbow_mid') else ()) + (('fing1', 'fing2') if nm in ARMF else ()): G[nm + suf] = o.vertex_groups.new(name='arm%s_%s' % (nm, suf))
+        for i, wu, wf, wh, wm, w1, w2 in rows:
+            wroot[i] -= wu + wf + wh + wm + w1 + w2
+            for suf, w in (('upper', wu), ('fore', wf), ('hand', wh), ('elbow', wm), ('fing1', w1), ('fing2', w2)):
+                if w > 1e-5: G[nm + suf].add([i], float(w), 'REPLACE')
+    gr = o.vertex_groups.new(name='body_root')
+    for i in np.nonzero(wroot > 1e-5)[0]: gr.add([int(i)], float(wroot[i]), 'REPLACE')
+    o.parent = arm_o; md = o.modifiers.new('Armature', 'ARMATURE'); md.object = arm_o
+bpy.ops.export_scene.gltf(filepath=a['out'], export_format='GLB', export_yup=True, export_image_format='JPEG', export_jpeg_quality=88, export_morph=True, export_morph_normal=False, export_skins=True, export_vertex_color='ACTIVE' if (EYES or a.get('feather', 0) or a.get('feather_in', 0) or a.get('feather_band', 0)) else 'NONE', export_extras=True)
 print('OK')
