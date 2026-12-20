@@ -1074,13 +1074,17 @@ function seeLife(now, dt, attendeeTalking) {
 // eye contact: this wider view puts the camera below her eye line, so eyes painted looking straight ahead read as looking over the viewer's head; aim them down at the lens
 const EYE_AIM = +(new URLSearchParams(location.search).get('aim') ?? 0.14);
 const LID_REST = +(new URLSearchParams(location.search).get('lids') ?? 0.14); let lidOpen = 0;   // upper lids lowered this much at rest (0 = as wide as the model)
+const BROW_GAIN = +(new URLSearchParams(location.search).get('brows') ?? 1);   // strength of the brow lifts (Frank asked to see it turned up: ?brows=1.8)
 const punctQ = []; let pBrow = 0, pBrowT = 0, pTilt = 0, pTiltT = 0, pNod = 0, sac = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };
+function mainPoint(now) {   // a main point (Frank): both hands up, a strong brow lift and a big nod together
+  if (!ARM_BEND || !ARM_AMT) return; armG.arm = 'LR'; armG.pose = ARM_POSES.low; armG.t0 = now; armG.big = true; armG.bigNext = now + 12000;
+}
 function faceLife(now, dt, talking) {
   const hk = window.__dale?.punct; if (hk) { punctQ.push({ t: now, c: hk }); window.__dale.punct = null; }   // test hook
   while (punctQ.length && punctQ[0].t - (punctQ[0].c === '?' ? 450 : 150) <= now) {   // a question shows a little before its end, as the voice rises
     const c = punctQ.shift().c;
     if (c === '?') { pBrowT = 0.85 + Math.random() * 0.25; pTiltT = (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.25); }
-    else if (c === '!') { pBrowT = Math.max(pBrowT, 0.7 + Math.random() * 0.25); pNod = 1; }
+    else if (c === '!') { pBrowT = Math.max(pBrowT, 0.7 + Math.random() * 0.25); if (!armG.arm && now > (armG.bigNext || 0)) mainPoint(now); else pNod = 1; }
     else if (Math.random() < 0.35 && blinkStart < 0) nextBlink = now + 60 + Math.random() * 120;   // people often blink at the end of a sentence
   }
   while (punctQ.length > 60) punctQ.shift();
@@ -1089,7 +1093,7 @@ function faceLife(now, dt, talking) {
     if (Math.random() < 0.5) pBrowT = Math.max(pBrowT, 0.35 + Math.random() * 0.3);
     faceLife.browNext = now + 900 + Math.random() * 1500;
   }
-  pBrowT = Math.max(pBrowT, 0.3 * (armG.nodK || 0));
+  pBrowT = Math.max(pBrowT, (armG.big ? 0.5 : 0.3) * (armG.nodK || 0));
   // how open her eyes are (Frank): relaxed lids by default (LID_REST), now and then a slow drift wider or a touch heavier; brows up opens them fully
   if (now > (faceLife.lidNext || 0)) { const r = Math.random(); faceLife.lidT = r < 0.3 ? -1 : r < 0.8 ? 0 : 0.4; faceLife.lidNext = now + 2500 + Math.random() * 5000; }
   faceLife.lid = (faceLife.lid || 0) + ((faceLife.lidT || 0) - (faceLife.lid || 0)) * (1 - Math.exp(-dt * 1.5));
@@ -1138,7 +1142,8 @@ function armGesture(now, talking) {
   const hp = window.__dale?.armPose;   // test hook: { R: 'low' } or { R: [nine angles] }
   const tgt = { L: null, R: null };
   armG.beat = 0; armG.beatH = 0; armG.nodK = 0;
-  if (window.__dale?.armGo) { armG.arm = window.__dale.armGo;   // 'R', 'L' or 'LR'
+  if (window.__dale?.mainPoint) { window.__dale.mainPoint = null; armG.arm = 'LR'; armG.pose = ARM_POSES.low; armG.t0 = now; armG.big = true; }   // test hook
+  if (window.__dale?.armGo) { armG.big = false; armG.arm = window.__dale.armGo;   // 'R', 'L' or 'LR'
     armG.pose = ARM_POSES.low; armG.t0 = now; window.__dale.armGo = null; }   // test hook: play the gesture once
   if (hp) { for (const k of ['L', 'R']) tgt[k] = typeof hp[k] === 'string' ? ARM_POSES[hp[k]] : hp[k] || null; }
   else if (ARM_POSE_Q && ARM_POSES[ARM_POSE_Q]) tgt.R = ARM_POSES[ARM_POSE_Q];
@@ -1150,14 +1155,14 @@ function armGesture(now, talking) {
     const stress = talking && level - armG.avg > 0.12;
     if (!armG.arm && talking && now > armG.next && (stress || now > armG.next + 4000)) {
       const amt = 0.88 + Math.random() * 0.12;
-      const r = Math.random(); armG.arm = r < 0.45 ? 'R' : r < 0.8 ? 'L' : 'LR';   // either hand, now and then both (Frank: the other arm should move too)
+      const r = Math.random(); armG.arm = r < 0.45 ? 'R' : r < 0.8 ? 'L' : 'LR'; armG.big = false;   // either hand, now and then both (Frank: the other arm should move too)
       armG.pose = ARM_POSES.low.map(v => v * amt); armG.t0 = now;
     }
     if (armG.arm) {
       const T = BEAT_DEG ? BEAT_N / BEAT_HZ : 0, tb = (now - armG.t0 - ARM_RISE) / 1000, wave = t => t > 0 && t < T ? Math.sin(2 * Math.PI * BEAT_HZ * t) * Math.min(1, t * 9, (T - t) * 9) : 0;
-      armG.nodK = Math.exp(-(((tb + 0.08) / 0.2) ** 2));   // a small head nod that lands as the hand reaches the top
+      armG.nodK = Math.exp(-(((tb + 0.08) / (armG.big ? 0.3 : 0.2)) ** 2)) * (armG.big ? 2.2 : 1);   // a head nod that lands as the hands reach the top; a big one for a main point
       armG.beat = BEAT_DEG * wave(tb); armG.beatH = BEAT_DEG * 0.6 * wave(tb - 0.07);
-      if (tb > T + (BEAT_DEG ? 0.25 : ARM_HOLD)) { armG.arm = null; armG.next = now + 5000 + Math.random() * 9000; }   // a short rest after the second beat, then back to her side
+      if (tb > T + (BEAT_DEG ? 0.25 : ARM_HOLD * (armG.big ? 1.4 : 1))) { armG.arm = null; armG.big = false; armG.next = now + 5000 + Math.random() * 9000; }   // a short rest after the second beat, then back to her side
     }
     if (armG.arm) for (const k of armG.arm) tgt[k] = armG.pose;
   }
@@ -1245,7 +1250,7 @@ function idleLife(now, dt, tb) {
     if (shown !== smileFor) { smileFor = shown; smileStart = -1; }
     if (attendeeTalking && smileStart < 0) smileStart = now;
     smileV += ((smileStart < 0 ? 0.3 : now - smileStart < 2500 ? 0.8 : 0.08) - smileV) * (1 - Math.exp(-dt * 2.5));
-    face.smile = smileV + (ALIVE || SEE ? warm : 0); face.browUp = brow + (ALIVE || SEE ? browL : 0) + (HANDS ? pBrow : 0);
+    face.smile = smileV + (ALIVE || SEE ? warm : 0); face.browUp = brow + (ALIVE || SEE ? browL : 0) + (HANDS ? pBrow * BROW_GAIN : 0);
     if (HANDS) face.blink = Math.max(face.blink, 0.1 * Math.min(1, face.smile), lidOpen);   // smiling eyes: lids narrow a touch; relaxed lids
     face.headTilt = k * (sway * 0.38 * Math.sin(tb * 2 * Math.PI / 8.3 + 2) + tiltL + (HANDS ? pTilt : 0));   // about 1.5 degrees each way, slow
   } else {
