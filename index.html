@@ -1071,6 +1071,8 @@ function seeLife(now, dt, attendeeTalking) {
 }
 // ?hands=1: a more human upper face (Frank's notes). Tiny quick eye darts (micro-saccades) while she talks or thinks; brows and a head tilt on questions,
 // a brow lift and small nod on exclamations, a soft blink chance at sentence ends; when she smiles the lower lids rise a touch, like real eyes do.
+// eye contact: this wider view puts the camera below her eye line, so eyes painted looking straight ahead read as looking over the viewer's head; aim them down at the lens
+const EYE_AIM = +(new URLSearchParams(location.search).get('aim') ?? 0.14);
 const punctQ = []; let pBrow = 0, pBrowT = 0, pTilt = 0, pTiltT = 0, pNod = 0, sac = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };
 function faceLife(now, dt, talking) {
   const hk = window.__dale?.punct; if (hk) { punctQ.push({ t: now, c: hk }); window.__dale.punct = null; }   // test hook
@@ -1086,11 +1088,11 @@ function faceLife(now, dt, talking) {
   pNod *= Math.exp(-dt * 5);
   if (now > sac.next) {   // micro-saccades: small, fast, irregular; only while talking or just after (thinking), never a fixed beat
     const busy = talking || now - (faceLife.lastTalk || -1e9) < 1500;
-    sac.tx = busy ? (Math.random() - 0.5) * 0.014 : 0; sac.ty = busy ? (Math.random() - 0.5) * 0.007 : 0;
-    sac.next = now + (busy ? 220 + Math.random() * 650 : 400);
+    sac.tx = (Math.random() - 0.5) * (busy ? 0.02 : 0.01); sac.ty = (Math.random() - 0.5) * (busy ? 0.008 : 0.004);   // a bit more movement (Frank), small ones even while quiet
+    sac.next = now + (busy ? 450 + Math.random() * 900 : 900 + Math.random() * 1600);
   }
   if (talking) faceLife.lastTalk = now;
-  const g = 1 - Math.exp(-dt * 40); sac.x += (sac.tx - sac.x) * g; sac.y += (sac.ty - sac.y) * g;   // a jump takes about 50 ms, like a real one
+  const g = 1 - Math.exp(-dt * 12); sac.x += (sac.tx - sac.x) * g; sac.y += (sac.ty - sac.y) * g;   // soft shifts of about a quarter second, never a snap (Frank: not jerky)
 }
 let kick = 0, kLevel = 0, brow = 0, browT = 0, nod = 0, talkLevel = 0, userLevel = 0;
 let smileFor = null, smileStart = -1, smileV = 0;
@@ -1195,15 +1197,16 @@ function idleLife(now, dt, tb) {
   else if (ALIVE) aliveLife(now, dt, attendeeTalking);
   // eyes: rest on the learner, now and then drift a little to the side and back
   else if (now > gaze.next) {
-    const away = Math.random() < (attendeeTalking ? 0.45 : 0.25);
+    const away = Math.random() < (HANDS ? (attendeeTalking ? 0.2 : 0.1) : attendeeTalking ? 0.45 : 0.25);   // hands: mostly straight at the viewer (Frank)
     gaze.tx = away ? (Math.random() < 0.5 ? -1 : 1) * (0.04 + Math.random() * 0.04) : (Math.random() - 0.5) * 0.02;
-    gaze.ty = away ? (Math.random() < 0.6 ? -0.03 : 0.015) * Math.random() : (Math.random() - 0.5) * 0.01;
+    gaze.ty = HANDS ? (away ? 0.008 + Math.random() * 0.02 : (Math.random() - 0.5) * 0.006)   // hands: glances go to the side or slightly down, never up past the viewer (on these eyes + is down)
+      : away ? (Math.random() < 0.6 ? -0.03 : 0.015) * Math.random() : (Math.random() - 0.5) * 0.01;
     gaze.next = now + (away ? 900 + Math.random() * 900 : 2200 + Math.random() * 3000);
     if (away && Math.random() < 0.3 && blinkStart < 0) nextBlink = now;
   }
   const g = 1 - Math.exp(-dt * (SEE ? 11 : ALIVE ? 22 : 6));          // slow, soft eye moves (alive: quick like real eye jumps)
   gaze.x += (gaze.tx - gaze.x) * g; gaze.y += (gaze.ty - gaze.y) * g;
-  const gx = gaze.x + (HANDS ? sac.x : 0), gy = gaze.y + (HANDS ? sac.y : 0);
+  const gx = gaze.x + (HANDS ? sac.x : 0), gy = gaze.y + (HANDS ? sac.y + EYE_AIM : 0);
   eyeU.gaze.value.set(gx * EYE_R, gy * EYE_R);
   for (const e of eyeMaps) e.map.offset.set(e.ox - gx * EYE_R / 0.04 * e.rx, e.oy - gy * EYE_R / 0.04 * e.ry);   // real eyeballs: the picture is 4 cm wide
   const P = PARTS[shown];
@@ -1252,7 +1255,7 @@ function step(now, dt) {
     const softBlink = morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined);   // AI-generated models: a slower, eased blink (quick close, gentler opening, lids not pressed fully shut), which reads softer on their detailed eyes (Frank)
     const t = (now - blinkStart) / (softBlink ? 360 : 200), sm = x => x * x * (3 - 2 * x);
     face.blink = t >= 1 ? 0 : softBlink ? (eyeMaps.length ? 1 : 0.93) * (t < 0.36 ? sm(t / 0.36) : 1 - sm((t - 0.36) / 0.64)) : Math.pow(Math.sin(Math.PI * t), 0.8);
-    if (t >= 1) { blinkStart = -1; nextBlink = now + 2200 + Math.random() * 3800; }
+    if (t >= 1) { blinkStart = -1; nextBlink = now + (HANDS ? 1400 + Math.random() * 2600 : 2200 + Math.random() * 3800); }   // hands: about 22 blinks a minute (Frank: more)
   }
   // subtle idle life: slow breathing and a gentle weight shift (kept tiny on purpose)
   const tb = lipClock() / 1000;
