@@ -76,7 +76,8 @@ Rule: if a dark rim shows around the open mouth, lower lip_z in .0007 steps.
 
 | Motion | Setting |
 |---|---|
-| Idle sway | Nod period 7.3 s, tilt 8.3 s (about 1.5 degrees), turn 13.1 s (about half a degree). No shrug |
+| Idle sway (head) | Nod period 7.3 s, tilt 8.3 s (about 1.5 degrees), turn 13.1 s (about half a degree). No shrug |
+| Idle sway (whole body) | Side lean about .25 degree (9.5 s and 5.3 s waves), turn about .35 degree (12.7 s). Stays on while she talks (Frank 2026-12-20: keep as is); ?fast=1 fades it out instead |
 | Talk nod | Follows loudness; small nod on stressed words |
 | Gesture nod | Timed to the top of the hand gesture (nodK x .022) |
 | Main-point nod | 2.2 x wider |
