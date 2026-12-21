@@ -189,7 +189,7 @@ const HANDS = RANDALL || new URLSearchParams(location.search).get('hands') === '
 const EYEB = SEE || HANDS || new URLSearchParams(location.search).get('eyes') === '1';   // ?eyes=1: test model with real eyeballs (Grace)
 const eyeMaps = [];
 const skinU = { sheen: { value: +(new URLSearchParams(location.search).get('sheen') || (RANDALL ? 0.25 : 0.4)) }, lip: { value: +(new URLSearchParams(location.search).get('lips') || (RANDALL ? -0.6 : 0.6)) } };
-const LIP_DARK = +(new URLSearchParams(location.search).get('lipdark') ?? 0.45);   // Randall: lips this much darker, so they blend into the inside of his mouth (Frank); ?lipdark=
+const LIP_DARK = +(new URLSearchParams(location.search).get('lipdark') ?? 0);   // Randall: lips this much darker, so they blend into the inside of his mouth (Frank); ?lipdark=
 const MOUTH_C = { randall_h: (q => q.length === 3 && q.every(x => !isNaN(x)) ? q : [0.06, 0.022, 0.02])((new URLSearchParams(location.search).get('mouthc') || '').split(',').map(Number)) };   // inside of Randall's mouth: a dark warm red (linear); ?mouthc=r,g,b tries others
 const LIP_AT = { grace_m3: [.0232, 1.5735, .0085], grace_h: [.025, 1.5698, .0085], randall_h: [.033, 1.568, .013] };   // lips per model: half width, height of the lip line, half height (metres)   // ?sheen= tries other amounts (0 = matte, as before)
 const ALIVE = new URLSearchParams(location.search).get('alive') === '1';   // ?alive=1 (test, Frank 2026-12-19): eyes that move and shine, attentive listening; includes everything in ?fast=1
@@ -1077,7 +1077,7 @@ function seeLife(now, dt, attendeeTalking) {
 // a brow lift and small nod on exclamations, a soft blink chance at sentence ends; when she smiles the lower lids rise a touch, like real eyes do.
 // eye contact: this wider view puts the camera below her eye line, so eyes painted looking straight ahead read as looking over the viewer's head; aim them down at the lens
 const EYE_AIM = +(new URLSearchParams(location.search).get('aim') ?? 0.14);
-const LID_REST = +(new URLSearchParams(location.search).get('lids') ?? (RANDALL ? 0.3 : 0.04)); let lidOpen = 0;   // upper lids lowered this much at rest (0 = as wide as the model)
+const LID_REST = +(new URLSearchParams(location.search).get('lids') ?? (RANDALL ? 0.3 : 0.04)); let lidOpen = 0;   const LID_WIDE = RANDALL ? 0.25 : 1, LID_BROW = RANDALL ? 0.3 : 1;   // Randall (Frank): keep the relaxed lids while he talks: only a small drift wider, and brow lifts open them just a little   // upper lids lowered this much at rest (0 = as wide as the model)
 const BROW_REST = +(new URLSearchParams(location.search).get('browrest') ?? (RANDALL ? 0.1 : 0.5));   // hands: brows held a little raised at rest, which opens the eyes (Frank's pick from the main-point still, 2026-12-20); ?browrest=0 is the old face
 const BROW_GAIN = +(new URLSearchParams(location.search).get('brows') ?? 1);   // strength of the brow lifts (Frank asked to see it turned up: ?brows=1.8)
 const punctQ = []; let pBrow = 0, pBrowT = 0, pTilt = 0, pTiltT = 0, pNod = 0, sac = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };
@@ -1100,9 +1100,9 @@ function faceLife(now, dt, talking) {
   }
   pBrowT = Math.max(pBrowT, (armG.big ? 0.5 : 0.3) * (armG.nodK || 0));
   // how open her eyes are (Frank): relaxed lids by default (LID_REST), now and then a slow drift wider or a touch heavier; brows up opens them fully
-  if (now > (faceLife.lidNext || 0)) { const r = Math.random(); faceLife.lidT = r < 0.3 ? -1 : r < 0.8 ? 0 : 0.4; faceLife.lidNext = now + 2500 + Math.random() * 5000; }
+  if (now > (faceLife.lidNext || 0)) { const r = Math.random(); faceLife.lidT = r < 0.3 ? -LID_WIDE : r < 0.8 ? 0 : 0.4; faceLife.lidNext = now + 2500 + Math.random() * 5000; }
   faceLife.lid = (faceLife.lid || 0) + ((faceLife.lidT || 0) - (faceLife.lid || 0)) * (1 - Math.exp(-dt * 1.5));
-  lidOpen = Math.max(0, LID_REST * (1 + 0.8 * faceLife.lid) * (1 - Math.min(1, pBrow * 1.6)));
+  lidOpen = Math.max(0, LID_REST * (1 + 0.8 * faceLife.lid) * (1 - Math.min(LID_BROW, pBrow * 1.6)));
   pBrow += (pBrowT - pBrow) * (1 - Math.exp(-dt * 7)); pBrowT *= Math.exp(-dt * 1.4);
   pTilt += (pTiltT - pTilt) * (1 - Math.exp(-dt * 3)); pTiltT *= Math.exp(-dt * 0.9);
   pNod *= Math.exp(-dt * 5);

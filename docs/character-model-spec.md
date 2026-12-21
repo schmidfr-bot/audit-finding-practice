@@ -188,3 +188,7 @@ Page only, Randall only: `uLipDk` (LIP_DARK, default .45, `?lipdark=`) multiplie
 ### Randall: softer edge into the mouth (2026-12-21)
 - grace_rig.py option `feather_lip` {w, amt}: grey vertex-colour darkening on the lip fronts within w of the lip line, growing to amt at the opening (quadratic), so the lip fades into the mouth instead of stopping at a hard line. Randall: w .006, amt .8. Also `uv_pull` .002 for Randall (rim and band sample lip colour above/below the pale painted seam, which removes the pale ridge on the lower lip).
 - Page: grey vertex colours (equal r, g, b) inside the lip area are treated as lip darkening, not as inner band (`grey` term; only where uBandM is 1, so Grace is unchanged). Randall's inner band colour is now [.25,.12,.08] and his mouth inside MOUTH_C [.06,.022,.02] (darker, so the darkened lip edge melts into it).
+
+### Randall: lip colour in the texture, steady relaxed lids (2026-12-21)
+- grace_rig.py option `lip_paint` {mul [r,g,b], hw, hh, dz}: recolours the lips in the colour picture (multiplier blended by a soft ellipse round the lip line), so the lip colour is real paint with its detail, not a dark layer in the page. Randall: mul [.66,.58,.60]; page LIP_DARK default now 0; feather_lip amt .5.
+- Page: LID_WIDE (lid drift toward wide, Randall .25, Grace 1) and LID_BROW (how much a brow lift opens the lids, Randall .3, Grace 1), so his relaxed lids hold during dialogue.
