@@ -1553,7 +1553,7 @@ const FINDINGS = {
     foot: 'Ask before you tell: find out about their home.' },
   headphones: { ref: '$179', title: 'QuietPod noise-cancelling headphones', img: 'img/headphones-sq.jpg', rows: [
     ['Noise cancelling', 'Cuts steady noise like traffic, air conditioners, lawnmowers and power tools, at home or at work, not just on planes.'],
-    ['Comfort', 'Soft memory-foam cushions and a light 9 oz frame, designed to sit comfortably over glasses for hours.'],
+    ['Comfort', 'Soft memory-foam cushions and a light 9 oz frame, so they stay comfortable.'],
     ['Calls', 'Call microphone filters background noise, so people hear you, not the noise. One tap for transparency mode.'],
     ['Battery', '30 hours. 10 minutes of charging gives 3 hours.']],
     table: [['Returns', '30 days'], ['Warranty', '1 year']],
@@ -1635,7 +1635,7 @@ sheetBtn.addEventListener('click', () => showSheet(!sheetEl.classList.contains('
 // ---------- follow-up questions: shown when the coach finishes feedback (agent calls show_followups) ----------
 const FOLLOWUPS = {
   vacuum:     ["How do I answer 'they just bump around'?", "What question gets him talking about his home?", "How do I ask for the sale without being pushy?"],
-  headphones: ["How do I correct 'they're only for airplanes'?", "How could I have used her comment about glasses?", "When is the right moment to ask for the sale?"],
+  headphones: ["How do I correct 'they're only for airplanes'?", "How do I answer 'they'll squeeze my head'?", "When is the right moment to ask for the sale?"],
 };
 const fuEl = document.getElementById('followups'), fqEl = document.getElementById('fq');
 function hideFollowups() { fuEl.classList.remove('on'); fqEl.textContent = ''; }
