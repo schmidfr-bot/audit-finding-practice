@@ -192,3 +192,6 @@ Page only, Randall only: `uLipDk` (LIP_DARK, default .45, `?lipdark=`) multiplie
 ### Randall: lip colour in the texture, steady relaxed lids (2026-12-21)
 - grace_rig.py option `lip_paint` {mul [r,g,b], hw, hh, dz}: recolours the lips in the colour picture (multiplier blended by a soft ellipse round the lip line), so the lip colour is real paint with its detail, not a dark layer in the page. Randall: mul [.5,.47,.47], hw .031, taper .85, edge [.75,1] (stays inside the lip line at the corners), inner .9 over inner_w .007 toward inner_col [.16,.07,.06] (painted gradient into the mouth); masks dilated + blurred to fill sampling gaps. Page LIP_DARK default 0; feather_lip amt .25.
 - Page: LID_WIDE (lid drift toward wide, Randall .25, Grace 1) and LID_BROW (how much a brow lift opens the lids, Randall .3, Grace 1), so his relaxed lids hold during dialogue.
+
+### Randall: lips reverted (2026-12-21)
+Frank asked to go back to the lips before any page darkening: chars/randall_h.glb from PR 60's first state (rig_M args, no feather_lip, uv_pull or lip_paint), lips gloss .45, LIP_AT [.031,1.5705,.0085], band colour [.39,.19,.12], MOUTH_C [.12,.045,.04], LIP_DARK 0. The steady relaxed lids (LID_WIDE, LID_BROW) stay. The lip_paint, feather_lip and uv_pull options remain in grace_rig.py for later.
