@@ -1714,14 +1714,8 @@ goBtn.addEventListener('click', async () => {
   goBtn.disabled = true; statusEl.textContent = 'Connecting…'; introHeard = false; introQuiet = 0; introActive = 0; userSpoke = false; score = null; lastFb = ''; skipIntroText = true; lastClient = null; showTitle(true); live = true; persona = 'coach'; showCoach();
   try {
     await navigator.mediaDevices.getUserMedia({ audio: true });
-    // shuffle the active attendees for this session (Fisher-Yates), so every run starts somewhere different
+    // fixed order (Frank): the demo always starts with Randall and the vacuum, then Grace and the headphones
     const ATTENDEES = ['vacuum', 'headphones'];
-    for (let i = ATTENDEES.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ATTENDEES[i], ATTENDEES[j]] = [ATTENDEES[j], ATTENDEES[i]]; }
-    { // attendees not met yet come first (in random order), then the ones met longest ago
-      const seen = loadSeen();
-      const rank = a => { const i = seen.indexOf(a); return i < 0 ? -1 : i; };
-      ATTENDEES.sort((a, b) => rank(a) - rank(b));
-    }
     introCard(ATTENDEES[0]); swapTo(ATTENDEES[0]);                          // the first attendee is already standing there during the intro
     if (skip) { showTitle(false); showSheet(true); }
     conv = await Conversation.startSession({
