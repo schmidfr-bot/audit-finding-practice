@@ -188,7 +188,7 @@ const RANDALL = new URLSearchParams(location.search).get('who') === 'randall';  
 const HANDS = RANDALL || new URLSearchParams(location.search).get('hands') === '1';   // ?hands=1 (test, separate from ?eyes=1 and ?see=1): Grace built from a picture with arms and hands, shown a little wider, with a very small arm and hand shift
 const EYEB = SEE || HANDS || new URLSearchParams(location.search).get('eyes') === '1';   // ?eyes=1: test model with real eyeballs (Grace)
 const eyeMaps = [];
-const skinU = { sheen: { value: +(new URLSearchParams(location.search).get('sheen') || (RANDALL ? 0.25 : 0.4)) }, lip: { value: +(new URLSearchParams(location.search).get('lips') || (RANDALL ? 0.25 : 0.6)) } };
+const skinU = { sheen: { value: +(new URLSearchParams(location.search).get('sheen') || (RANDALL ? 0.25 : 0.4)) }, lip: { value: +(new URLSearchParams(location.search).get('lips') || (RANDALL ? -0.6 : 0.6)) } };
 const LIP_DARK = +(new URLSearchParams(location.search).get('lipdark') ?? 0.45);   // Randall: lips this much darker, so they blend into the inside of his mouth (Frank); ?lipdark=
 const MOUTH_C = { randall_h: (q => q.length === 3 && q.every(x => !isNaN(x)) ? q : [0.12, 0.045, 0.04])((new URLSearchParams(location.search).get('mouthc') || '').split(',').map(Number)) };   // inside of Randall's mouth: a dark warm red (linear); ?mouthc=r,g,b tries others
 const LIP_AT = { grace_m3: [.0232, 1.5735, .0085], grace_h: [.025, 1.5698, .0085], randall_h: [.033, 1.568, .013] };   // lips per model: half width, height of the lip line, half height (metres)   // ?sheen= tries other amounts (0 = matte, as before)
