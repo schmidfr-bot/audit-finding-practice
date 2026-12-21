@@ -188,8 +188,10 @@ const RANDALL = new URLSearchParams(location.search).get('who') === 'randall';  
 const HANDS = RANDALL || new URLSearchParams(location.search).get('hands') === '1';   // ?hands=1 (test, separate from ?eyes=1 and ?see=1): Grace built from a picture with arms and hands, shown a little wider, with a very small arm and hand shift
 const EYEB = SEE || HANDS || new URLSearchParams(location.search).get('eyes') === '1';   // ?eyes=1: test model with real eyeballs (Grace)
 const eyeMaps = [];
-const skinU = { sheen: { value: +(new URLSearchParams(location.search).get('sheen') || (RANDALL ? 0.25 : 0.4)) }, lip: { value: +(new URLSearchParams(location.search).get('lips') || (RANDALL ? 0.45 : 0.6)) } };
-const LIP_AT = { grace_m3: [.0232, 1.5735, .0085], grace_h: [.025, 1.5698, .0085], randall_h: [.031, 1.5705, .0085] };   // lips per model: half width, height of the lip line, half height (metres)   // ?sheen= tries other amounts (0 = matte, as before)
+const skinU = { sheen: { value: +(new URLSearchParams(location.search).get('sheen') || (RANDALL ? 0.25 : 0.4)) }, lip: { value: +(new URLSearchParams(location.search).get('lips') || (RANDALL ? -0.6 : 0.6)) } };
+const LIP_DARK = +(new URLSearchParams(location.search).get('lipdark') ?? 0.45);   // Randall: lips this much darker, so they blend into the inside of his mouth (Frank); ?lipdark=
+const MOUTH_C = { randall_h: (q => q.length === 3 && q.every(x => !isNaN(x)) ? q : [0.12, 0.045, 0.04])((new URLSearchParams(location.search).get('mouthc') || '').split(',').map(Number)) };   // inside of Randall's mouth: a dark warm red (linear); ?mouthc=r,g,b tries others
+const LIP_AT = { grace_m3: [.0232, 1.5735, .0085], grace_h: [.025, 1.5698, .0085], randall_h: [.033, 1.568, .013] };   // lips per model: half width, height of the lip line, half height (metres)   // ?sheen= tries other amounts (0 = matte, as before)
 const ALIVE = new URLSearchParams(location.search).get('alive') === '1';   // ?alive=1 (test, Frank 2026-12-19): eyes that move and shine, attentive listening; includes everything in ?fast=1
 const FAST = ALIVE || new URLSearchParams(location.search).get('fast') === '1';
 const AGENT_ID = MESHY_CAST ? (FAST ? 'agent_0301ma0w6x7vef2v3fx8zrpq3adh' : 'agent_1501m9yeggvke9ssabp83dypdrh4') : 'agent_2901m9nz1nk2ewg9gj345d47s6cn';
@@ -654,10 +656,10 @@ function prepModel(gltf, key) {
         if (EYEB) {   // test: a soft sheen on the skin of the face (not hair, brows, glasses or clothes), so light catches the forehead, nose, cheeks and lips
           m.material = m.material.clone(); m.material.name = mname;
           m.material.onBeforeCompile = sh => {
-            sh.uniforms.uSheen = skinU.sheen; sh.uniforms.uLip = skinU.lip; sh.uniforms.uBandM = { value: key === 'randall_h' ? 1 : 0 };   /* Randall: the inner lip band gets his plain lip colour, matte, fading to dark (the scan is streaked grey-blue there) */ sh.uniforms.uLipAt = { value: new THREE.Vector3(...(LIP_AT[key] || [1, 0, 1e-4])) };
+            sh.uniforms.uSheen = skinU.sheen; sh.uniforms.uLip = skinU.lip; sh.uniforms.uBandM = { value: key === 'randall_h' ? 1 : 0 }; sh.uniforms.uLipDk = { value: key === 'randall_h' ? LIP_DARK : 0 };   /* Randall: the inner lip band gets his plain lip colour, matte, fading to dark (the scan is streaked grey-blue there) */ sh.uniforms.uLipAt = { value: new THREE.Vector3(...(LIP_AT[key] || [1, 0, 1e-4])) };
             sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\n  vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSheen; uniform float uLip; uniform float uBandM; uniform vec3 uLipAt; varying vec3 vWp; float skinW; float lipW; float bandM;')
-              .replace('#include <map_fragment>', '#include <map_fragment>\n  skinW = smoothstep(0.10, 0.22, diffuseColor.r - diffuseColor.b) * smoothstep(0.30, 0.45, diffuseColor.r) * smoothstep(1.50, 1.56, vWp.y);\n  { float lx = abs(vWp.x) / uLipAt.x, ly = (vWp.y - uLipAt.y) / uLipAt.z; lipW = (1.0 - smoothstep(0.85, 1.1, lx)) * (1.0 - smoothstep(0.55, 1.0, abs(ly) / (1.0 - 0.55 * lx * lx))) * step(0.05, vWp.z); }\n  #ifdef USE_COLOR\n  { float bandK = smoothstep(0.97, 1.0, vColor.g); skinW *= bandK; lipW *= bandK; bandM = uBandM * smoothstep(0.995, 0.9, vColor.g); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.39, 0.19, 0.12), bandM); }   // not the inner edge of the lips (it would turn grey when the mouth opens)\n  #endif')
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSheen; uniform float uLip; uniform float uBandM; uniform float uLipDk; uniform vec3 uLipAt; varying vec3 vWp; float skinW; float lipW; float bandM;')
+              .replace('#include <map_fragment>', '#include <map_fragment>\n  skinW = smoothstep(0.10, 0.22, diffuseColor.r - diffuseColor.b) * smoothstep(0.30, 0.45, diffuseColor.r) * smoothstep(1.50, 1.56, vWp.y);\n  { float lx = abs(vWp.x) / uLipAt.x, ly = (vWp.y - uLipAt.y) / uLipAt.z; lipW = (1.0 - smoothstep(0.85, 1.1, lx)) * (1.0 - smoothstep(0.55, 1.0, abs(ly) / (1.0 - 0.55 * lx * lx))) * step(0.05, vWp.z); }\n  #ifdef USE_COLOR\n  { float bandK = smoothstep(0.97, 1.0, vColor.g); skinW *= bandK; lipW *= bandK; bandM = uBandM * smoothstep(0.995, 0.9, vColor.g); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.39, 0.19, 0.12), bandM); }\n  #endif\n  diffuseColor.rgb *= 1.0 - uLipDk * lipW;\n  #ifdef USE_COLOR\n  diffuseColor.rgb *= 1.0 - uLipDk * bandM;   // not the inner edge of the lips (it would turn grey when the mouth opens)\n  #endif')
               .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, roughnessFactor * (1.0 - uSheen), skinW);\n  roughnessFactor = mix(roughnessFactor, roughnessFactor * (1.0 - uLip), lipW);\n  #ifdef USE_COLOR\n  roughnessFactor = mix(roughnessFactor, 1.0, bandM);\n  #endif');
           };
           m.material.customProgramCacheKey = () => 'skin-sheen';
@@ -671,6 +673,7 @@ function prepModel(gltf, key) {
         veil.position.set(0, VEIL_Y, .25); veil.renderOrder = 9; gltf.scene.add(veil);
         continue;
       }
+      if (mname === 'W_mouth' && MOUTH_C[key]) m.material.color.setRGB(...MOUTH_C[key]);   // inside of the mouth: per-model colour (linear)
       m.material.roughness = Math.max(.5, m.material.roughness ?? .6); m.material.metalness = 0;
       continue;
     }
