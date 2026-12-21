@@ -201,6 +201,3 @@ Frank asked to go back to the lips before any page darkening: chars/randall_h.gl
 - Rig: new `rim_round` (.0018 m: the lip front within that distance of the cut bends back on a quarter circle into the mouth), rim_split 0 and band_nrm 0 (smooth normals over the rounded edge), lip_depth .008, uv_pull .0035, feather .8, lip_paint {mul [.8,.76,.76], hw .031, taper .85, edge [.75,1], inner .7, inner_w .005, inner_col [.14,.06,.05]} (gentle painted darkening toward the opening).
 - Page (Randall): lips gloss .15, BAND_C [.21,.1,.06] (?bandc=), BAND_E [.8,.35] (?bande=: the rim keeps the lip colour, the band colour takes over deeper in), MOUTH_C [.07,.03,.025], JAW_MAX 1.1 (?jawmax=) caps the jaw key.
 - Talking stills: /tmp/rnd/rec3.mjs (face close-up, frames with jaw above JMIN, jaw.txt log).
-
-### Randall: right arm in, hand in front (2026-12-21)
-HAND_RIG.randall_h.base.R is now [-7,-5,0, -5,0,55, 0,0,0]: shoulder a little forward and in, forearm turned 55 degrees across the body (fore z), only 5 degrees of forward bend (more uncovers the flat jacket patch). The base pose now fades out as a gesture lifts the forearm (weight 1 - |pose fore x| / 25), so rest and gesture don't add up. ?baseR= / ?baseL= (9 numbers) try other resting poses.
