@@ -184,11 +184,12 @@ const [{ THREE, GLTFLoader, Conversation }, { MeshoptDecoder }] = await Promise.
 const MESHY_CAST = new URLSearchParams(location.search).get('look') === 'meshy';
 // ?fast=1 (test, Frank 2026-12-16): an agent copy that answers sooner (turn eagerness "eager") plus a livelier mouth and small nods on stressed words
 const SEE = new URLSearchParams(location.search).get('see') === '1';   // ?see=1 (test, separate from ?eyes=1): Grace with real eyes who also attends to the learner: calm eye contact, a reaction when you start and stop talking
-const HANDS = new URLSearchParams(location.search).get('hands') === '1';   // ?hands=1 (test, separate from ?eyes=1 and ?see=1): Grace built from a picture with arms and hands, shown a little wider, with a very small arm and hand shift
+const RANDALL = new URLSearchParams(location.search).get('who') === 'randall';   // ?look=meshy&who=randall (test, Frank 2026-12-21): Randall, a new Meshy model built with character model v1, as the owner
+const HANDS = RANDALL || new URLSearchParams(location.search).get('hands') === '1';   // ?hands=1 (test, separate from ?eyes=1 and ?see=1): Grace built from a picture with arms and hands, shown a little wider, with a very small arm and hand shift
 const EYEB = SEE || HANDS || new URLSearchParams(location.search).get('eyes') === '1';   // ?eyes=1: test model with real eyeballs (Grace)
 const eyeMaps = [];
-const skinU = { sheen: { value: +(new URLSearchParams(location.search).get('sheen') || 0.4) }, lip: { value: +(new URLSearchParams(location.search).get('lips') || 0.6) } };
-const LIP_AT = { grace_m3: [.0232, 1.5735, .0085], grace_h: [.025, 1.5698, .0085] };   // lips per model: half width, height of the lip line, half height (metres)   // ?sheen= tries other amounts (0 = matte, as before)
+const skinU = { sheen: { value: +(new URLSearchParams(location.search).get('sheen') || (RANDALL ? 0.25 : 0.4)) }, lip: { value: +(new URLSearchParams(location.search).get('lips') || (RANDALL ? 0.45 : 0.6)) } };
+const LIP_AT = { grace_m3: [.0232, 1.5735, .0085], grace_h: [.025, 1.5698, .0085], randall_h: [.031, 1.5705, .0085] };   // lips per model: half width, height of the lip line, half height (metres)   // ?sheen= tries other amounts (0 = matte, as before)
 const ALIVE = new URLSearchParams(location.search).get('alive') === '1';   // ?alive=1 (test, Frank 2026-12-19): eyes that move and shine, attentive listening; includes everything in ?fast=1
 const FAST = ALIVE || new URLSearchParams(location.search).get('fast') === '1';
 const AGENT_ID = MESHY_CAST ? (FAST ? 'agent_0301ma0w6x7vef2v3fx8zrpq3adh' : 'agent_1501m9yeggvke9ssabp83dypdrh4') : 'agent_2901m9nz1nk2ewg9gj345d47s6cn';
@@ -218,7 +219,7 @@ scene.background = BG_FLAT;   // light grey studio (Frank, Dec 2026)
 const camera = new THREE.PerspectiveCamera(28.8, 1, 0.01, 20);
 const target = new THREE.Vector3(0, 1.45, 0.04);
 camera.position.set(0, 1.56, 1.34);
-if (HANDS) { target.set(0, 1.33, 0.04); camera.position.set(0, 1.44, +(new URLSearchParams(location.search).get('zoom') || 1.46)); }   // a little wider and lower, so the hands are in view (?zoom= tries other distances)
+if (HANDS) { const zq = new URLSearchParams(location.search).get('zoom'); if (RANDALL) { target.set(0, 1.25, 0.04); camera.position.set(0, 1.37, +(zq || 1.64)); } else { target.set(0, 1.33, 0.04); camera.position.set(0, 1.44, +(zq || 1.46)); } }   // Randall is taller and broader: a touch lower and further back   // a little wider and lower, so the hands are in view (?zoom= tries other distances)
 camera.lookAt(target);
 function resize() {
   const w = panel.clientWidth, h = panel.clientHeight;
@@ -661,7 +662,7 @@ function prepModel(gltf, key) {
           };
           m.material.customProgramCacheKey = () => 'skin-sheen';
         }
-        const VEIL_Y = { dale6: 1.385, grace_m2: 1.142, grace_m3: 1.142, grace_h: .855, carol_m: 1.072 }[key], VEIL_RAMP = key === 'dale6' ? .55 : .3;   // grace: a short fade just above the cut (Frank)   // height of the soft fade that hides where the model is cut off
+        const VEIL_Y = { dale6: 1.385, grace_m2: 1.142, grace_m3: 1.142, grace_h: .855, randall_h: .66, carol_m: 1.072 }[key], VEIL_RAMP = key === 'dale6' ? .55 : .3;   // grace: a short fade just above the cut (Frank)   // height of the soft fade that hides where the model is cut off
         if (VEIL_Y === undefined) continue;
         const cv = document.createElement('canvas'); cv.width = 4; cv.height = 128; const g = cv.getContext('2d'); const lg = g.createLinearGradient(0, 0, 0, 128);
         lg.addColorStop(0, 'rgba(239,241,244,0)'); lg.addColorStop(VEIL_RAMP, 'rgba(239,241,244,1)'); lg.addColorStop(.78, 'rgba(239,241,244,1)'); lg.addColorStop(1, 'rgba(239,241,244,0)'); g.fillStyle = lg; g.fillRect(0, 0, 4, 128);
@@ -760,7 +761,7 @@ const CHAR_OF = { controller: 'nina2', cfo: 'paul3', owner: 'dale3', staff: 'jes
 const NEW_CAST = new URLSearchParams(location.search).get('new') === '1';
 if (NEW_CAST) CHAR_OF.owner = 'm3';
 const WHO = new URLSearchParams(location.search).get('who') || 'dale';
-const MESHY = { dale: ['owner', 'dale6'], grace: ['controller', HANDS ? 'grace_h' : EYEB ? 'grace_m3' : 'grace_m2'], henry: ['cfo', 'henry_m'], carol: ['committee', 'carol_m'], ben: ['staff', 'ben_m'] }[WHO] || ['owner', 'dale6'];   // ?look=meshy&who=...: AI-generated test characters and the role each one plays
+const MESHY = { dale: ['owner', 'dale6'], randall: ['owner', 'randall_h'], grace: ['controller', HANDS ? 'grace_h' : EYEB ? 'grace_m3' : 'grace_m2'], henry: ['cfo', 'henry_m'], carol: ['committee', 'carol_m'], ben: ['staff', 'ben_m'] }[WHO] || ['owner', 'dale6'];   // ?look=meshy&who=...: AI-generated test characters and the role each one plays
 // ?look=meshy&who=all: every meeting is played by a new character (no owner meeting until the new Dale can talk)
 const ALL_NEW = LOOK === 'meshy' && WHO === 'all';
 const TEST_ROLE = ALL_NEW ? 'controller' : LOOK === 'meshy' ? MESHY[0] : 'owner';
@@ -1121,8 +1122,9 @@ function readUserLevel() { if (window.__userLevel !== undefined) return window._
 // machine); a little more often while she talks. ?arms= scales the amount (0 = still).
 const ARM_AMT = +(new URLSearchParams(location.search).get('arms') ?? 1) || 0;
 const ARM_DEG = [3, 8, 6, 5];   // most the shoulder (forward), elbow, wrist and shoulder (in / out from the body) turn, in degrees, at amount 1
-const ARM_REST = (+(new URLSearchParams(location.search).get('rest') ?? -16) || 0) * Math.PI / 180;   // resting angle at the shoulder: Meshy made her arms out in an A shape, so they hang in toward her sides (Frank: "arms at sides like normal"); ?rest= tries others
-const ELB_OUT = (+(new URLSearchParams(location.search).get('elb') ?? 5) || 0) * Math.PI / 180;
+const REST_Q = new URLSearchParams(location.search).get('rest'), ELB_Q = new URLSearchParams(location.search).get('elb');
+const armRest = key => (+(REST_Q ?? HAND_RIG[key]?.rest ?? -16) || 0) * Math.PI / 180;   // resting angle at the shoulder: Meshy made her arms out in an A shape, so they hang in toward her sides (Frank: "arms at sides like normal"); ?rest= tries others
+const elbOut = key => (+(ELB_Q ?? HAND_RIG[key]?.elb ?? 5) || 0) * Math.PI / 180;
 // Bigger gestures (Frank's two reference pictures): 'low' = forearm bent across the front of her waist, 'open' = forearm raised with the open hand out to her side.
 // Each is nine angles in degrees, [upper x, y, z, forearm x, y, z, hand x, y, z], written for her right arm and mirrored for the left. They are added on top of the
 // resting place and the small drift. Every joint eases there on its own soft spring (no overshoot); the shoulder leads, the elbow follows and the hand trails a
@@ -1140,7 +1142,11 @@ const ARM_VARS = {
 const ARM_VAR_Q = new URLSearchParams(location.search).get('gest');   // ?gest=palm|small|offer|settle|lift plays only that one
 const L_PALM = +(new URLSearchParams(location.search).get('lpalm') ?? 25);   // extra degrees of palm turn on the left hand (?lpalm=)
 const FORE_TW = 0.4;   // share of the palm turn done by the forearm (the rest at the wrist)
-const FING_AX = [0.33, 0.944, -0.015], FING_REST = +(new URLSearchParams(location.search).get('curl') ?? 14);   // the fingers' bending axis (left hand; mirrored for the right) and their relaxed curl in degrees at each of the two finger joints
+// per-model arm numbers (character model v1): fing = the fingers' bending axis (left hand; mirrored for the right), fax2 = the forearm's long axis
+// (elbow to wrist, Blender axes: x, y back, z up), rest = shoulder angle that brings the arms to the sides, elb = forearm turned back out
+const HAND_RIG = { grace_h: { fing: [0.33, 0.944, -0.015], fax2: [0.316, -0.207, -0.926], rest: -16, elb: 5 },
+                   randall_h: { fing: [0.326, 0.932, -0.156], fax2: [0.245, -0.307, -0.92], rest: -7, elb: 3 } };   // Randall's arms hang nearly at his sides already
+const FING_REST = +(new URLSearchParams(location.search).get('curl') ?? 14);   // the fingers' bending axis (left hand; mirrored for the right) and their relaxed curl in degrees at each of the two finger joints
 const ARM_POSE_W = [6.2, 6.2, 6.2, 5.4, 5.4, 5.4, 4.6, 4.6, 4.6, 3.8];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
 const ARM_BEND = new URLSearchParams(location.search).get('bend') !== '0', ARM_POSE_Q = new URLSearchParams(location.search).get('pose');
 const mkArm = () => ({ x: [0, 0, 0, 0], v: [0, 0, 0, 0], t: [0, 0, 0, 0], next: 0, bones: null, p: Array(10).fill(0), pv: Array(10).fill(0), pt: Array(10).fill(0), fc: 0, fv: 0, ft: 0, fnext: 0 });
@@ -1200,13 +1206,14 @@ function armGesture(now, talking) {
   for (const k of ['L', 'R']) armS[k].pt = tgt[k] || armS[k].pt.map(() => 0);
 }
 function armLife(now, dt, talking) {
-  const sc = MODELS.grace_h; if (!sc) return;
+  const HR = HAND_RIG[shown], sc = HR && MODELS[shown]; if (!sc) return;
   armGesture(now, talking);
   for (const k of ['L', 'R']) {
     const A = armS[k];
+    if (A.key !== shown) { A.key = shown; A.bones = null; }
     if (!A.bones) { A.bones = ['upper', 'fore', 'hand'].map(n => sc.getObjectByName(`arm${k}_${n}`)); if (A.bones.some(b => !b)) { A.bones = null; return; }
       A.bones[1].rotation.order = 'ZYX'; A.mid = sc.getObjectByName(`arm${k}_elbow`) || null;
-      A.fing = [1, 2].map(n => sc.getObjectByName(`arm${k}_fing${n}`)); if (A.fing.some(b => !b)) A.fing = null; A.qtw = new THREE.Quaternion(); A.fax2 = new THREE.Vector3((k === 'L' ? 1 : -1) * 0.316, -0.207, -0.926).normalize(); A.fax = new THREE.Vector3(FING_AX[0], (k === 'L' ? 1 : -1) * FING_AX[1], (k === 'L' ? 1 : -1) * FING_AX[2]).normalize(); }   // forearm: bend at the elbow first, then turn about the upper arm's long axis (brings it across the body or out to the side)
+      A.fing = [1, 2].map(n => sc.getObjectByName(`arm${k}_fing${n}`)); if (A.fing.some(b => !b)) A.fing = null; A.qtw = new THREE.Quaternion(); A.fax2 = new THREE.Vector3((k === 'L' ? 1 : -1) * HR.fax2[0], HR.fax2[1], HR.fax2[2]).normalize(); A.fax = new THREE.Vector3(HR.fing[0], (k === 'L' ? 1 : -1) * HR.fing[1], (k === 'L' ? 1 : -1) * HR.fing[2]).normalize(); A.rest = armRest(shown); A.elb = elbOut(shown); }   // forearm: bend at the elbow first, then turn about the upper arm's long axis (brings it across the body or out to the side)
       // fax2: the forearm's long axis in the bone's own frame (bone frames use Blender's axes: x, y back, z up)
     if (now > A.next) {
       A.t = [(Math.random() * 0.9 - 0.3) * ARM_AMT, Math.random() * (talking ? 0.9 : 0.6) * ARM_AMT, (Math.random() * 1.2 - 0.4) * ARM_AMT,
@@ -1223,7 +1230,7 @@ function armLife(now, dt, talking) {
     for (let j = 0; j < 3; j++) {
       const r = A.bones[j].rotation;
       r.x = -val(j) + (P[j * 3] - (armG.arm?.includes(k) ? (j === 1 ? armG.beat : j === 2 ? armG.beatH : 0) : 0)) * D;                                                   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
-      r.y = m * ((j === 0 ? val(3) + ARM_REST : j === 1 ? ELB_OUT : 0) + P[j * 3 + 1] * D);   // out from her side (+) or in toward it (-); the forearm sits a little back out so the hand stays beside the hip
+      r.y = m * ((j === 0 ? val(3) + A.rest : j === 1 ? A.elb : 0) + P[j * 3 + 1] * D);   // out from her side (+) or in toward it (-); the forearm sits a little back out so the hand stays beside the hip
       r.z = m * P[j * 3 + 2] * D * (j === 2 ? 1 - FORE_TW : 1);                       // turn about the bone's long axis
       if (j === 1 && P[8]) A.bones[1].quaternion.multiply(A.qtw.setFromAxisAngle(A.fax2, -m * P[8] * FORE_TW * D));   // part of the palm turn happens along the forearm, as in a real arm, so the wrist doesn't wring thin
     }
