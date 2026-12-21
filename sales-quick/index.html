@@ -778,9 +778,12 @@ const ALL_NEW = true, TEST_ROLE = 'headphones';
 const FIRST = CHAR_OF.vacuum;
 const MODELS = {}, LOADING = {};
 function loadChar(key, onProgress) {
-  if (!LOADING[key]) LOADING[key] = loader.loadAsync(`../chars/${key}.glb`, onProgress).then(g => { const sc = prepModel(g, key); sc.visible = false; MODELS[key] = sc; return sc; });
+  if (!LOADING[key]) LOADING[key] = loader.loadAsync(`../chars/${FILE_OF[key] || key}.glb`, onProgress).then(g => { const sc = prepModel(g, key); sc.visible = false; MODELS[key] = sc; return sc; });
   return LOADING[key];
 }
+// Grace's build for this page has Randall's eye clean-up (Frank: her blinks looked wonky): pale paint on the lids gets skin colour, the lash line is soft, and the
+// eyeball slips back as the lids close. The other pages keep grace_h.glb. ?gfile=grace_h shows the old build.
+const FILE_OF = { grace_h: new URLSearchParams(location.search).get('gfile') || 'grace_hq' };
 let shown = null;
 // Randall and Grace each keep their own locked settings (lids, brows, sheen, lips, framing), as on their test links
 function applyModelLook(key) {
@@ -805,6 +808,7 @@ const RTC = new URLSearchParams(location.search).get('rtc') !== '0';
 // ---------- face controls ----------
 const face = { jawOpen: 0, mouthWide: 0, mouthRound: 0, mouthPress: 0, mouthFV: 0, blink: 0, breath: 0, headNod: 0, headTurn: 0, headTilt: 0, smile: 0, browUp: 0 };   // breath: chest shape key on models that have one
 const BASE_MORPH = { relax: 0.55 };   // resting expression on models that have these keys (new cast: half-relaxed lids)
+const BLINK_MID = +(new URLSearchParams(location.search).get('bmid') ?? 1);   // ?bmid=0 shows the blink without the fix
 const JAW_GAIN = +(new URLSearchParams(location.search).get('jaw') || 1.5);   // ?jaw= tries other values
 function applyFace() {
   for (const m of morphMeshes) {
@@ -812,6 +816,7 @@ function applyFace() {
     for (const k in BASE_MORPH) if (d[k] !== undefined) inf[d[k]] = BASE_MORPH[k] * (1 - face.blink);
     const g = d.headNod !== undefined ? JAW_GAIN : 1;   // AI-generated models: mouths open a bit wider (Frank)
     for (const k in face) if (d[k] !== undefined) inf[d[k]] = k === 'jawOpen' ? Math.min(face[k] * g, m.userData.jawMax ?? 9) : face[k];
+    if (d.blinkMid !== undefined) inf[d.blinkMid] = BLINK_MID * 4 * face.blink * (1 - face.blink);   // keeps a half-closed lid on the eyeball's surface (Grace's build for this page)
   }
 }
 let nextBlink = performance.now() + 1500, blinkStart = -1;
@@ -1392,8 +1397,9 @@ function step(now, dt) {
   if (now > nextBlink && blinkStart < 0) blinkStart = now;
   if (blinkStart >= 0) {
     const softBlink = morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined);   // AI-generated models: a slower, eased blink (quick close, gentler opening, lids not pressed fully shut), which reads softer on their detailed eyes (Frank)
-    const t = (now - blinkStart) / (softBlink ? 360 : 200), sm = x => x * x * (3 - 2 * x);
-    face.blink = t >= 1 ? 0 : softBlink ? (eyeMaps.length ? 1 : 0.93) * (t < 0.36 ? sm(t / 0.36) : 1 - sm((t - 0.36) / 0.64)) : Math.pow(Math.sin(Math.PI * t), 0.8);
+    const gq = shown === 'grace_h' && BLINK_MID > 0, tc = gq ? 0.3 : 0.36;   // Grace here: a quicker blink (280 ms), so the half-closed lids show only briefly (Frank: her blinks looked wonky)
+    const t = (now - blinkStart) / (softBlink ? (gq ? 280 : 360) : 200), sm = x => x * x * (3 - 2 * x);
+    face.blink = t >= 1 ? 0 : softBlink ? (eyeMaps.length ? 1 : 0.93) * (t < tc ? sm(t / tc) : 1 - sm((t - tc) / (1 - tc))) : Math.pow(Math.sin(Math.PI * t), 0.8);
     if (t >= 1) { blinkStart = -1; nextBlink = now + (HANDS ? 1400 + Math.random() * 2600 : 2200 + Math.random() * 3800); }   // hands: about 22 blinks a minute (Frank: more)
   }
   // subtle idle life: slow breathing and a gentle weight shift (kept tiny on purpose)
