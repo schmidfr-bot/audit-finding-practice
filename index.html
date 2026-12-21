@@ -1152,7 +1152,7 @@ const FORE_TW = 0.4;   // share of the palm turn done by the forearm (the rest a
 // (elbow to wrist, Blender axes: x, y back, z up), rest = shoulder angle that brings the arms to the sides, elb = forearm turned back out
 const HAND_RIG = { grace_h: { fing: [0.33, 0.944, -0.015], fax2: [0.316, -0.207, -0.926], rest: -16, elb: 5 },
                    randall_h: { fing: [0.326, 0.932, -0.156], fax2: [0.245, -0.307, -0.92], rest: -10, elb: 4,
-                   base: { R: [-1, 2, 0, 0, 0, 0, 0, 0, -14], L: [1, -1, 0, -6, 0, 3, -3, 0, 5] } } };   // base: per-side resting pose (upper, fore, hand: x, y, z degrees as in ARM_POSES): his right forearm a little bent with the hand turned in, the left straighter (Frank: arms not exactly the same)   // Randall's arms hang nearly at his sides already
+                   base: { R: [-7, -5, 0, -5, 0, 55, 0, 0, 0], L: [1, -1, 0, -6, 0, 3, -3, 0, 5] } } };   // base: per-side resting pose (upper, fore, hand: x, y, z degrees as in ARM_POSES): his right arm closer to the body with the hand resting a little in front of it (Frank), the left straighter (Frank: arms not exactly the same)   // Randall's arms hang nearly at his sides already
 const FING_REST = +(new URLSearchParams(location.search).get('curl') ?? 14);   // the fingers' bending axis (left hand; mirrored for the right) and their relaxed curl in degrees at each of the two finger joints
 const ARM_POSE_W = [6.2, 6.2, 6.2, 5.4, 5.4, 5.4, 4.6, 4.6, 4.6, 3.8];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
 const ARM_BEND = new URLSearchParams(location.search).get('bend') !== '0', ARM_POSE_Q = new URLSearchParams(location.search).get('pose');
@@ -1220,7 +1220,7 @@ function armLife(now, dt, talking) {
     if (A.key !== shown) { A.key = shown; A.bones = null; }
     if (!A.bones) { A.bones = ['upper', 'fore', 'hand'].map(n => sc.getObjectByName(`arm${k}_${n}`)); if (A.bones.some(b => !b)) { A.bones = null; return; }
       A.bones[1].rotation.order = 'ZYX'; A.mid = sc.getObjectByName(`arm${k}_elbow`) || null;
-      A.fing = [1, 2].map(n => sc.getObjectByName(`arm${k}_fing${n}`)); if (A.fing.some(b => !b)) A.fing = null; A.qtw = new THREE.Quaternion(); A.fax2 = new THREE.Vector3((k === 'L' ? 1 : -1) * HR.fax2[0], HR.fax2[1], HR.fax2[2]).normalize(); A.fax = new THREE.Vector3(HR.fing[0], (k === 'L' ? 1 : -1) * HR.fing[1], (k === 'L' ? 1 : -1) * HR.fing[2]).normalize(); A.rest = armRest(shown); A.elb = elbOut(shown); A.base = HAND_RIG[shown].base?.[k] || null; }   // forearm: bend at the elbow first, then turn about the upper arm's long axis (brings it across the body or out to the side)
+      A.fing = [1, 2].map(n => sc.getObjectByName(`arm${k}_fing${n}`)); if (A.fing.some(b => !b)) A.fing = null; A.qtw = new THREE.Quaternion(); A.fax2 = new THREE.Vector3((k === 'L' ? 1 : -1) * HR.fax2[0], HR.fax2[1], HR.fax2[2]).normalize(); A.fax = new THREE.Vector3(HR.fing[0], (k === 'L' ? 1 : -1) * HR.fing[1], (k === 'L' ? 1 : -1) * HR.fing[2]).normalize(); A.rest = armRest(shown); A.elb = elbOut(shown); A.base = HAND_RIG[shown].base?.[k] || null; const qb = new URLSearchParams(location.search).get('base' + k); if (qb) A.base = qb.split(',').map(Number); }   // ?baseR= / ?baseL= try other resting poses (9 numbers)   // forearm: bend at the elbow first, then turn about the upper arm's long axis (brings it across the body or out to the side)
       // fax2: the forearm's long axis in the bone's own frame (bone frames use Blender's axes: x, y back, z up)
     if (now > A.next) {
       A.t = [(Math.random() * 0.9 - 0.3) * ARM_AMT, Math.random() * (talking ? 0.9 : 0.6) * ARM_AMT, (Math.random() * 1.2 - 0.4) * ARM_AMT,
@@ -1239,7 +1239,7 @@ function armLife(now, dt, talking) {
       r.x = -val(j) + (P[j * 3] - (armG.arm?.includes(k) ? (j === 1 ? armG.beat : j === 2 ? armG.beatH : 0) : 0)) * D;                                                   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
       r.y = m * ((j === 0 ? val(3) + A.rest : j === 1 ? A.elb : 0) + P[j * 3 + 1] * D);   // out from her side (+) or in toward it (-); the forearm sits a little back out so the hand stays beside the hip
       r.z = m * P[j * 3 + 2] * D * (j === 2 ? 1 - FORE_TW : 1);
-      if (A.base) { r.x += A.base[j * 3] * D; r.y += m * A.base[j * 3 + 1] * D; r.z += m * A.base[j * 3 + 2] * D; }   // this side's own resting pose, so the two arms don't mirror each other                       // turn about the bone's long axis
+      if (A.base) { const bw = 1 - Math.min(1, Math.abs(P[3]) / 25); r.x += A.base[j * 3] * D * bw; r.y += m * A.base[j * 3 + 1] * D * bw; r.z += m * A.base[j * 3 + 2] * D * bw; }   // the resting pose fades out as a gesture lifts the forearm, so the two don't add up   // this side's own resting pose, so the two arms don't mirror each other                       // turn about the bone's long axis
       if (j === 1 && P[8]) A.bones[1].quaternion.multiply(A.qtw.setFromAxisAngle(A.fax2, -m * P[8] * FORE_TW * D));   // part of the palm turn happens along the forearm, as in a real arm, so the wrist doesn't wring thin
     }
     if (A.fing) {
