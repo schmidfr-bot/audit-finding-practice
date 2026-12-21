@@ -785,7 +785,8 @@ let shown = null;
 // Randall and Grace each keep their own locked settings (lids, brows, sheen, lips, framing), as on their test links
 function applyModelLook(key) {
   RANDALL = key === 'randall_h';
-  LID_REST = RANDALL ? 0.3 : 0.04; LID_WIDE = RANDALL ? 0.25 : 1; LID_BROW = RANDALL ? 0.3 : 1; BROW_REST = RANDALL ? 0.1 : 0.5;
+  const q = new URLSearchParams(location.search), gl = +(q.get('glids') ?? 0.25), gb = +(q.get('gbrow') ?? 0.15);   // Grace: relaxed lids like Randall's (Frank, 2026-12-21); ?glids= / ?gbrow= try other amounts
+  LID_REST = RANDALL ? 0.3 : gl; LID_WIDE = 0.25; LID_BROW = 0.3; BROW_REST = RANDALL ? 0.1 : gb;
   skinU.sheen.value = RANDALL ? 0.25 : 0.4; skinU.lip.value = RANDALL ? 0.15 : 0.6;
   if (RANDALL) { target.set(0, 1.25, 0.04); camera.position.set(0, 1.37, 1.64); } else { target.set(0, 1.33, 0.04); camera.position.set(0, 1.44, 1.46); }
   camera.lookAt(target);
