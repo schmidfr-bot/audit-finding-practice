@@ -195,3 +195,9 @@ Page only, Randall only: `uLipDk` (LIP_DARK, default .45, `?lipdark=`) multiplie
 
 ### Randall: lips reverted (2026-12-21)
 Frank asked to go back to the lips before any page darkening: chars/randall_h.glb from PR 60's first state (rig_M args, no feather_lip, uv_pull or lip_paint), lips gloss .45, LIP_AT [.031,1.5705,.0085], band colour [.39,.19,.12], MOUTH_C [.12,.045,.04], LIP_DARK 0. The steady relaxed lids (LID_WIDE, LID_BROW) stay. The lip_paint, feather_lip and uv_pull options remain in grace_rig.py for later.
+
+### Randall: soft lip opening, take 2 (2026-12-21)
+- Causes of the hard edge at wide openings: the pale painted ridge on the lower lip, a bright flat inner lip band, a cut 90 degree corner at the lip edge, and the jaw key reaching 1.45 on loud syllables (face.jawOpen up to .97 x JAW_GAIN 1.5).
+- Rig: new `rim_round` (.0018 m: the lip front within that distance of the cut bends back on a quarter circle into the mouth), rim_split 0 and band_nrm 0 (smooth normals over the rounded edge), lip_depth .008, uv_pull .0035, feather .8, lip_paint {mul [.8,.76,.76], hw .031, taper .85, edge [.75,1], inner .7, inner_w .005, inner_col [.14,.06,.05]} (gentle painted darkening toward the opening).
+- Page (Randall): lips gloss .15, BAND_C [.21,.1,.06] (?bandc=), BAND_E [.8,.35] (?bande=: the rim keeps the lip colour, the band colour takes over deeper in), MOUTH_C [.07,.03,.025], JAW_MAX 1.1 (?jawmax=) caps the jaw key.
+- Talking stills: /tmp/rnd/rec3.mjs (face close-up, frames with jaw above JMIN, jaw.txt log).

@@ -301,6 +301,17 @@ bm.verts.ensure_lookup_table(); bm.edges.ensure_lookup_table()
 rim = [e for e in bm.edges if e.is_boundary and all(abs(v.co.z - ZC) < 1e-5 and abs(v.co.x) < SPLIT + 1e-6 and v.co.y < YM + 0.022 for v in e.verts)]
 up = [e for e in rim if e.link_faces[0].calc_center_median().z > ZC]; lo = [e for e in rim if e not in up]
 print('rim upper', len(up), 'lower', len(lo))
+RR = a.get('rim_round', 0)                                            # round the lip edge into the mouth: lip front within RR of the cut bends back on a quarter circle, so the opening has no cut corner
+if RR:
+    nr = 0
+    for v in bm.verts:
+        if abs(v.co.x) > SPLIT * 1.05 or v.co.y > YM + 0.022: continue
+        dd = abs(v.co.z - ZC)
+        if dd >= RR: continue
+        k = max(0.0, 1 - (abs(v.co.x) / (SPLIT * 1.05)) ** 2) ** 0.5; r = RR * max(k, 0.15)
+        if dd >= r: continue
+        v.co.y += r - math.sqrt(max(r * r - (r - dd) ** 2, 0)); nr += 1
+    print('rim_round verts', nr)
 RDZ = a.get('rim_dz', 0.0012)
 for edges, tag, dz in ((up, 1, RDZ), (lo, 2, -RDZ)):
     for e in edges:
