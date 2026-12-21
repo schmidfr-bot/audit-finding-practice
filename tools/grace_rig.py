@@ -508,7 +508,11 @@ for nm, fn in (('jawOpen', jawOpen), ('mouthWide', mouthWide), ('mouthRound', mo
 # blink_mid: a shape key blinks move along a straight line, so half way down the upper lid cuts through the round eyeball (white shows through, the lid
 # edge looks dented and uneven). blinkMid holds the push that keeps the half-closed lid on the ball's surface; the page adds it at 4 b (1 - b) of the blink.
 if EYES and a.get('blink_mid'):
-    BM = a['blink_mid']; CL = BM.get('clear', 0.0004); kbB = fo.data.shape_keys.key_blocks['blink']; kbM = fo.shape_key_add(name='blinkMid'); kbM.value = 0; nmv = 0
+    BM = a['blink_mid']
+    for E in EYES.values():   # mcor: how far the half-closed edge moves to a smoothed curve (kept at 0 right at the corners, where the lids meet)
+        xs = E['xs']; zm = (E['zhi'] + E['zc']) / 2; zs = ndimage.gaussian_filter1d(zm, BM.get('smooth', 0) or 1, mode='nearest')
+        pin = np.array([ss(0, BM.get('pin', 0.0012), min(x - xs[0], xs[-1] - x)) for x in xs]); E['mcor'] = (zs - zm) * pin * (1 if BM.get('smooth') else 0)
+    CL = BM.get('clear', 0.0004); kbB = fo.data.shape_keys.key_blocks['blink']; kbM = fo.shape_key_add(name='blinkMid'); kbM.value = 0; nmv = 0
     for i, p in enumerate(P):
         d = kbB.data[i].co - p
         if d.length < 1e-7: continue
@@ -517,7 +521,15 @@ if EYES and a.get('blink_mid'):
         h2 = R * R - (mid.x - c[0]) ** 2 - (mid.z - c[2]) ** 2
         if h2 <= 0: continue
         ty = cy - math.sqrt(h2)
-        if mid.y > ty: kbM.data[i].co = p + Vector((0, (ty - mid.y) * BM.get('k', 1.0), 0)); nmv += 1
+        dy = (ty - mid.y) * BM.get('k', 1.0) if mid.y > ty else 0.0
+        dz = 0.0
+        if BM.get('smooth'):   # the half-closed upper lid edge follows the opening's outline, whose corners are sharp: round it out along the lid
+            xs = E['xs']; xe = min(max(p.x, xs[0]), xs[-1]); zl = float(np.interp(xe, xs, E['zlo'])); zt = float(np.interp(xe, xs, E['zhi']))
+            band = a.get('lid_band', 0.010)
+            if p.z > (zl + zt) / 2 and p.z < zt + band:
+                w = 1.0 if p.z <= zt + a.get('lash_rigid', 0.002) else 1 - ss(zt, zt + band, p.z)
+                dz = float(np.interp(xe, xs, E['mcor'])) * w
+        if dy or dz: kbM.data[i].co = p + Vector((0, dy, dz)); nmv += 1
     print('blinkMid verts', nmv)
 # arms (models that have them): a real joint chain per arm, shoulder -> elbow -> wrist -> hand (bones armL_upper / armL_fore / armL_hand, same for R;
 # L is the character's own left, x > 0). Every arm vertex follows its bone fully and the weights blend only across each joint, so the sleeve keeps its
