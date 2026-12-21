@@ -505,6 +505,20 @@ def blink_ball(p, s):            # with real eyeballs: both lids go to one clean
     m = min(1.0, abs(zn - p.z) / 0.0015)
     return (0, min(0.0, ty - p.y) * m - 0.0003 * m, zn - p.z)
 for nm, fn in (('jawOpen', jawOpen), ('mouthWide', mouthWide), ('mouthRound', mouthRound), ('mouthPress', mouthPress), ('mouthFV', mouthFV), ('blink', blink_ball if EYES else blink)): key(nm, fn)
+# blink_mid: a shape key blinks move along a straight line, so half way down the upper lid cuts through the round eyeball (white shows through, the lid
+# edge looks dented and uneven). blinkMid holds the push that keeps the half-closed lid on the ball's surface; the page adds it at 4 b (1 - b) of the blink.
+if EYES and a.get('blink_mid'):
+    BM = a['blink_mid']; CL = BM.get('clear', 0.0004); kbB = fo.data.shape_keys.key_blocks['blink']; kbM = fo.shape_key_add(name='blinkMid'); kbM.value = 0; nmv = 0
+    for i, p in enumerate(P):
+        d = kbB.data[i].co - p
+        if d.length < 1e-7: continue
+        E = EYES[1 if p.x > 0 else -1]; c = E['c']; R = E['R'] + CL; mid = p + d * 0.5
+        cy = c[1] + 0.5 * a.get('ball_back', 0)
+        h2 = R * R - (mid.x - c[0]) ** 2 - (mid.z - c[2]) ** 2
+        if h2 <= 0: continue
+        ty = cy - math.sqrt(h2)
+        if mid.y > ty: kbM.data[i].co = p + Vector((0, (ty - mid.y) * BM.get('k', 1.0), 0)); nmv += 1
+    print('blinkMid verts', nmv)
 # arms (models that have them): a real joint chain per arm, shoulder -> elbow -> wrist -> hand (bones armL_upper / armL_fore / armL_hand, same for R;
 # L is the character's own left, x > 0). Every arm vertex follows its bone fully and the weights blend only across each joint, so the sleeve keeps its
 # thickness all the way up. The arms are first lowered toward the body by a rotation at the shoulder (in_deg). The page turns the bones a little.
