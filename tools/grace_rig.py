@@ -254,6 +254,37 @@ if EYES and a.get('eye_clean'):
             newpx[iy[lash], ix[lash], :3] = crop[iy[lash] - y0, ix[lash] - x0]
         print('eye_clean', sg, 'skin', skin.round(3).tolist(), 'pale px', int(pale.sum()), 'lash px', int(lash.sum()))
     _img.pixels.foreach_set(newpx.ravel()); _img.update(); _img.pack()
+# lip_paint {mul [r,g,b], cx, cz, hw, hh}: recolour the lips in the colour picture itself (a deeper lip colour that keeps the painted detail),
+# weighted by a soft ellipse round the lip line, instead of darkening them in the page shader (Frank: that read as a dark layer on top).
+if EYES and a.get('lip_paint'):
+    LPa = a['lip_paint']; MUL = np.array(LPa.get('mul', (0.66, 0.58, 0.6)), 'f'); LHW = LPa.get('hw', XC * 1.06); LHH = LPa.get('hh', 0.013); LZ0 = LPa.get('dz', -0.0025)
+    lp = np.array(_img.pixels[:], 'f').reshape(_H, _W, 4); rng = np.random.default_rng(7)
+    inb = (abs(_co[:, 0]) < LHW * 1.2) & (abs(_co[:, 2] - ZC) < LHH * 1.3) & (_co[:, 1] < YM + 0.025)
+    sel = inb[_tv].reshape(_nt, 3).any(1); T = _uv[_tl].reshape(_nt, 3, 2)[sel]; P3 = _co[_tv].reshape(_nt, 3, 3)[sel]
+    U_, X_ = [], []
+    for _ in range(500):
+        b = rng.dirichlet((1, 1, 1), len(T)); U_.append((T * b[:, :, None]).sum(1)); X_.append((P3 * b[:, :, None]).sum(1))
+    U_ = np.concatenate(U_); X_ = np.concatenate(X_)
+    iy = np.clip((U_[:, 1] * _H).astype(int), 0, _H - 1); ix = np.clip((U_[:, 0] * _W).astype(int), 0, _W - 1)
+    sm = lambda e0, e1, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - e0) / (e1 - e0), 0, 1))
+    lx = abs(X_[:, 0]) / LHW; zl = ZC + CURV * (X_[:, 0] / XC) ** 2 + LZ0; ly = abs(X_[:, 2] - zl) / LHH
+    TP = LPa.get('taper', 0.55); E0, E1 = LPa.get('edge', (0.85, 1.1))
+    w = (1 - sm(E0, E1, lx)) * (1 - sm(0.55, 1.0, ly / np.maximum(1 - TP * lx * lx, 0.15))) * (X_[:, 1] < YM + 0.02)
+    if LPa.get('inner'):   # extra darkening that grows toward the lip opening (the seam), a gradient into the mouth
+        zs = ZC + CURV * (X_[:, 0] / XC) ** 2; IW = LPa.get('inner_w', 0.004)
+        gi = np.clip(1 - abs(X_[:, 2] - zs) / IW, 0, 1) ** 1.5 * (1 - sm(0.8, 1.0, abs(X_[:, 0]) / XC))
+        w = w * (1 - LPa['inner'] * gi) + 0  # keep paint weight
+        INNk = LPa['inner'] * gi
+    else: INNk = np.zeros(len(w), 'f')
+    # one weight per pixel (the largest), then recolour once
+    wpx = np.zeros((_H, _W), 'f'); np.maximum.at(wpx, (iy, ix), w); ipx = np.zeros((_H, _W), 'f'); np.maximum.at(ipx, (iy, ix), INNk)
+    from scipy import ndimage as _nd   # fill the sampling gaps (unhit pixels kept their light colour and showed as specks), then soften
+    wpx = _nd.gaussian_filter(_nd.grey_dilation(wpx, size=5), 1.5); ipx = _nd.gaussian_filter(_nd.grey_dilation(ipx, size=5), 1.5)
+    ys, xs_ = np.nonzero((wpx > 0) | (ipx > 0)); k = wpx[ys, xs_][:, None]; ki = ipx[ys, xs_][:, None]
+    IC = np.array(LPa.get('inner_col', (0.16, 0.07, 0.06)), 'f')
+    c0 = lp[ys, xs_, :3] * (1 - k * (1 - MUL)); lp[ys, xs_, :3] = c0 * (1 - ki) + IC * ki
+    _img.pixels.foreach_set(lp.ravel()); _img.update(); _img.pack()
+    print('lip_paint px', len(ys))
 if a.get('eye_dump'): json.dump({str(k_): {'poly': E_['poly'].tolist(), 'ic': list(map(float, E_['ic'])), 'Ri': E_['Ri'], 'xs': E_['xs'].tolist(), 'zc': E_['zc'].tolist()} for k_, E_ in EYES.items()}, open(a['eye_dump'], 'w'))
 if a.get('stop_after_eyes'): sys.exit(0)
 bm = bmesh.new(); bm.from_mesh(me); uvl = bm.loops.layers.uv.active
