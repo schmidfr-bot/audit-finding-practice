@@ -1,0 +1,1803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales Quick Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* CPA.com branding (from "_Brand colors and fonts"): CPA.com Blue #0F206C primary, white / light grey #EFEFEF,
+   medium blue #2669C5, gray text #5F6478, violet #8A4DFF used sparingly; Roboto (Bold heads, Medium subheads, Regular body),
+   caps eyebrows with ~10% tracking; globe logo, white version on dark. Characters keep their ink style.
+   LAYOUT: navy brand header, scene panel, controls row under it; stacks on phones. */
+:root{--navy:#0F206C;--navy2:#10165A;--blue:#2669C5;--blue2:#3B5BDB;--sky:#C7D3F4;--light:#EFEFEF;--text:#141A33;--gray:#5F6478;--line:#D6D9E3;--violet:#8A4DFF;--bg:#E4E9F4;--red:#D62027}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--light);color:var(--text);font:16px/1.5 Roboto,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center}
+.brand{width:100%;background:var(--navy);color:#fff;position:relative;overflow:hidden}
+.brand::after{content:'';position:absolute;inset:auto -10% -60% 30%;height:140%;background:radial-gradient(ellipse at 70% 30%,rgba(138,77,255,.35),rgba(138,77,255,0) 60%);pointer-events:none}
+.brand .in{position:relative;z-index:1;width:min(100%,760px);margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:14px}
+.brand img{height:28px;width:auto;display:block}
+.brand .sep{width:1px;align-self:stretch;background:rgba(255,255,255,.3)}
+.brand .t{font:700 15px/1.2 Roboto,sans-serif}
+.brand .t small{display:block;font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#96AFFF}
+.wrap{width:min(100%,760px);flex:1;display:flex;flex-direction:column;padding:16px;gap:14px}
+.panel{position:relative;flex:1;min-height:420px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 10px rgba(15,32,108,.12);overflow:hidden}
+.panel canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.panel::after{content:'';position:absolute;z-index:1;left:0;right:0;bottom:0;height:22%;background:linear-gradient(to bottom,rgba(233,235,238,0),#E9EBEE 62%);pointer-events:none}
+.cap{display:none;position:absolute;left:14px;top:14px;max-width:70%;background:#fff;color:var(--navy);border-left:4px solid var(--blue);border-radius:4px;box-shadow:0 1px 4px rgba(15,32,108,.15);padding:6px 12px 7px;font:700 15px/1.25 Roboto,sans-serif}
+.cap small{display:block;font:400 13px/1.3 Roboto,sans-serif;color:var(--gray)}
+.bubble{position:absolute;z-index:3;right:14px;bottom:26px;left:30%;max-height:40%;overflow:auto;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 8px rgba(15,32,108,.15);padding:8px 14px;font:400 15px/1.4 Roboto,sans-serif;display:none}
+.bubble.on{display:block}
+.panel .bubble.fb,.panel.sheet-on .bubble.fb{left:auto;right:14px}
+.bubble.fb{top:14px;bottom:auto;max-height:calc(100% - 28px);left:auto;right:14px;width:min(56%,400px);border-radius:8px;padding:0;border-top:3px solid var(--violet);z-index:4}
+.panel.fb-on .sheet{display:none}
+@media(min-width:601px){.panel.fb-on{min-height:600px}}
+.panel.fb-on canvas{transform:translateX(-21%)}
+.bubble.fb .fbh{background:var(--navy);color:#fff;font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:8px 14px}
+.bubble.fb .fbr{padding:6px 14px;border-bottom:1px solid var(--line)}
+.bubble.fb .fbr:last-child{border-bottom:0;padding-bottom:12px}
+.bubble.fb.more{-webkit-mask-image:linear-gradient(#000 88%,transparent);mask-image:linear-gradient(#000 88%,transparent)}
+.bubble.fb dt{font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--blue)}
+.bubble.fb dd{margin:1px 0 0;font:400 13.5px/1.38 Roboto,sans-serif}
+.bubble.fb .try{background:#F3EEFF}
+.bubble.fb .fbl{margin:0;padding:8px 14px 12px 30px;font:400 13.5px/1.38 Roboto,sans-serif}
+.bubble.fb .fbl li{margin:0 0 6px;padding:2px 4px}
+.bubble.fb .fbl li:last-child{margin-bottom:0}
+.bubble.fb .fbl b{font-weight:500;color:var(--blue)}
+.bubble.fb .fbl li.try{border-radius:4px}
+.bubble.fb .fbl li.try b{color:var(--violet)}
+.bubble.fb .try dt{color:var(--violet)}
+.sc{padding:10px 14px 8px;border-bottom:1px solid var(--line);background:#FAFBFE}
+.sc-top{display:flex;gap:14px;align-items:center;margin-bottom:8px}
+.sc-grade{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:76px;padding:6px 8px;border-radius:6px;background:var(--navy);color:#fff}
+.sc-grade b{font:700 26px/1 Roboto,sans-serif}
+.sc-grade span{font:500 10px/1.3 Roboto,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#C7D3F4;text-align:center;margin-top:3px}
+.sc-out{display:flex;flex-direction:column;gap:3px;font:400 12.5px/1.3 Roboto,sans-serif;color:var(--gray)}
+.sc-out b{color:var(--navy)}
+.badge{align-self:flex-start;font:700 12px/1 Roboto,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:3px}
+.badge.ok{background:#DDF3E6;color:#14643A}.badge.mid{background:#E3EAFB;color:var(--blue)}.badge.no{background:#F1E9FF;color:#5B2DB8}
+.sc-list{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.sc-list li{display:grid;grid-template-columns:1fr auto 64px;gap:8px;align-items:center;font:400 12.5px/1.3 Roboto,sans-serif}
+.sc-list .pips{display:flex;gap:3px}
+.sc-list .pips i{width:14px;height:7px;border-radius:2px;background:#DDE2EE}
+.sc-list .pips i.on{background:var(--blue)}
+.sc-list li.low .pips i.on{background:var(--violet)}
+.sc-list li.low .l,.sc-list li.low .w{color:var(--violet);font-weight:500}
+.sc-list .w{color:var(--gray);font-size:11.5px}
+.sc-list li.na{opacity:.55}
+.bubble.fb .try dd{font-weight:500;color:var(--navy)}
+.bubble.fb .fbt{margin:0;padding:8px 14px;font:400 13px/1.4 Roboto,sans-serif;color:var(--gray);font-style:italic}
+@media(max-width:600px){.panel .bubble.fb,.panel.sheet-on .bubble.fb{left:14px;max-height:calc(100% - 78px);right:14px;top:64px;width:auto}.panel.fb-on canvas{transform:none}}
+.bubble.cue{background:#EEF1FC;border:1px dashed var(--blue);color:var(--navy)}
+.bubble.cue b{color:var(--blue)}
+.coach{position:absolute;z-index:3;left:14px;top:14px;display:none;align-items:center;gap:10px;background:var(--navy);color:#fff;border-radius:6px;padding:7px 12px;font:700 15px/1.2 Roboto,sans-serif;box-shadow:0 2px 8px rgba(15,32,108,.25)}
+.coach.on{display:flex}
+.coach small{display:block;font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#96AFFF}
+.coach .bars{display:flex;align-items:center;gap:3px;height:22px}
+.coach .bars i{display:block;width:4px;height:4px;border-radius:2px;background:#96AFFF}
+.fade{position:absolute;inset:0;z-index:2;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .25s ease}
+.fade.on{opacity:1}
+.title{position:absolute;inset:0;z-index:2;display:grid;place-items:center;text-align:center;background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 55%,#2a1f7a 100%);transition:opacity .35s ease;overflow:hidden}
+.title::before{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 400' preserveAspectRatio='none'%3E%3Cg fill='none' stroke-width='1.5'%3E%3Cpath d='M0 300 C200 220 400 380 800 260' stroke='%2396AFFF' stroke-opacity='.35'/%3E%3Cpath d='M0 330 C220 250 420 400 800 290' stroke='%238A4DFF' stroke-opacity='.45'/%3E%3Cpath d='M0 360 C240 290 440 420 800 320' stroke='%2396AFFF' stroke-opacity='.2'/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat;pointer-events:none}
+.title.off{opacity:0;pointer-events:none}
+.title .card{position:relative;color:#fff;padding:22px 30px 24px;max-width:90%}
+.title img{height:40px;width:auto;margin:0 auto 18px;display:block}
+.title .eyebrow{font:500 13px/1.3 Roboto,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#96AFFF}
+.title h1{margin:6px 0 0;font:700 clamp(32px,7vw,52px)/1.08 Roboto,sans-serif;letter-spacing:-.01em}
+.title p{margin:10px 0 0;font:400 clamp(16px,2.6vw,19px)/1.4 Roboto,sans-serif;color:#DDE4FA}
+.title small{display:block;margin-top:18px;font:400 14px/1.3 Roboto,sans-serif;color:#B8C4EE}
+.title small b{color:#fff;font-weight:700}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--gray);font:500 15px Roboto,sans-serif}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,.file{font:500 15px Roboto,sans-serif;min-height:44px;padding:0 20px;border:1px solid var(--navy);border-radius:4px;background:var(--navy);color:#fff;cursor:pointer;transition:background .15s ease}
+button:hover:not(:disabled){background:var(--blue)}
+button:focus-visible,.file:focus-within{outline:3px solid var(--violet);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+button.stop{background:var(--red);border-color:var(--red)}
+button.alt,.file{background:#fff;color:var(--navy)}
+button.alt:hover:not(:disabled){background:#E8EDFB}
+.file{display:inline-flex;align-items:center}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+.status{color:var(--gray);font-size:14px;flex:1 1 180px}
+.note{color:var(--gray);font-size:13px;margin:0}
+/* intro card: replaces the title text while the coach explains the setup */
+.title.intro-on{place-items:stretch}
+.title.intro-on .card{overflow:auto}
+.title.intro-on .card{max-width:none;width:100%;padding:22px 26px;display:flex;align-items:center;justify-content:center;text-align:left}
+.intro{width:min(100%,560px);display:flex;flex-direction:column;gap:12px}
+.intro .role{margin:0;font:400 17px/1.45 Roboto,sans-serif;color:#fff}
+.intro .role b{color:#96AFFF;font-weight:500;letter-spacing:.02em}
+.intro .steps{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;counter-reset:s}
+.intro .steps li{counter-increment:s;background:rgba(255,255,255,.08);border:1px solid rgba(150,175,255,.3);border-radius:6px;padding:8px 10px;font:500 14px/1.3 Roboto,sans-serif;color:#fff}
+.intro .steps li::before{content:counter(s);display:block;font:700 12px/1 Roboto,sans-serif;color:#96AFFF;margin-bottom:4px}
+.intro .say{margin:0;font:400 15px/1.4 Roboto,sans-serif;color:#DDE4FA}
+.intro kbd{font:500 14px Roboto,sans-serif;background:#fff;color:var(--navy);border-radius:4px;padding:1px 7px}
+.intro .first{background:#fff;color:var(--text);border-radius:6px;border-top:3px solid var(--violet);padding:12px 16px}
+.intro .first .eyebrow{color:var(--blue)}
+.intro .first h2{margin:2px 0 4px;font:700 20px/1.2 Roboto,sans-serif;color:var(--navy)}
+.title .intro .first p{margin:0;font:400 15px/1.4 Roboto,sans-serif;color:var(--text)}
+.title .intro .first p.goal{margin-top:8px;color:var(--navy)}
+.intro .goal,.sheet .goal{margin:8px 0 0;padding:6px 10px;background:#EEF1FC;border-left:3px solid var(--blue);border-radius:3px;font:400 14px/1.35 Roboto,sans-serif;color:var(--navy)}
+.sheet .goal{font-size:13px;margin:0 0 4px}
+.title:not(.off) ~ .bubble{display:none}
+.title.intro-on:not(.off) ~ .coach{z-index:3;background:rgba(255,255,255,.1);border:1px solid rgba(150,175,255,.35);box-shadow:none}
+.title.intro-on .card{padding-top:64px}
+@media(max-width:600px){.intro .steps{grid-template-columns:1fr 1fr}.title.intro-on .card{padding:72px 14px 14px;align-items:flex-start;overflow:auto}.intro .role{font-size:15px}}
+/* finding sheet: a workpaper page beside the character */
+.sheet{position:absolute;z-index:3;right:14px;top:14px;width:min(46%,330px);max-height:calc(100% - 28px);overflow:auto;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(15,32,108,.18);font:400 13px/1.4 Roboto,sans-serif;display:none}
+.sheet.on{display:block}
+.title:not(.off) ~ .sheet{display:none}
+/* with the sheet open, the character steps left and the speech bubble moves under them */
+.panel canvas{transition:transform .3s ease}
+.panel.sheet-on canvas{transform:translateX(-21%)}
+.panel.sheet-on .bubble{left:14px;right:calc(min(46%,330px) + 30px)}
+.sheet header{background:var(--navy);color:#fff;padding:7px 12px;font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;display:flex;justify-content:space-between;gap:8px;border-bottom:3px solid var(--violet)}
+.sheet .in{padding:10px 12px 12px}
+.sheet h2{margin:0 0 6px;font:700 16px/1.25 Roboto,sans-serif;color:var(--navy)}
+.sheet dl{margin:0}
+.sheet dt{font:500 11px/1.3 Roboto,sans-serif;text-transform:uppercase;letter-spacing:.1em;color:var(--blue);margin-top:7px}
+.sheet dd{margin:1px 0 0}
+.sheet table{width:100%;border-collapse:collapse;margin-top:6px;font-size:12.5px}
+.sheet td{border-top:1px solid var(--line);padding:3px 2px;vertical-align:top}
+.sheet td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sheet tr.t td{border-top:2px solid var(--navy);font-weight:700}
+.sheet .foot{margin-top:8px;font-size:12px;color:var(--gray);font-style:italic}
+button.alt[aria-pressed="true"]{background:var(--sky)}
+@media(max-width:600px){.sheet{left:14px;top:64px;width:auto;max-height:calc(100% - 150px)}.panel.sheet-on canvas{transform:none}.panel.sheet-on .bubble{right:14px}}
+/* follow-up questions after the coach's feedback */
+.followups{display:none;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-top:3px solid var(--violet);border-radius:6px;box-shadow:0 2px 10px rgba(15,32,108,.1);padding:10px 12px 12px}
+.followups.on{display:flex}
+.followups h3{margin:0;font:700 14px/1.3 Roboto,sans-serif;color:var(--navy)}
+.followups h3 small{display:block;margin-top:2px;font:400 13px/1.35 Roboto,sans-serif;color:var(--gray)}
+.followups h3 .opt{font:500 10px/1 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--blue);background:#EEF1FC;border-radius:3px;padding:3px 6px;margin-left:6px;vertical-align:2px}
+.followups .qs{display:flex;flex-wrap:wrap;gap:8px}
+.followups button{min-height:40px;font:400 14px/1.3 Roboto,sans-serif;padding:8px 12px;text-align:left;background:#F3F5FC;color:var(--navy);border-color:var(--sky)}
+.followups button:hover:not(:disabled){background:#E3E9FA}
+.followups button.next{background:var(--navy);color:#fff;border-color:var(--navy);font-weight:500}
+.followups button.next:hover{background:var(--blue)}
+.followups button.asked{opacity:.55}
+@media(max-width:600px){.panel{min-height:62vh}.cap{font-size:14px}.bubble{left:14px}.brand .t small{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}.fade,.title,button{transition:none}}
+</style>
+</head>
+<body>
+<header class="brand"><div class="in"><img src="../cpa-logo-white.svg" alt="CPA.com"><span class="sep" aria-hidden="true"></span><span class="t"><small>Role-play practice</small>Sales quick demo</span></div></header>
+<div class="wrap">
+  <div class="panel" id="panel">
+    <div class="fade" id="fade" aria-hidden="true"></div>
+    <div class="title" id="title"><div class="card" id="titleCard"><img src="../cpa-logo-white.svg" alt="CPA.com"><div class="eyebrow">Role-play practice</div><h1>Sales Quick Demo</h1><p>Two short conversations at Lakeview Home &amp; Outdoor. Find out what each shopper needs, clear up a doubt and ask for the sale, with a coach at your side and a score after each one.</p><small>Press <b>Start practice</b> to meet your first customer</small></div></div>
+    <div class="load" id="load">Loading…</div>
+    <div class="cap" id="cap">Randall<small>Shopper in home cleaning</small></div>
+    <div class="bubble" id="bubble"></div>
+    <section class="sheet" id="sheet" aria-label="Product card" aria-live="polite"></section>
+    <div class="coach" id="coach" aria-live="polite"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Coach<small>Narrator voice</small></span></div>
+  </div>
+  <div class="followups" id="followups" aria-live="polite"><h3>Want to learn more? <span class="opt">Optional</span><small>Tap a question to discuss it with the coach, ask your own out loud, or go straight to the next customer.</small></h3><div class="qs" id="fq"></div></div>
+  <div class="bar">
+    <button id="go" disabled>Start practice</button>
+    <button id="skipGo" class="alt" disabled>Skip intro</button>
+    <button id="skipBrief" class="alt" hidden>Skip briefing</button>
+    <button id="sheetBtn" class="alt" aria-pressed="false" aria-controls="sheet" disabled>Product card</button>
+    <span class="status" id="status">Getting ready…</span>
+  </div>
+  <p class="note">Uses your microphone. Demo note: this is a demo, and the content is still in production.</p>
+</div>
+<script type="module">
+{
+const [{ THREE, GLTFLoader, Conversation }, { MeshoptDecoder }] = await Promise.all([import('../vendor.js'), import('../meshopt_decoder.mjs')]);
+const MESHY_CAST = true;
+// ?fast=1 (test, Frank 2026-12-16): an agent copy that answers sooner (turn eagerness "eager") plus a livelier mouth and small nods on stressed words
+const SEE = false;   // ?see=1 (test, separate from ?eyes=1): Grace with real eyes who also attends to the learner: calm eye contact, a reaction when you start and stop talking
+let RANDALL = false;   // set per customer in applyModelLook(): Randall's own lids, sheen, lips and framing
+const HANDS = true;   // both customers are the full character model v1 builds (arms, hands, real eyes)
+const EYEB = true;
+const eyeMaps = [];
+const skinU = { sheen: { value: +(new URLSearchParams(location.search).get('sheen') || (RANDALL ? 0.25 : 0.4)) }, lip: { value: +(new URLSearchParams(location.search).get('lips') || (RANDALL ? 0.15 : 0.6)) } };
+const LIP_DARK = +(new URLSearchParams(location.search).get('lipdark') ?? 0);   // Randall: lips this much darker, so they blend into the inside of his mouth (Frank); ?lipdark=
+const JAW_MAX = { randall_h: +(new URLSearchParams(location.search).get('jawmax') || 1.1) };   // Randall: the mouth opens at most this far (loud syllables reached 1.45, showing the inner lip edge)
+const BAND_E = (q => q.length === 2 && q.every(x => !isNaN(x)) ? q : [0.8, 0.35])((new URLSearchParams(location.search).get('bande') || '').split(',').map(Number));   // Randall: vertex-colour range over which the inner band takes BAND_C (rim keeps the lip colour, deeper in turns band colour); ?bande=
+const BAND_C = (q => q.length === 3 && q.every(x => !isNaN(x)) ? q : [0.21, 0.1, 0.06])((new URLSearchParams(location.search).get('bandc') || '').split(',').map(Number));   // Randall: colour of the inner lip band (linear); ?bandc=r,g,b
+const MOUTH_C = { randall_h: (q => q.length === 3 && q.every(x => !isNaN(x)) ? q : [0.07, 0.03, 0.025])((new URLSearchParams(location.search).get('mouthc') || '').split(',').map(Number)) };   // inside of Randall's mouth: a dark warm red (linear); ?mouthc=r,g,b tries others
+const LIP_AT = { grace_m3: [.0232, 1.5735, .0085], grace_h: [.025, 1.5698, .0085], randall_h: [.031, 1.5705, .0085] };   // lips per model: half width, height of the lip line, half height (metres)   // ?sheen= tries other amounts (0 = matte, as before)
+const ALIVE = false;
+const FAST = true;   // demo: quicker replies, livelier mouth, nods on stressed words
+const AGENT_ID = 'agent_9101mabf811nea9b7fe03twvfkgc';   // Sales Quick Demo (Randall and Grace)
+const $ = id => document.getElementById(id);
+const panel = $('panel'), statusEl = $('status'), goBtn = $('go'), cap = $('cap'), bubble = $('bubble');
+
+// ---------- renderer / camera (matches the Blender front camera) ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+panel.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const BG_FLAT = new THREE.Color('#E9EBEE'); let BG_STUDIO = null;
+scene.background = BG_FLAT;   // light grey studio (Frank, Dec 2026)
+{   // soft studio backdrop: brighter behind the head, gentle falloff to the edges
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512; const g = cv.getContext('2d');
+  const lg = g.createLinearGradient(0, 0, 0, 512); lg.addColorStop(0, '#E4E7EB'); lg.addColorStop(1, '#E9EBEE'); g.fillStyle = lg; g.fillRect(0, 0, 512, 512);
+  const rg = g.createRadialGradient(256, 190, 20, 256, 230, 330); rg.addColorStop(0, 'rgba(255,255,255,0.85)'); rg.addColorStop(0.55, 'rgba(255,255,255,0.25)'); rg.addColorStop(1, 'rgba(206,211,218,0.55)');
+  g.fillStyle = rg; g.fillRect(0, 0, 512, 512);
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; BG_STUDIO = tx;
+}
+// lights only reach the new Blender Studio based cast (W_ materials); the comic-ink cast ignores them
+{ scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x4a3f3a, 1.1));
+  const key = new THREE.DirectionalLight(0xfff1e0, 2.4); key.position.set(-1.2, 2.2, 2.0); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xbcd2ff, 1.4); rim.position.set(1.5, 1.8, -1.5); scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.6); fill.position.set(1.2, 1.2, 2.0); scene.add(fill); }
+const camera = new THREE.PerspectiveCamera(28.8, 1, 0.01, 20);
+const target = new THREE.Vector3(0, 1.45, 0.04);
+camera.position.set(0, 1.56, 1.34);
+if (HANDS) { const zq = new URLSearchParams(location.search).get('zoom'); if (RANDALL) { target.set(0, 1.25, 0.04); camera.position.set(0, 1.37, +(zq || 1.64)); } else { target.set(0, 1.33, 0.04); camera.position.set(0, 1.44, +(zq || 1.46)); } }   // Randall is taller and broader: a touch lower and further back   // a little wider and lower, so the hands are in view (?zoom= tries other distances)
+camera.lookAt(target);
+function resize() {
+  const w = panel.clientWidth, h = panel.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  // keep the bust in frame on wide panels and narrow phones alike
+  const BASE = 37;   // zoomed out a little so he reads as a smaller figure in the scene
+  const fit = camera.aspect < 0.8 ? BASE * (0.8 / camera.aspect) ** 0.8 : BASE;
+  camera.fov = Math.min(fit, 56); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(panel);
+
+// ---------- comic toon shader: 3 hard bands from the same 3 sun lights as the Blender file ----------
+const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
+const srgb = (r, g, b) => new THREE.Color(`rgb(${r},${g},${b})`);
+const TOON = {
+  Skin_Face:  [[234,190,152],[184,124,92],[122,76,58], .58, .12],
+  Hair:       [[206,206,210],[146,146,156],[92,92,104], .62, .22],
+  HairHi:     [[240,240,244],[184,184,194],[124,124,136], .62, .22],
+  HairLo:     [[158,158,168],[110,110,122],[70,70,84], .62, .22],
+  HairDeep:   [[112,112,124],[78,78,92],[50,50,62], .62, .22],
+  Brow:       [[150,148,152],[96,94,100],[60,58,64], .60, .20],
+  EyeWhite:   [[236,230,214],[196,184,172],[150,138,130], .25, .06],
+  Shirt_v2:   [[180,206,230],[124,152,188],[76,92,130], .60, .20],
+  Cardigan_v2:[[150,116,82],[104,78,58],[60,42,36], .60, .20],
+  Coat_v1:    [[62,88,142],[42,62,106],[26,38,70], .60, .20],
+  Lanyard_v2: [[30,86,196],[20,58,140],[12,32,84], .60, .20],   // DCPA26 royal blue
+  Button_v2:  [[90,66,48],[62,46,36],[38,28,24], .60, .20],
+  Clip_v2:    [[176,180,186],[116,120,128],[72,74,82], .60, .20],
+  Badge_v2:   [[244,242,234],[206,204,196],[160,158,150], .20, .05],
+  Tie_v3:     [[92,40,46],[60,26,32],[34,14,20], .60, .20],
+  // second character (woman, dark-brown bob, plum top)
+  Skin_Face_F:[[214,160,120],[166,108,76],[108,66,48], .58, .12],
+  HairF:      [[98,64,44],[66,42,30],[40,26,20], .62, .22],
+  HairF_Hi:   [[156,110,76],[112,76,52],[70,46,32], .62, .22],
+  HairF_Lo:   [[74,48,34],[52,34,26],[32,22,18], .62, .22],
+  HairF_Deep: [[46,30,24],[34,22,18],[22,15,13], .62, .22],
+  Brow_F:     [[70,48,36],[48,32,26],[30,20,18], .60, .20],
+  Top_F:      [[126,68,110],[90,46,80],[56,28,52], .60, .20],
+  // extras some attendees wear (each attendee's own colours come from PAL below)
+  Glasses_M:  [[40,36,40],[28,25,28],[17,15,17], .60, .20],
+  Mustache_M: [[122,106,94],[85,74,65],[53,46,41], .60, .20],
+  Beard_M:    [[122,106,94],[85,74,65],[53,46,41], .60, .20],
+  Rib_M:      [[120,120,120],[84,84,84],[52,52,52], .60, .20],
+  Barrette_M: [[226,190,110],[176,138,70],[110,82,40], .45, .15],
+  Pearl_M:    [[252,248,240],[212,190,192],[146,126,142], .64, .34],   // pearl: warm white with a soft rose-grey shaded side
+  Silver_M:   [[236,238,242],[178,182,190],[116,120,128], .45, .15],
+  PinPetal_M: [[214,96,120],[160,64,88],[100,38,56], .50, .18],
+  Scarf_M:    [[72,108,146],[52,80,110],[32,50,70], .55, .20],
+};
+// each attendee's own colours: material overrides, iris colours and skin-paint tints (match the Blender files)
+const PAL = {"linda":{"mat":{"Skin_Face_F":[[200,142,104],[152,98,70],[98,60,44]],"HairF":[[56,40,34],[39,28,23],[23,16,14]],"HairF_Hi":[[104,76,62],[72,53,43],[43,31,26]],"HairF_Lo":[[40,29,25],[28,20,17],[16,12,10]],"HairF_Deep":[[25,18,16],[17,12,11],[10,7,6]],"Brow_F":[[44,31,27],[30,21,18],[19,13,11]],"Top_F":[[52,66,108],[36,46,75],[22,29,47]],"Glasses_M":[[58,40,34],[40,28,23],[25,17,14]]},"iris":[[92,58,34],[40,24,14]]},"nina":{"mat":{"Skin_Face_F":[[232,184,152],[190,136,108],[126,84,66]],"HairF":[[150,72,40],[105,50,28],[63,30,16]],"HairF_Hi":[[198,112,62],[138,78,43],[83,47,26]],"HairF_Lo":[[112,52,30],[78,36,21],[47,21,12]],"HairF_Deep":[[72,32,20],[50,22,14],[30,13,8]],"Brow_F":[[118,62,40],[82,43,28],[51,27,17]],"Top_F":[[46,96,70],[32,67,49],[20,42,30]]},"iris":[[88,128,82],[38,66,40]]},"rachel":{"mat":{"Skin_Face_F":[[178,120,86],[136,86,60],[88,54,40]],"HairF":[[66,44,34],[46,30,23],[27,18,14]],"HairF_Hi":[[146,100,64],[102,70,44],[61,42,26]],"HairF_Lo":[[48,32,26],[33,22,18],[20,13,10]],"HairF_Deep":[[28,19,16],[19,13,11],[11,7,6]],"Brow_F":[[44,30,24],[30,21,16],[19,13,10]],"Top_F":[[122,38,52],[85,26,36],[53,16,22]]},"iris":[[84,52,30],[36,22,12]]},"jess":{"mat":{"Skin_Face_F":[[236,198,170],[196,150,124],[132,94,78]],"HairF":[[30,28,32],[21,19,22],[12,11,13]],"HairF_Hi":[[84,84,100],[58,58,70],[35,35,42]],"HairF_Lo":[[22,20,24],[15,14,16],[9,8,10]],"HairF_Deep":[[12,11,13],[8,7,9],[5,4,5]],"Brow_F":[[34,30,32],[23,21,22],[14,13,14]],"Top_F":[[116,156,198],[81,109,138],[51,68,87]]},"iris":[[70,46,30],[30,20,12]]},"paul":{"mat":{"Skin_Face":[[232,182,150],[182,122,92],[120,76,58]],"Hair":[[128,112,100],[89,78,70],[53,47,42]],"HairHi":[[178,166,156],[124,116,109],[74,69,65]],"HairLo":[[92,80,72],[64,56,50],[38,33,30]],"HairDeep":[[62,54,50],[43,37,35],[26,22,21]],"Brow":[[96,80,70],[67,56,49],[42,35,30]],"Coat_v1":[[74,78,88],[51,54,61],[32,34,38]],"Shirt_v2":[[232,234,238],[171,173,176],[111,112,114]],"Tie_v3":[[120,36,52],[84,25,36],[52,15,22]],"Mustache_M":[[122,106,94],[85,74,65],[53,46,41]]},"iris":[[110,84,50],[56,40,24]],"paint":{"stub":[0.2,0.165,0.145],"stubSh":[0.2,0.165,0.145],"dot":[0.2,0.165,0.145],"k":0.25}},"marcus":{"mat":{"Skin_Face":[[146,98,70],[106,66,46],[66,40,30]],"Hair":[[40,36,36],[28,25,25],[16,15,15]],"HairHi":[[76,70,70],[53,49,49],[31,29,29]],"HairLo":[[30,27,27],[21,18,18],[12,11,11]],"HairDeep":[[19,17,17],[13,11,11],[7,7,7]],"Brow":[[36,30,28],[25,21,19],[15,13,12]],"Shirt_v2":[[176,136,60],[123,95,42],[77,59,26]],"Rib_M":[[144,111,49],[100,77,34],[63,48,21]],"Glasses_M":[[30,28,30],[21,19,21],[13,12,13]]},"iris":[[70,46,28],[30,20,12]],"paint":{"stub":[0.03,0.024,0.022],"stubSh":[0.03,0.024,0.022],"dot":[0.01,0.008,0.008],"k":0.8,"blush":[0.26,0.09,0.06],"blushSh":[0.17,0.05,0.035]}},"kyle":{"mat":{"Skin_Face":[[238,194,164],[190,136,108],[126,84,66]],"Hair":[[176,136,84],[123,95,58],[73,57,35]],"HairHi":[[214,180,124],[149,125,86],[89,75,52]],"HairLo":[[134,100,60],[93,70,42],[56,42,25]],"HairDeep":[[92,66,40],[64,46,28],[38,27,16]],"Brow":[[140,104,66],[98,72,46],[61,45,29]],"Shirt_v2":[[46,62,104],[32,43,72],[20,27,45]],"Rib_M":[[37,50,85],[25,35,59],[16,22,37]]},"iris":[[92,128,150],[52,78,98]]},"dale":{"mat":{}}};
+// v2 cast (Frank, 2026-12-12): smoother clothing shading for everyone, earrings for the women, a touch warmer skin for Nina. Originals stay in chars/.
+for (const k of ['nina', 'rachel', 'paul', 'dale', 'marcus', 'kyle', 'linda']) PAL[k + '2'] = JSON.parse(JSON.stringify(PAL[k]));   // marcus2, kyle2 and linda2 are ready for future scenarios
+PAL.kyle3 = JSON.parse(JSON.stringify(PAL.kyle));   // Kyle with a turtleneck
+PAL.kyle6 = JSON.parse(JSON.stringify(PAL.kyle)); PAL.kyle6.mat.Beard_M = [[158,118,70],[112,84,50],[70,52,31]];   // Kyle with the solid full beard
+PAL.linda3 = JSON.parse(JSON.stringify(PAL.linda)); PAL.linda3.mat.Coat_v1 = [[52,64,104],[36,45,74],[22,28,46]]; PAL.linda3.mat.Top_F = [[236,232,224],[190,184,174],[130,124,116]];   // Linda in a blazer
+PAL.marcus3 = JSON.parse(JSON.stringify(PAL.marcus));   // Marcus with broader shoulders
+PAL.paul2.mat.Tie_v3 = [[36,52,96],[25,36,67],[16,22,42]];   // Paul: his own hair mirrored (part on the other side) and taller, navy tie
+PAL.dale2.mat.Glasses_M = [[70,60,56],[48,41,38],[30,26,24]];   // Dale: brown glasses (Marcus's frames)
+PAL.nina2.mat.Skin_Face_F = [[228,176,140],[186,130,98],[124,82,64]];
+// Jess v2 (Frank, 2026-12-12): warmer skin, dark-brown updo with a gold barrette, charcoal turtleneck. The old jess.glb stays for reference.
+PAL.jess2 = JSON.parse(JSON.stringify(PAL.jess));
+Object.assign(PAL.jess2.mat, {"Skin_Face_F":[[224,170,134],[184,126,94],[124,82,62]], "Top_F":[[64,70,84],[44,48,58],[28,30,37]], HairF:[[58,38,30],[40,26,21],[24,16,13]], HairF_Hi:[[120,82,58],[84,57,40],[50,34,24]], HairF_Lo:[[42,28,22],[29,20,15],[17,12,9]], HairF_Deep:[[26,17,14],[18,12,10],[11,7,6]], Brow_F:[[44,30,24],[30,21,16],[19,13,10]]});
+// a touch of colour on the women's lips, a slightly different shade each; Linda wears none
+const LIPS = { jess2: { lipTint: [.66,.14,.17], lipTintSh: [.46,.09,.12], lipTintK: .32 }, nina2: { lipTint: [.74,.24,.16], lipTintSh: [.52,.15,.10], lipTintK: .32 }, rachel2: { lipTint: [.52,.10,.20], lipTintSh: [.34,.06,.13], lipTintK: .36 } };
+for (const k in LIPS) if (PAL[k]) PAL[k].paint = Object.assign({}, PAL[k].paint, LIPS[k]);
+const FLAT = {
+  Ink_Line: lin(0.022,0.018,0.022), MouthInside: lin(0.09,0.025,0.03), Teeth: lin(0.78,0.74,0.66),
+  BadgeBand: srgb(22,40,108), Txt_White: srgb(250,250,250), Txt_Dark: srgb(30,30,36),
+};
+// Polish (Frank, 2026-12-12, approved on Jess then rolled out to the cast): soft band edges, warm key / cool shadow, rim light, studio backdrop. ?polish=0 turns it off.
+const POLISH_ON = new URLSearchParams(location.search).get('polish') !== '0', POLISH_KEYS = { has: () => true };
+const INK = lin(0.022,0.018,0.022);
+// Blender sun directions converted to three's Y-up (x, z, -y); vectors point toward the light
+// Key light (Frank, 2026-12-13: improve the lighting): moved toward the camera so the shadow sits on the far cheek and jaw, not down the middle of the face. ?polish=0 keeps the old side key.
+const L = [ [(new URLSearchParams(location.search).get('polish') === '0' ? new THREE.Vector3(-0.8, 0.52, 0.3) : new THREE.Vector3(-0.6, 0.5, 0.58)).normalize(), 3.6],
+            [new THREE.Vector3(0.788, 0.21, 0.578).normalize(), 0.99],
+            [new THREE.Vector3(-0.1, -0.796, 0.597).normalize(), 0.95] ];
+
+const VERT = `
+#include <common>
+#include <color_pars_vertex>
+#include <morphtarget_pars_vertex>
+uniform float uPush;
+varying vec3 vN; varying vec3 vW;
+void main(){
+  #include <color_vertex>
+  #include <morphinstance_vertex>
+  #include <morphcolor_vertex>
+  #include <beginnormal_vertex>
+  #include <morphnormal_vertex>
+  #include <begin_vertex>
+  #include <morphtarget_vertex>
+  transformed += normalize(objectNormal) * uPush;
+  vec4 w = modelMatrix * vec4(transformed, 1.0);
+  vW = w.xyz; vN = normalize(mat3(modelMatrix) * objectNormal);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const FRAG = `
+uniform vec3 uBase, uShadow, uDeep, uL0, uL1, uL2, uE; uniform float uT1, uT2, uMode, uPol, uYoff;
+uniform vec3 uIrisC; uniform vec3 cTop, cLow, cRing, cPupil;
+uniform vec3 uStub, uStubSh, uDot, uBlush, uBlushSh, uLip, uLipSh, uLipTint, uLipTintSh; uniform float uStubK, uLipK, uLipTintK, uLipOn; uniform float uHatch, uFleck, uPrint, uShine, uFilm, uHiT, uHiK, uHiS;
+varying vec3 vN; varying vec3 vW;
+#include <color_pars_fragment>
+float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+void main(){
+  vec3 n = normalize(vN);
+  if (!gl_FrontFacing) n = -n;
+  float lum = (uE.x*max(dot(n,uL0),0.) + uE.y*max(dot(n,uL1),0.) + uE.z*max(dot(n,uL2),0.)) / 3.14159 + 0.055;
+  vec3 base = uBase, sh = uShadow;
+  vec3 col;
+  if (uMode > 2.5) {             // iris: rings, pupil and catch-light
+    vec2 d = (vW.xy - uIrisC.xy) / 0.0078; float r = length(d);
+    col = d.y > 0. ? cTop : cLow;
+    if (r > 0.80) col = cRing;
+    if (r < 0.36) col = cPupil;
+    if (length(d - vec2(-0.38, 0.02)) < 0.17) col = vec3(1.);
+  } else {
+    #ifdef USE_COLOR
+    if (uMode > 0.5 && uMode < 1.5) {   // skin paint: stubble / bags / ruddy nose
+      vec3 p = vColor.rgb;
+      base = mix(base, uStub, min(p.r*uStubK, 1.)); base = mix(base, uLip, p.g*uLipK); float lipM = 1.0 - smoothstep(1.578, 1.585, vW.y);   // the blue paint channel covers cheeks and lips; below the nose it is the lips
+      float lipW = smoothstep(.5, .82, p.b) * (1.0 - smoothstep(.014, .030, abs(vW.x)));   // fade toward the mouth corners   // only the core of the lip paint, so the tint stays inside the lips
+      base = mix(base, mix(uBlush, uLipTint, lipM), mix(p.b*.35, mix(p.b*.35, lipW*uLipTintK, uLipOn), lipM));
+      sh = mix(sh, uStubSh, min(p.r*uStubK, 1.)); sh = mix(sh, uLipSh, p.g*uLipK); sh = mix(sh, mix(uBlushSh, uLipTintSh, lipM), mix(p.b*.3, mix(p.b*.3, lipW*uLipTintK, uLipOn), lipM));
+    }
+    #endif
+    if (uPol > 0.5) {
+      // soft, anti-aliased band edges instead of hard pixel steps
+      float w1 = max(fwidth(lum) * 1.5, 0.012);
+      col = mix(sh, base, smoothstep(uT1 - w1, uT1 + w1, lum));
+      col = mix(uDeep, col, smoothstep(uT2 - w1, uT2 + w1, lum));
+      // warm key, slightly cool shadows
+      float lit = smoothstep(uT1 - w1, uT1 + w1, lum);
+      col *= mix(vec3(0.97, 0.985, 1.03), vec3(1.025, 1.0, 0.975), lit);
+      if (uHiK > 0.) {   // optional extra skin tones on the lit side: a soft mid tone where the face turns away from the camera, and a lighter area facing the key light
+        float turn = 1.0 - smoothstep(uHiS - .14, uHiS + .14, max(dot(n, normalize(cameraPosition - vW)), 0.));
+        col = mix(col, mix(base, sh, .55), uHiK * turn * lit * smoothstep(.034, .056, abs(vW.x)));   // outer face only, not beside the nose
+        col = mix(col, min(col * vec3(1.07, 1.05, 1.02) + vec3(.030, .022, .012), vec3(1.)), uHiK * smoothstep(uHiT - w1, uHiT + w1, lum));
+      }
+      if (uFilm > 0.) {   // film-like shading: a continuous light falloff over the bands, sky and ground tint, warm skin shadows, cheek colour, darker toward the bottom
+        float g = smoothstep(uT2 - .06, uT1 + .30, lum);
+        vec3 ramp = mix(uDeep, sh, smoothstep(0., .42, g)); ramp = mix(ramp, base, smoothstep(.34, .78, g)); ramp = mix(ramp, min(base * 1.07 + .025, vec3(1.)), smoothstep(.80, 1., g));
+        col = mix(col, ramp, uFilm * .9);
+        float kl = max(dot(n, normalize(vec3(-.5, .55, .67))), 0.);   // broad soft highlight facing the key light
+        col = mix(col, min(col * vec3(1.16, 1.13, 1.08) + vec3(.045, .035, .02), vec3(1.)), uFilm * smoothstep(.78, .99, kl) * .8);
+        vec3 vv = normalize(cameraPosition - vW); float fr = pow(1. - max(dot(n, vv), 0.), 2.2);
+        col = mix(col, col * vec3(.80, .84, .98), uFilm * fr * .55 * (1. - lit * .5));   // cool, darker turn-away toward the edges
+        col *= mix(vec3(1.), mix(vec3(.82, .80, .90), vec3(1.05, 1.035, 1.0), n.y * .5 + .5), uFilm);
+        if (uMode > 0.5 && uMode < 1.5) {
+          col = mix(col, col * vec3(1.20, .90, .80), uFilm * (1. - lit) * .8);
+          vec2 ck = vec2((abs(vW.x) - .040) / .020, (vW.y - 1.603) / .015); vec2 ns = vec2(vW.x / .011, (vW.y - 1.600) / .010);
+          col = mix(col, col * vec3(1.06, .80, .78), uFilm * (.75 * exp(-dot(ck, ck)) + .40 * exp(-dot(ns, ns))));
+        } else {
+          col *= 1. - uFilm * .34 * (1. - smoothstep(1.02, 1.44, vW.y));
+        }
+      }
+      // soft rim light from behind: separates the figure from the backdrop
+      vec3 v = normalize(cameraPosition - vW);
+      float rim = smoothstep(0.7, 0.97, 1.0 - max(dot(n, v), 0.0)) * smoothstep(-0.2, 0.6, dot(n, normalize(vec3(0.6, 0.5, -0.6))));   // only at true silhouettes, so seams don't sparkle
+      col = mix(col, vec3(1.0, 0.98, 0.95), rim * 0.32);
+    } else {
+      col = lum > uT1 ? base : sh;
+      if (lum < uT2) col = uDeep;
+    }
+    #ifdef USE_COLOR
+    if (uMode > 0.5 && uMode < 1.5) {
+      vec3 q = vW * 893.0; vec3 c = floor(q); vec3 f = fract(q) - 0.5;
+      vec2 o = vec2(h21(c.xy + c.z), h21(c.yz - c.x)) - 0.5;
+      if (length(f.xy - o*0.6) < 0.16 && h21(c.xz) > 0.5) col = mix(col, uDot, vColor.r*.7);
+    }
+    #endif
+    if (uMode > 1.5 && uMode < 2.5 && vW.y > 1.6395 + uYoff) col = mix(col, vec3(.29,.25,.23), 1.0); // eye-white lid shadow
+  }
+  if (uPrint > 0.5 && uPrint < 1.5) {   // printed silk: small cream flowers scattered over the scarf
+    vec2 q = vec2(vW.x + vW.z * 0.5, vW.y) * 75.0; vec2 id = floor(q), f = fract(q);
+    vec2 c = vec2(h21(id + 1.7), h21(id + 5.3)) * 0.5 + 0.25; float r = length(f - c);
+    float petal = 0.20 + 0.06 * cos(5.0 * atan(f.y - c.y, f.x - c.x));
+    float on = step(0.40, h21(id + 9.1)) * (1.0 - smoothstep(petal - 0.04, petal, r));
+    col = mix(col, mix(vec3(0.93, 0.89, 0.78), col, 0.15), on);
+    col = mix(col, vec3(0.86, 0.66, 0.30), on * (1.0 - smoothstep(0.03, 0.06, r)));
+  }
+  if (uPrint > 1.5 && uPrint < 2.5) {   // small white stars scattered over the scarf
+    vec2 q = vec2(vW.x + vW.z * 0.5, vW.y) * 62.0; vec2 id = floor(q), f = fract(q);
+    vec2 c = vec2(h21(id + 1.7), h21(id + 5.3)) * 0.4 + 0.3; vec2 d = f - c; float r = length(d);
+    float a = atan(d.y, d.x) + h21(id + 3.1) * 6.28;
+    float edge = 0.10 + 0.13 * pow(0.5 + 0.5 * cos(5.0 * a), 1.6);
+    float on = step(0.42, h21(id + 9.1)) * (1.0 - smoothstep(edge - 0.035, edge, r));
+    col = mix(col, vec3(0.93, 0.93, 0.90), on * 0.92);
+  }
+  if (uPrint > 2.5 && uPrint < 3.5) {   // knit: columns of V stitches with dark grooves and a light crest on each strand
+    vec2 q = vec2(vW.x + vW.z * 0.5, vW.y) * vec2(105.0, 80.0); float fx = abs(fract(q.x) - 0.5);
+    float v = fract(q.y + fx * 1.3);
+    float groove = max(1.0 - smoothstep(0.0, 0.26, min(v, 1.0 - v) * 2.0), (1.0 - smoothstep(0.0, 0.09, 0.5 - fx)) * 0.9);
+    float crest = smoothstep(0.30, 0.50, v) * (1.0 - smoothstep(0.50, 0.72, v)) * smoothstep(0.08, 0.22, 0.5 - fx);
+    col *= 1.0 - 0.36 * groove; col = mix(col, min(col * 1.22 + 0.03, vec3(1.0)), crest * 0.55);
+  }
+  if (uPrint > 3.5) {   // cloth patterns: 4 fine rib, 5 herringbone, 6 pinstripe, 7 twill weave, 8 diagonal tie stripes, 9 tie dots
+    vec2 c2 = vec2(vW.x + vW.z * 0.5, vW.y);
+    if (uPrint < 4.5) { float f = fract(c2.x * 190.0); col *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.34, min(f, 1.0 - f) * 2.0)); }
+    else if (uPrint < 5.5) { vec2 q = c2 * 62.0; float dir = mod(floor(q.x), 2.0) * 2.0 - 1.0; float d = fract(q.y * 3.5 + dir * fract(q.x) * 1.8);
+      float fx = fract(q.x); col *= 1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.42, min(d, 1.0 - d) * 2.0)) - 0.14 * (1.0 - smoothstep(0.0, 0.07, min(fx, 1.0 - fx))); }
+    else if (uPrint < 6.5) { float f = fract(c2.x * 46.0); col = mix(col, min(col * 1.5 + 0.12, vec3(1.0)), 0.6 * (1.0 - smoothstep(0.035, 0.075, abs(f - 0.5)))); }
+    else if (uPrint < 7.5) { float d = fract((c2.x + c2.y) * 150.0); col *= 1.0 - 0.27 * (1.0 - smoothstep(0.0, 0.5, min(d, 1.0 - d) * 2.0)); }
+    else if (uPrint < 8.5) { float d = fract((c2.x + c2.y) * 52.0); col = mix(col, min(col * 1.7 + 0.14, vec3(1.0)), 0.62 * (smoothstep(0.0, 0.05, d) - smoothstep(0.30, 0.35, d))); }
+    else if (uPrint < 9.5) { vec2 q = vec2(c2.x + c2.y, c2.x - c2.y) * 62.0; vec2 f = fract(q) - 0.5; col = mix(col, min(col * 1.8 + 0.16, vec3(1.0)), 0.7 * (1.0 - smoothstep(0.15, 0.21, length(f)))); }
+    else if (uPrint < 10.5) {   // cable knit: twisted ropes between ribbed gaps
+      float fx = fract(c2.x * 36.0); float u = (fx - 0.5) * 4.4; float inside = 1.0 - smoothstep(0.95, 1.15, abs(u));
+      float sy = sin(c2.y * 150.0); float d = min(abs(u - sy * 0.75), abs(u + sy * 0.75));
+      col *= 1.0 - 0.34 * inside * (1.0 - smoothstep(0.10, 0.34, d)) - 0.30 * (1.0 - smoothstep(0.0, 0.14, abs(abs(u) - 1.3)));
+      col = mix(col, min(col * 1.16 + 0.02, vec3(1.0)), inside * smoothstep(0.34, 0.6, d) * 0.5);
+      float fr = fract(c2.x * 180.0); col *= 1.0 - 0.16 * (1.0 - inside) * (1.0 - smoothstep(0.0, 0.4, min(fr, 1.0 - fr) * 2.0)); }
+    else if (uPrint < 11.5) { float f = abs(fract(c2.x * 72.0) - 0.5) * 2.0; col *= 1.0 - 0.34 * smoothstep(0.55, 0.95, f); col = mix(col, min(col * 1.16 + 0.02, vec3(1.0)), (1.0 - smoothstep(0.0, 0.5, f)) * 0.5); }   // wide rib
+    else if (uPrint < 12.5) { vec2 f = abs(fract(c2 * 88.0) - 0.5); float e = max(smoothstep(0.30, 0.48, f.x), smoothstep(0.30, 0.48, f.y)); col *= 1.0 - 0.30 * (1.0 - e); col = mix(col, min(col * 1.14 + 0.02, vec3(1.0)), e * 0.5); }   // waffle
+    else if (uPrint < 13.5) { vec2 q = c2 * vec2(125.0, 125.0); vec2 id = floor(q); float ck = mod(id.x + id.y, 2.0); float b = ck * (1.0 - smoothstep(0.22, 0.46, length(fract(q) - 0.5))); col = mix(col * 0.80, min(col * 1.16 + 0.02, vec3(1.0)), b); }   // seed stitch
+    else if (uPrint < 14.5) { float f = fract(c2.y * 92.0 + sin(c2.x * 420.0) * 0.07); col *= 1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.42, min(f, 1.0 - f) * 2.0)); col = mix(col, min(col * 1.14 + 0.02, vec3(1.0)), smoothstep(0.3, 0.5, f) * (1.0 - smoothstep(0.5, 0.7, f)) * 0.5); }   // garter ridges
+    else { vec2 f = abs(fract(c2 * 27.0) - 0.5); float l = max(1.0 - smoothstep(0.0, 0.04, f.x), 1.0 - smoothstep(0.0, 0.04, f.y)); col = mix(col, min(col * 1.4 + 0.10, vec3(1.0)), l * 0.5); }   // windowpane check
+  }
+  if (uShine > 0.0) {   // soft sheen on the hair where it faces the key light
+    float s = smoothstep(0.62, 0.95, dot(n, normalize(vec3(-0.35, 0.78, 0.52))));
+    col = mix(col, col * 1.6 + vec3(0.24, 0.20, 0.19), uShine * s);
+  }
+  if (uFleck > 0.0) {   // salt-and-pepper hair: fine light strands scattered through dark hair
+    float sx = vW.x * 520.0 + sin(vW.y * 45.0 + vW.z * 30.0) * 1.2; float id = floor(sx);
+    float cy = (vW.y - vW.z * 0.6) * 70.0 + h21(vec2(id, 7.3)) * 9.0;
+    float dash = step(0.45, h21(vec2(id, floor(cy)))) * smoothstep(0.0, 0.25, fract(cy)) * (1.0 - smoothstep(0.75, 1.0, fract(cy)));
+    float line = smoothstep(0.28, 0.42, fract(sx)) * (1.0 - smoothstep(0.58, 0.72, fract(sx)));
+    col = mix(col, mix(col, vec3(0.62, 0.62, 0.66), 0.75), line * dash * uFleck);
+  }
+  if (uHatch > 0.5) {   // beard: short hair strokes, like the lines in the mustache, and a light edge line
+    float sx = vW.x * 300.0 + sin(vW.y * 60.0) * 0.8; float id = floor(sx);
+    float cy = vW.y * 95.0 + h21(vec2(id, 3.1)) * 7.0;
+    float dash = step(0.5, h21(vec2(id, floor(cy)))) * smoothstep(0.0, 0.2, fract(cy)) * (1.0 - smoothstep(0.8, 1.0, fract(cy)));   // short separate strokes, not full-length lines
+    float line = smoothstep(0.30, 0.42, fract(sx)) * (1.0 - smoothstep(0.58, 0.70, fract(sx)));
+    col = mix(col, col * 0.62, line * dash * 0.85);
+    #ifdef USE_COLOR
+    col = mix(col, col * 0.5, smoothstep(0.3, 0.75, vColor.r) * 0.45);
+    #endif
+  }
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+}`;
+// cloth texture per person (Frank, 2026-12-13): 3 knit, 4 fine rib, 5 herringbone, 6 pinstripe, 7 twill weave, 8 striped tie, 9 dotted tie. ?tex=0 turns it off.
+const K = (m) => ({ Shirt_v2: m, Rib_M: 4, Top_F: m });   // a knit pattern on the body, fine rib on the collar
+const PRINTS = new URLSearchParams(location.search).get('tex') === '0' ? {} : {   // no pattern on more than two people (Frank)
+  kyle6: K(10), tasha: K(10), omar: K(11), jess2: K(11), marcus4: K(12), ben: K(12), sam: K(13), daniel: K(14), emma: K(3),
+  luis: { Shirt_v2: 4, Rib_M: 4, Coat_v1: 7 }, linda4: { Coat_v1: 7 }, dale3: { Coat_v1: 15, Tie_v3: 8 }, paul3: { Coat_v1: 6, Tie_v3: 9 }, carol: { Coat_v1: 6 },
+  henry: { Coat_v1: 5, Tie_v3: 8 }, priya: { Coat_v1: 5 },
+};
+// patterns: 3 V knit, 4 fine rib, 5 herringbone, 6 pinstripe, 7 twill, 8 striped tie, 9 dotted tie, 10 cable, 11 wide rib, 12 waffle, 13 seed stitch, 14 garter ridges, 15 windowpane check
+function toonMat(name, mode = 0, vertexColors = false, key = '') {
+  const P = PAL[key] || {}, ov = P.mat && P.mat[name];
+  const t = ov ? [...ov, ...(TOON[name] || [0, 0, 0, .60, .20]).slice(3)] : TOON[name], f = FLAT[name] || (name === 'Iris_v14' ? srgb(52,78,98) : undefined);
+  const iris = P.iris ? [srgb(...P.iris[1]), srgb(...P.iris[0]), srgb(...P.iris[1].map(v => Math.round(v * .55)))] : [srgb(52,78,98), srgb(92,128,150), srgb(26,34,44)];
+  const pt = P.paint || {}, v3 = (a, d) => lin(...(a || d));
+  const ff = f || srgb(200,0,200); if (!t && !f) console.warn('unmapped material', name);
+  const c = t ? t.slice(0, 3).map(a => srgb(...a)) : [ff, ff, ff];
+  return new THREE.ShaderMaterial({
+    vertexShader: VERT, fragmentShader: FRAG, vertexColors, side: THREE.FrontSide,
+    uniforms: {
+      uBase: { value: c[0] }, uShadow: { value: c[1] }, uDeep: { value: c[2] },
+      uT1: { value: t ? t[3] : -1 }, uT2: { value: t ? (POLISH_ON && POLISH_KEYS.has(key) && name === 'Top_F' ? 0.02 : t[4]) : -2 }, uMode: { value: mode }, uYoff: { value: (P.yoff || 0) + (P.lid || 0) }, uPush: { value: 0 }, uPol: { value: POLISH_ON && POLISH_KEYS.has(key) ? 1 : 0 },
+      uL0: { value: L[0][0] }, uL1: { value: L[1][0] }, uL2: { value: L[2][0] },
+      uE: { value: new THREE.Vector3(L[0][1], L[1][1], L[2][1]) },
+      uIrisC: { value: new THREE.Vector3() },
+      cTop: { value: iris[0] }, cLow: { value: iris[1] }, cRing: { value: iris[2] }, cPupil: { value: srgb(10,10,14) },
+      uStub: { value: v3(pt.stub, [.47,.42,.42]) }, uStubSh: { value: v3(pt.stubSh, [.30,.26,.28]) }, uDot: { value: v3(pt.dot, [.16,.13,.14]) },
+      uLipTint: { value: v3(pt.lipTint, pt.blush || [.80,.42,.36]) }, uLipTintSh: { value: v3(pt.lipTintSh, pt.blushSh || [.55,.25,.22]) }, uHatch: { value: name === 'Beard_M' ? 1 : 0 }, uFleck: { value: /^Hair/.test(name) ? (P.fleck || 0) : 0 }, uPrint: { value: (PRINTS[key] && PRINTS[key][name]) ?? (P.print && P.print[name]) ?? (name === 'Scarf_M' ? 1 : 0) }, uFilm: { value: (P.film || 0) * (/^Hair/.test(name) ? .3 : /^Skin/.test(name) ? (P.filmSkin ?? 1) : 1) }, uShine: { value: /^Hair/.test(name) ? (P.shine || 0) : 0 }, uHiT: { value: P.hi ? P.hi[0] : 9 }, uHiS: { value: P.hi && P.hi[2] !== undefined ? P.hi[2] : -1 }, uHiK: { value: P.hi && /^Skin/.test(name) ? P.hi[1] : 0 }, uLipTintK: { value: pt.lipTintK ?? .35 }, uLipOn: { value: pt.lipTint ? 1 : 0 },
+      uLip: { value: new THREE.Vector3(...(pt.lip || [.55,.36,.38])) }, uLipSh: { value: new THREE.Vector3(...(pt.lipSh || [.33,.20,.25])) }, uLipK: { value: pt.lipK ?? .6 },
+      uBlush: { value: v3(pt.blush, [.80,.42,.36]) }, uBlushSh: { value: v3(pt.blushSh, [.55,.25,.22]) }, uStubK: { value: pt.k ?? .22 },
+    },
+  });
+}
+function outlineMat(push) {
+  return new THREE.ShaderMaterial({
+    vertexShader: VERT, side: THREE.BackSide,
+    fragmentShader: `uniform vec3 uInk; void main(){ gl_FragColor = vec4(uInk,1.); \n#include <colorspace_fragment>\n }`,
+    uniforms: { uInk: { value: INK }, uPush: { value: push } },
+  });
+}
+
+// ---------- "professional look" test (Frank, 2026-12-15: stakeholders want the characters to look more professional) ----------
+// ?look=clean keeps the current shading but drops the ink outlines, face lines and cloth patterns.
+// ?look=soft replaces the flat comic shading with soft, physically lit 3D materials (skin, cloth, hair) and soft shadows.
+const LOOK = 'meshy';
+const LOOK_KEYS = new Set(['dale4', 'dale5']);   // test on Dale only for now (Frank); everyone else keeps the current look
+const lookOf = key => LOOK_KEYS.has(key) ? LOOK : '';
+if (LOOK === 'soft' || LOOK === 'meshy') {
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // a small photo-studio environment for soft reflections: big soft box front-left, fill right, light floor
+  const env = new THREE.Scene(); env.background = new THREE.Color(0x8c8f96);
+  const box = (w, h, x, y, z, c) => { const b = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); b.position.set(x, y, z); b.lookAt(0, 1.4, 0); env.add(b); };
+  box(3, 3, -3, 3, 4, new THREE.Color(5, 4.8, 4.5)); box(2.5, 3, 4, 2, 3, new THREE.Color(1.6, 1.65, 1.8)); box(4, 2, 0, 3.5, -4, new THREE.Color(2.2, 2.3, 2.6)); box(8, 8, 0, -3, 0, new THREE.Color(.5, .47, .45));
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, 0.04).texture; scene.environmentIntensity = 0.42;
+  scene.traverse(o => { if (o.isDirectionalLight && o.color.r > o.color.b + .02) { o.intensity = 2.7; o.position.set(-1.3, 2.3, 2.0); o.castShadow = true; o.shadow.mapSize.set(2048, 2048); o.shadow.bias = -0.0004; o.shadow.normalBias = 0.004; o.shadow.radius = 6; const c = o.shadow.camera; c.left = -.35; c.right = .35; c.top = .4; c.bottom = -.4; c.near = .5; c.far = 6; o.target.position.set(0, 1.4, 0); scene.add(o.target); } if (o.isHemisphereLight) o.intensity = 0.55; });
+}
+function proMat(name, key, m) {
+  const P = PAL[key] || {}, t = (P.mat && P.mat[name]) || TOON[name], f = FLAT[name];
+  const c = t ? srgb(...t[0]) : (f || srgb(128,128,128));
+  const col = new THREE.Color(c.x ?? c.r, c.y ?? c.g, c.z ?? c.b);
+  const cloth = /^(Coat|Shirt|Top|Tie|Rib|Scarf|Collar)/.test(name), hair = /^(Hair|Brow|Mustache|Beard)/.test(name), skin = /^Skin_Face/.test(name);
+  const mat = new THREE.MeshPhysicalMaterial({ color: col, roughness: .8, metalness: 0 });
+  if (cloth) { mat.roughness = .88; mat.sheen = .6; mat.sheenRoughness = .5; mat.sheenColor = col.clone().lerp(new THREE.Color(1, 1, 1), .35); if (/^Tie/.test(name)) { mat.roughness = .5; mat.sheen = .9; } }
+  if (/^Brow/.test(name)) { mat.color.multiplyScalar(.78); mat.roughness = .9; mat.sheen = .2; }
+  if (/^Hair/.test(name)) { mat.color.multiplyScalar(.92); mat.sheen = .3; }   // a touch darker so light hair keeps its shape against the light backdrop
+  if (hair) { mat.roughness = .55; mat.sheen = .5; mat.sheenColor = col.clone().lerp(new THREE.Color(1, 1, 1), .3); mat.sheenRoughness = .35; }
+  if (skin) {
+    mat.roughness = .55; mat.sheen = .15; mat.sheenRoughness = .4; mat.sheenColor = new THREE.Color(.8, .56, .52); mat.specularIntensity = .35;
+    const pc = m.geometry.attributes.color;   // the skin paint (r stubble, b cheeks and lips) becomes a soft colour on the skin itself
+    if (pc) {
+      const pos = m.geometry.attributes.position, wm = m.matrixWorld, v = new THREE.Vector3(), out = new Float32Array(pc.count * 3);
+      const pt = P.paint || {}, lip = new THREE.Color(...(pt.lipTint || [.62, .36, .34])), blush = new THREE.Color(.85, .45, .40), stub = new THREE.Color(...(pt.stub || [.42, .36, .34]));
+      for (let i = 0; i < pc.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(wm);
+        const r = pc.getX(i), b = pc.getZ(i), isLip = v.y < 1.58 + (P.yoff || 0);
+        const k = new THREE.Color(1, 1, 1).lerp(stub.clone().multiplyScalar(1 / Math.max(col.r, .01)).lerp(new THREE.Color(1, 1, 1), .6), Math.min(r * (pt.k ?? .22), 1) * .5);
+        const tint = isLip ? new THREE.Color(1, 1, 1).lerp(lip.clone().multiply(new THREE.Color(1 / col.r, 1 / col.g, 1 / col.b)).lerp(new THREE.Color(1, 1, 1), .35), Math.min(b * 1.1, 1) * .55)
+                           : new THREE.Color(1, 1, 1).lerp(blush.clone().multiply(new THREE.Color(1 / col.r, 1 / col.g, 1 / col.b)).lerp(new THREE.Color(1, 1, 1), .5), b * .35);
+        out[i * 3] = k.r * tint.r; out[i * 3 + 1] = k.g * tint.g; out[i * 3 + 2] = k.b * tint.b;
+      }
+      m.geometry.setAttribute('color', new THREE.BufferAttribute(out, 3)); mat.vertexColors = true;
+    }
+  }
+  if (name === 'EyeWhite') { mat.roughness = .12; mat.clearcoat = 1; mat.clearcoatRoughness = .05; mat.color.multiplyScalar(.92); }
+  if (name === 'Glasses_M') { mat.roughness = .3; mat.clearcoat = .8; }
+  if (name === 'MouthInside') { mat.roughness = .9; }
+  if (/^(Button|Silver|Barrette|Pearl)/.test(name)) { mat.roughness = .3; mat.metalness = name === 'Pearl_M' ? 0 : .6; }
+  return mat;
+}
+// ---------- load the characters (one model per attendee) ----------
+const rig = new THREE.Group(); scene.add(rig);
+const morphMeshes = [];
+const PARTS = {};
+// ---------- ?alive=1: painted Meshy eyes that look around and shine ----------
+// The eyes are painted into the face texture, so a glance shifts the texture lookup inside each eye opening (fading to nothing at the lids),
+// and a gloss + catchlight is drawn on the eye surface. Numbers come from each model's rig settings (tools/<name>_rig.last-args, Blender axes).
+const EYES = {
+  grace_m2: { x: .030, lo: 1.6368, hi: 1.6455, hw: .0145, gy: -.1305 },
+  henry_m:  { x: .0285, lo: 1.647, hi: 1.6585, hw: .0145, gy: -.136 },
+  ben_m:    { x: .031, lo: 1.6232, hi: 1.641, hw: .0165, gy: -.131 },
+  carol_m:  { x: .0299, lo: 1.6378, hi: 1.6522, hw: .0145, gy: -.131 },
+};
+const eyeU = { gaze: { value: new THREE.Vector2() }, catchI: { value: 1.5 } };
+const EYE_R = 0.011;   // metres the painted iris moves per radian of gaze
+function eyeRig(m, E) {
+  // The painted eyes are copied into a small flat texture (one square per eye, laid out by position, not by the model's UV islands);
+  // inside each eye opening the face then shows that texture, shifted for a glance and blended out toward the lids.
+  const g = m.geometry, pos = g.attributes.position, uv = g.attributes.uv, n = pos.count, v = new THREE.Vector3();
+  const cz = (E.lo + E.hi) / 2, hh = (E.hi - E.lo) / 2 * 1.15, hx = E.hw * 0.78, R = 1.35, S = 128;
+  const eye = new Float32Array(n * 4), P = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(m.matrix);           // glTF local (y up); Blender (x, y, z) = (x, -z, y)
+    P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = -v.z;
+    if (P[i * 3 + 2] < E.gy - .002 || P[i * 3 + 2] > E.gy + .02) continue;
+    for (const s of [-1, 1]) {
+      const ex = (v.x - s * E.x) / hx, ez = (v.y - cz) / hh, r = Math.hypot(ex, ez);
+      if (r < R) { const w = 1 - Math.min(1, Math.max(0, (r - .45) / .45)); eye[i * 4] = ex; eye[i * 4 + 1] = ez; eye[i * 4 + 2] = w * w * (3 - 2 * w); eye[i * 4 + 3] = s; }
+    }
+  }
+  // copy the painted eyes: rasterise each eye triangle into the flat texture, reading the face texture at the interpolated uv
+  const img = m.material.map.image, W = img.width, H = img.height;
+  const src = document.createElement('canvas'); src.width = W; src.height = H; const sc = src.getContext('2d'); sc.drawImage(img, 0, 0);
+  const sd = sc.getImageData(0, 0, W, H).data, flipY = m.material.map.flipY;
+  const out = new Uint8ClampedArray(S * 2 * S * 4), got = new Uint8Array(S * 2 * S);
+  const idx = g.index ? g.index.array : null, tc = idx ? idx.length / 3 : n / 3;
+  const toPx = (ex, ez, s) => [(s > 0 ? S : 0) + (ex / R * .5 + .5) * S, (1 - (ez / R * .5 + .5)) * S];
+  for (let t = 0; t < tc; t++) {
+    const a = idx ? idx[t * 3] : t * 3, b = idx ? idx[t * 3 + 1] : t * 3 + 1, c = idx ? idx[t * 3 + 2] : t * 3 + 2;
+    const s = eye[a * 4 + 3]; if (!s || eye[b * 4 + 3] !== s || eye[c * 4 + 3] !== s) continue;
+    const pa = toPx(eye[a * 4], eye[a * 4 + 1], s), pb = toPx(eye[b * 4], eye[b * 4 + 1], s), pc = toPx(eye[c * 4], eye[c * 4 + 1], s);
+    const den = (pb[1] - pc[1]) * (pa[0] - pc[0]) + (pc[0] - pb[0]) * (pa[1] - pc[1]); if (Math.abs(den) < 1e-9) continue;
+    const x0 = Math.max(0, Math.floor(Math.min(pa[0], pb[0], pc[0]))), x1 = Math.min(S * 2 - 1, Math.ceil(Math.max(pa[0], pb[0], pc[0])));
+    const y0 = Math.max(0, Math.floor(Math.min(pa[1], pb[1], pc[1]))), y1 = Math.min(S - 1, Math.ceil(Math.max(pa[1], pb[1], pc[1])));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const px = x + .5, py = y + .5;
+      const l1 = ((pb[1] - pc[1]) * (px - pc[0]) + (pc[0] - pb[0]) * (py - pc[1])) / den, l2 = ((pc[1] - pa[1]) * (px - pc[0]) + (pa[0] - pc[0]) * (py - pc[1])) / den, l3 = 1 - l1 - l2;
+      if (l1 < -.01 || l2 < -.01 || l3 < -.01) continue;
+      const U = l1 * uv.getX(a) + l2 * uv.getX(b) + l3 * uv.getX(c), V = l1 * uv.getY(a) + l2 * uv.getY(b) + l3 * uv.getY(c);
+      const sx = Math.min(W - 1, Math.max(0, Math.floor(U * W))), sy = Math.min(H - 1, Math.max(0, Math.floor((flipY ? 1 - V : V) * H)));
+      const o = (y * S * 2 + x) * 4, q = (sy * W + sx) * 4;
+      out[o] = sd[q]; out[o + 1] = sd[q + 1]; out[o + 2] = sd[q + 2]; out[o + 3] = 255; got[y * S * 2 + x] = 1;
+    }
+  }
+  for (let pass = 0; pass < 8; pass++) for (let y = 0; y < S; y++) for (let x = 0; x < S * 2; x++) {   // fill small gaps from neighbours
+    const k = y * S * 2 + x; if (got[k]) continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= S * 2 || yy >= S) continue; const kk = yy * S * 2 + xx;
+      if (got[kk] === 1) { out.set(out.subarray(kk * 4, kk * 4 + 4), k * 4); got[k] = 2; break; } }
+    if (pass < 7) for (let q = 0; q < got.length; q++) if (got[q] === 2) got[q] = 1;
+  }
+  const eyeTex = new THREE.DataTexture(out, S * 2, S); eyeTex.colorSpace = THREE.SRGBColorSpace; eyeTex.flipY = false; eyeTex.magFilter = eyeTex.minFilter = THREE.LinearFilter; eyeTex.needsUpdate = true;
+  g.setAttribute('aEye', new THREE.BufferAttribute(eye, 4));
+  m.material.onBeforeCompile = sh => {
+    sh.uniforms.uGaze = eyeU.gaze; sh.uniforms.uCatchI = eyeU.catchI; sh.uniforms.uEyeTex = { value: eyeTex };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aEye; varying vec4 vEye;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vEye = aEye;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uGaze; uniform float uCatchI; uniform sampler2D uEyeTex; varying vec4 vEye;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  if (vEye.z > 0.001) {
+    vec2 q = vEye.xy - uGaze * vec2(${(1 / hx).toFixed(2)}, ${(1 / hh).toFixed(2)});
+    vec2 t = vec2((vEye.w > 0.0 ? 0.5 : 0.0) + clamp(q.x / ${R.toFixed(2)} * 0.5 + 0.5, 0.0, 1.0) * 0.5, 1.0 - clamp(q.y / ${R.toFixed(2)} * 0.5 + 0.5, 0.0, 1.0));
+    diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uEyeTex, t).rgb, vEye.z);
+  }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.18, smoothstep(0.0, 0.5, vEye.z));')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  { vec2 c = vec2(-0.16, 0.28) + uGaze * vec2(${(1 / hx).toFixed(2)}, ${(1 / hh).toFixed(2)});
+    float d = length((vEye.xy - c) * vec2(1.0, ${(hh / hx).toFixed(3)}));
+    totalEmissiveRadiance += vec3(1.0) * uCatchI * step(0.001, vEye.z) * smoothstep(0.13, 0.05, d); }`);
+    m.userData.eyeShader = sh;
+  };
+  m.material.customProgramCacheKey = () => 'eyes-' + m.uuid;
+  m.material.needsUpdate = true;
+}   // per model: irises (for eye glances) and brows (for brow lifts)
+const neckPivot = new THREE.Vector3(0, 1.50, -0.03);
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);   // new-cast models are meshopt-compressed
+function prepModel(gltf, key) {
+  const holders = [], parts = { irises: [], brows: [] }, eyeC = {};
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse(o => { if (o.isMesh) holders.push(o); });
+  for (const m of holders) {
+    const mname = m.material?.name || '';
+    if (mname.startsWith('W_')) {   // new cast (Blender Studio Snow based): keep its own smooth textured material
+      if (m.morphTargetDictionary) { morphMeshes.push(m); m.morphTargetInfluences.fill(0); if (JAW_MAX[key]) m.userData.jawMax = JAW_MAX[key]; }
+      if (mname.startsWith('W_eye')) {   // real eyeball: a wet, glossy surface; the iris is moved by shifting its picture, so the shine stays put
+        const map = m.material.map; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.anisotropy = 8; map.needsUpdate = true;
+        m.material = new THREE.MeshPhysicalMaterial({ name: mname, map, vertexColors: !!m.geometry.attributes.color, roughness: .16, metalness: 0, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.6 });
+        eyeMaps.push({ map, ox: map.offset.x, oy: map.offset.y, rx: map.repeat.x, ry: map.repeat.y }); continue;
+      }
+      if (mname === 'W_meshy') {   // AI-generated bust (frozen test): keep its own textures; soft fade over the cut-off bottom edge
+        m.material.metalness = 0; m.material.metalnessMap = null; m.material.roughness = 1; m.material.envMapIntensity = .8; m.castShadow = m.receiveShadow = true;
+        if (ALIVE && EYES[key] && m.name.includes('Face')) eyeRig(m, EYES[key]);
+        if (EYEB) {   // test: a soft sheen on the skin of the face (not hair, brows, glasses or clothes), so light catches the forehead, nose, cheeks and lips
+          m.material = m.material.clone(); m.material.name = mname;
+          m.material.onBeforeCompile = sh => {
+            sh.uniforms.uSheen = skinU.sheen; sh.uniforms.uLip = skinU.lip; sh.uniforms.uBandM = { value: key === 'randall_h' ? 1 : 0 }; sh.uniforms.uBandC = { value: new THREE.Vector3(...BAND_C) }; sh.uniforms.uLipDk = { value: key === 'randall_h' ? LIP_DARK : 0 };   /* Randall: the inner lip band gets his plain lip colour, matte, fading to dark (the scan is streaked grey-blue there) */ sh.uniforms.uLipAt = { value: new THREE.Vector3(...(LIP_AT[key] || [1, 0, 1e-4])) };
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\n  vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSheen; uniform float uLip; uniform float uBandM; uniform vec3 uBandC;\n#define BAND_E0 ' + BAND_E[0].toFixed(3) + '\n#define BAND_E1 ' + BAND_E[1].toFixed(3) + '\n uniform float uLipDk; uniform vec3 uLipAt; varying vec3 vWp; float skinW; float lipW; float bandM;')
+              .replace('#include <map_fragment>', '#include <map_fragment>\n  skinW = smoothstep(0.10, 0.22, diffuseColor.r - diffuseColor.b) * smoothstep(0.30, 0.45, diffuseColor.r) * smoothstep(1.50, 1.56, vWp.y);\n  { float lx = abs(vWp.x) / uLipAt.x, ly = (vWp.y - uLipAt.y) / uLipAt.z; lipW = (1.0 - smoothstep(0.85, 1.1, lx)) * (1.0 - smoothstep(0.55, 1.0, abs(ly) / (1.0 - 0.55 * lx * lx))) * step(0.05, vWp.z); }\n  #ifdef USE_COLOR\n  { float grey = smoothstep(0.88, 0.97, (1.0 - vColor.r) / max(1.0 - vColor.g, 1e-4)) * uBandM * step(0.001, lipW); float bandK = max(smoothstep(0.97, 1.0, vColor.g), grey); skinW *= bandK; lipW *= bandK; bandM = uBandM * smoothstep(BAND_E0, BAND_E1, vColor.g) * (1.0 - grey); diffuseColor.rgb = mix(diffuseColor.rgb, uBandC, bandM); }\n  #endif\n  diffuseColor.rgb *= 1.0 - uLipDk * lipW;\n  #ifdef USE_COLOR\n  diffuseColor.rgb *= 1.0 - uLipDk * bandM;   // not the inner edge of the lips (it would turn grey when the mouth opens)\n  #endif')
+              .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, roughnessFactor * (1.0 - uSheen), skinW);\n  roughnessFactor = mix(roughnessFactor, roughnessFactor * (1.0 - uLip), lipW);\n  #ifdef USE_COLOR\n  roughnessFactor = mix(roughnessFactor, 1.0, bandM);\n  #endif');
+          };
+          m.material.customProgramCacheKey = () => 'skin-sheen';
+        }
+        const VEIL_Y = { dale6: 1.385, grace_m2: 1.142, grace_m3: 1.142, grace_h: .855, randall_h: .66, carol_m: 1.072 }[key], VEIL_RAMP = key === 'dale6' ? .55 : .3;   // grace: a short fade just above the cut (Frank)   // height of the soft fade that hides where the model is cut off
+        if (VEIL_Y === undefined) continue;
+        const cv = document.createElement('canvas'); cv.width = 4; cv.height = 128; const g = cv.getContext('2d'); const lg = g.createLinearGradient(0, 0, 0, 128);
+        lg.addColorStop(0, 'rgba(239,241,244,0)'); lg.addColorStop(VEIL_RAMP, 'rgba(239,241,244,1)'); lg.addColorStop(.78, 'rgba(239,241,244,1)'); lg.addColorStop(1, 'rgba(239,241,244,0)'); g.fillStyle = lg; g.fillRect(0, 0, 4, 128);
+        const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+        const veil = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false }));
+        veil.position.set(0, VEIL_Y, .25); veil.renderOrder = 9; gltf.scene.add(veil);
+        continue;
+      }
+      if (mname === 'W_mouth' && MOUTH_C[key]) m.material.color.setRGB(...MOUTH_C[key]);   // inside of the mouth: per-model colour (linear)
+      m.material.roughness = Math.max(.5, m.material.roughness ?? .6); m.material.metalness = 0;
+      continue;
+    }
+    if (mname === 'Lens_M' || mname === 'LensGlint_M') {   // glass in the glasses: a faint tint and a soft glint, drawn over the eyes
+      const g = mname === 'LensGlint_M';
+      m.material = new THREE.MeshBasicMaterial({ color: g ? 0xffffff : 0xcfe0f2, transparent: true, opacity: g ? .30 : .16, depthWrite: false, side: THREE.DoubleSide });
+      m.renderOrder = g ? 5 : 4; continue;
+    }
+    if (mname === 'Shade_M' || mname === 'Shade2_M') {   // soft cast shadow under an accessory (e.g. a scarf on a top)
+      m.material = new THREE.MeshBasicMaterial({ color: 0x0a1418, transparent: true, opacity: mname === 'Shade_M' ? .30 : .14, depthWrite: false, side: THREE.DoubleSide });
+      m.renderOrder = 3; continue;
+    }
+    const node = m.parent && !m.parent.isScene && m.parent.userData?.outline !== undefined ? m.parent : m;
+    const push = node.userData?.outline || 0;
+    const mode = mname.startsWith('Skin_Face') ? 1 : mname === 'EyeWhite' ? 2 : mname === 'Iris_v14' ? 3 : 0;
+    const hasCol = !!m.geometry.attributes.color && (mode === 1 || mname === 'Beard_M');
+    const look = lookOf(key);
+    if (look && mname === 'Ink_Line') { m.visible = false; continue; }   // professional-look test: no drawn lines
+    m.material = look === 'soft' && mode !== 3 && mode !== 2 && mname !== 'X_MouthShape' ? proMat(mname, key, m) : toonMat(mname, mode, hasCol, key);
+    if (look === 'soft') { m.castShadow = !/^(EyeWhite|Iris|Lens)/.test(mname); m.receiveShadow = true; }
+    if (mode === 3) { m.geometry.computeBoundingSphere(); m.material.uniforms.uIrisC.value.copy(m.geometry.boundingSphere.center); }
+    if (mname === 'Teeth') { m.visible = false; continue; }
+    if (/^(Lanyard|Badge|Clip_v2|Txt_)/.test(mname)) { m.visible = false; continue; }   // no conference badge: these clients are at their own office   // mouth inside stays one flat colour
+    if (m.morphTargetDictionary) morphMeshes.push(m);
+    // clean mouth shape draws over the lip gap; face ink then draws on top of it
+    if (m.name.startsWith('X_MouthShape') || m.parent?.name?.startsWith('X_MouthShape')) { m.renderOrder = 1; m.material.depthWrite = false; m.material.side = THREE.DoubleSide; }
+    if (m.name.startsWith('X_InkLines_Face') || m.parent?.name?.startsWith('X_InkLines_Face')) m.renderOrder = 2;
+    let o = null;
+    if (push > 0 && mname !== 'MouthInside' && !look) {
+      o = new THREE.Mesh(m.geometry, outlineMat(push));
+      if (m.morphTargetInfluences) o.morphTargetInfluences = m.morphTargetInfluences;
+      o.morphTargetDictionary = m.morphTargetDictionary;
+      m.parent.add(o); o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale);
+    }
+    // eyes and brows, for gentle glances and brow lifts
+    const side = /_L$/.test(node.name) ? 'L' : /_R$/.test(node.name) ? 'R' : '';
+    if (mode === 2 && side) { const b = new THREE.Box3().setFromObject(m); eyeC[side] = b.getCenter(new THREE.Vector3()); }
+    if (mode === 3 && side) parts.irises.push({ m, side, local: m.geometry.boundingSphere.center.clone(), M0: m.matrix.clone() });
+    if (mname.startsWith('Brow')) parts.brows.push(...[m, o].filter(Boolean).map(x => ({ x, y0: x.position.y, z0: x.position.z })));
+  }
+  for (const ir of parts.irises) { ir.c = eyeC[ir.side]; ir.m.matrixAutoUpdate = false; }
+  parts.irises = parts.irises.filter(ir => ir.c);
+  PARTS[key] = parts;
+  gltf.scene.position.sub(neckPivot);
+  rig.add(gltf.scene);
+  return gltf.scene;
+}
+// which model each persona uses
+// reused from the DCPA26 pilot until the audit cast has its own models
+PAL.paul3 = JSON.parse(JSON.stringify(PAL.paul2));   // Paul with a silver lapel pin
+for (const [k, f] of [['dale4', 'dale2'], ['dale3', 'dale2'], ['marcus4', 'marcus3'], ['linda4', 'linda3']]) PAL[k] = JSON.parse(JSON.stringify(PAL[f]));   // same people with glass in their glasses
+// Dale soft-look test, matched to Frank's reference picture (2026-12-15): navy suit, paler blue shirt, deeper burgundy tie, natural skin, warm grey hair and brows
+Object.assign(PAL.dale4.mat, { Skin_Face: [[236,192,172],[192,142,122],[130,90,76]], Coat_v1: [[46,54,78],[32,38,56],[20,24,36]], Shirt_v2: [[198,212,230],[150,164,184],[100,110,128]], Tie_v3: [[100,32,38],[70,22,27],[42,13,16]],
+  Hair: [[172,164,158],[120,114,110],[76,72,70]], HairHi: [[186,178,172],[136,130,126],[88,84,82]], HairLo: [[150,142,136],[106,100,96],[68,64,62]], HairDeep: [[128,120,114],[90,84,80],[58,54,52]], Brow: [[150,132,120],[104,92,84],[66,58,52]] });
+// dale5: dale4 reshaped toward the reference (shorter neck: head 1.6 cm lower; fuller cheeks; thinner brows). yoff moves the face-height thresholds with the head.
+PAL.dale5 = JSON.parse(JSON.stringify(PAL.dale4)); PAL.dale5.yoff = -0.016; PAL.dale5.lid = 0.0012;   // lid: a slightly thinner upper-lid shadow, so the eyes look more open
+// the wider cast: twelve more people, each built from an existing character's parts and colours with changes
+const tone3 = (c, m = .70, d = .42) => [c, c.map(v => Math.round(v * m)), c.map(v => Math.round(v * d))];
+const skin3 = c => [c, [c[0] * .80, c[1] * .72, c[2] * .70].map(Math.round), [c[0] * .52, c[1] * .44, c[2] * .43].map(Math.round)];
+const hair4 = (c, f) => { const n = f ? ['HairF', 'HairF_Hi', 'HairF_Lo', 'HairF_Deep'] : ['Hair', 'HairHi', 'HairLo', 'HairDeep'];
+  return { [n[0]]: tone3(c), [n[1]]: tone3(c.map(v => Math.min(255, Math.round(v * 1.3 + 16)))), [n[2]]: tone3(c.map(v => Math.round(v * .75))), [n[3]]: tone3(c.map(v => Math.round(v * .5))) }; };
+const CAST2 = {
+  omar:   { from: 'kyle',   skin: [198,146,108], hair: [34,30,30],    brow: [30,26,26],    iris: [[82,54,32],[36,22,12]],    mat: { Beard_M: tone3([44,38,36]), Shirt_v2: tone3([112,40,50]) } },
+  henry:  { from: 'paul',   skin: [128,86,62],   hair: [176,176,180], brow: [120,118,118], iris: [[76,50,30],[32,20,12]],    mat: { Mustache_M: tone3([168,166,168]), Coat_v1: tone3([98,76,58]), Shirt_v2: tone3([238,232,216]), Tie_v3: tone3([40,84,62]), Glasses_M: tone3([36,32,32]) }, paint: { stub: [.30,.29,.29], stubSh: [.24,.23,.23], dot: [.4,.4,.4], k: .35, blush: [.26,.09,.06], blushSh: [.17,.05,.035] } },
+  ben:    { from: 'kyle',   skin: [240,200,172], hair: [156,82,44],   brow: [132,74,44],   iris: [[92,132,88],[40,70,44]],   mat: { Mustache_M: tone3([140,72,40]), Shirt_v2: tone3([52,92,70]), Rib_M: tone3([42,76,57]) }, paint: { stub: [.40,.17,.08], stubSh: [.28,.11,.05], dot: [.26,.11,.05], k: 3.2 } },
+  daniel: { from: 'paul',   skin: [230,184,146], hair: [30,28,32],    brow: [34,30,32],    iris: [[70,46,30],[30,20,12]],    mat: { Coat_v1: tone3([44,56,92]), Shirt_v2: tone3([34,70,54]), Glasses_M: tone3([28,28,32]), Hair: tone3([52,52,58]), HairHi: tone3([150,150,158]), HairLo: tone3([38,38,44]), HairDeep: tone3([22,22,26]), Brow: tone3([40,38,42]) }, paint: { k: 0 }, fleck: .8 },
+  sam:    { from: 'marcus', skin: [230,178,146], brow: [112,84,62],   iris: [[96,124,140],[50,72,88]],  mat: { Shirt_v2: tone3([92,106,124]), Rib_M: tone3([76,88,104]) }, paint: { stub: [.42,.30,.22], stubSh: [.32,.22,.16], dot: [.30,.21,.15], k: .75, blush: [.80,.42,.36], blushSh: [.62,.30,.26] } },
+  luis:   { from: 'kyle',   skin: [208,152,114], hair: [62,42,32],    brow: [50,34,26],    iris: [[98,66,36],[44,28,14]],    mat: { Coat_v1: tone3([72,74,82]), Shirt_v2: tone3([44,44,50]), Rib_M: tone3([44,44,50]) }, paint: { stub: [.34,.23,.17], stubSh: [.26,.17,.12], dot: [.22,.14,.10], k: 2.2 } },
+  priya:  { from: 'rachel', f: 1, skin: [188,130,92],  hair: [32,26,26],    brow: [30,24,24],    iris: [[72,46,28],[30,18,10]],    mat: { Coat_v1: tone3([116,38,54]), Top_F: tone3([44,44,52]), PinPetal_M: tone3([236,226,206], .80, .58) }, lips: { lipTint: [.50,.10,.18], lipTintSh: [.33,.06,.12], lipTintK: .36 } },
+  emma:   { from: 'nina',   f: 1, skin: [240,200,172], hair: [214,176,108], brow: [150,116,70],  iris: [[96,136,164],[52,82,106]], mat: { Top_F: tone3([234,226,208], .78, .54) }, lips: { lipTint: [.70,.20,.22], lipTintSh: [.50,.13,.15], lipTintK: .30 } },
+  grace:  { from: 'nina',   f: 1, skin: [234,188,152], hair: [30,28,32],    brow: [34,30,32],    iris: [[66,44,28],[28,18,10]],    mat: { Top_F: tone3([38,112,116]), Glasses_M: tone3([30,28,32]) } },
+  carol:  { from: 'linda',  f: 1, skin: [228,180,150], hair: [178,178,184], brow: [128,124,124], iris: [[100,124,140],[52,72,88]], mat: { Coat_v1: tone3([86,88,98]), Top_F: tone3([112,54,94]), PinPetal_M: tone3([226,120,150]) }, lips: { lipTint: [.62,.20,.24], lipTintSh: [.44,.13,.16], lipTintK: .28 } },
+  tasha:  { from: 'jess',   f: 1, skin: [128,84,60],   hair: [34,28,28],    brow: [28,22,22],    iris: [[70,44,26],[28,18,10]],    mat: { Top_F: tone3([198,152,58]) }, lips: { lipTint: [.42,.10,.14], lipTintSh: [.28,.06,.09], lipTintK: .40 } },
+  sofia:  { from: 'rachel', f: 1, skin: [214,160,122], hair: [112,64,42],   brow: [78,46,32],    iris: [[104,96,52],[52,48,24]],   mat: { Top_F: tone3([214,108,88]) }, lips: { lipTint: [.74,.24,.16], lipTintSh: [.52,.15,.10], lipTintK: .32 } },
+};
+// Grace: gold rims, light lip tint, extra skin tones on the lit side, gentler face shadow
+CAST2.grace = Object.assign({}, CAST2.grace, { mat: Object.assign({}, CAST2.grace.mat, { Glasses_M: [[186,138,52],[132,90,30],[76,50,18]] }), lips: { lipTint: [.70,.22,.22], lipTintSh: [.50,.14,.15], lipTintK: .25 }, hi: [.92, 1, .52], soft: .4 });   // gold rims: bright, mid and deep gold so they catch the light
+// Grace, final (Frank, 2026-12-13): green knit sweater, navy scarf with white stars, soft hair sheen, pearl studs, thin tapered brows; film-style shading on clothes only
+CAST2.grace = Object.assign({}, CAST2.grace, { mat: Object.assign({}, CAST2.grace.mat, { Top_F: tone3([36,108,94]), Scarf_M: [[70,100,156],[50,74,122],[30,46,82], .55, .20] }), print: { Scarf_M: 2, Top_F: 3 }, shine: .28, film: 1, filmSkin: 0 });
+for (const [k, c] of Object.entries(CAST2)) {
+  const p = PAL[k] = JSON.parse(JSON.stringify(PAL[c.from]));
+  p.mat[c.f ? 'Skin_Face_F' : 'Skin_Face'] = skin3(c.skin); p.mat[c.f ? 'Brow_F' : 'Brow'] = tone3(c.brow); p.iris = c.iris;
+  if (c.hair) Object.assign(p.mat, hair4(c.hair, c.f));
+  Object.assign(p.mat, c.mat); p.paint = Object.assign({}, p.paint, c.paint, c.lips); if (c.fleck) p.fleck = c.fleck; if (c.print) p.print = c.print; if (c.shine) p.shine = c.shine; if (c.film) p.film = c.film; if (c.filmSkin !== undefined) p.filmSkin = c.filmSkin; if (c.hi) p.hi = c.hi; if (c.soft) { const sk = p.mat[c.f ? 'Skin_Face_F' : 'Skin_Face']; p.mat[c.f ? 'Skin_Face_F' : 'Skin_Face'] = [sk[0], sk[1].map((v, i) => Math.round(v + (sk[0][i] - v) * c.soft)), sk[2].map((v, i) => Math.round(v + (sk[1][i] - v) * c.soft))]; }   // soft: gentler face shadow (shadow tones pulled toward the lighter ones)
+}
+// two customers only, both on character model v1 (Frank, 2026-12-21): Randall sells-to first, then Grace
+const CHAR_OF = { vacuum: 'randall_h', headphones: 'grace_h' };
+const ALL_NEW = true, TEST_ROLE = 'headphones';
+const FIRST = CHAR_OF.vacuum;
+const MODELS = {}, LOADING = {};
+function loadChar(key, onProgress) {
+  if (!LOADING[key]) LOADING[key] = loader.loadAsync(`../chars/${key}.glb`, onProgress).then(g => { const sc = prepModel(g, key); sc.visible = false; MODELS[key] = sc; return sc; });
+  return LOADING[key];
+}
+let shown = null;
+// Randall and Grace each keep their own locked settings (lids, brows, sheen, lips, framing), as on their test links
+function applyModelLook(key) {
+  RANDALL = key === 'randall_h';
+  LID_REST = RANDALL ? 0.3 : 0.04; LID_WIDE = RANDALL ? 0.25 : 1; LID_BROW = RANDALL ? 0.3 : 1; BROW_REST = RANDALL ? 0.1 : 0.5;
+  skinU.sheen.value = RANDALL ? 0.25 : 0.4; skinU.lip.value = RANDALL ? 0.15 : 0.6;
+  if (RANDALL) { target.set(0, 1.25, 0.04); camera.position.set(0, 1.37, 1.64); } else { target.set(0, 1.33, 0.04); camera.position.set(0, 1.44, 1.46); }
+  camera.lookAt(target);
+}
+function showModel(key) { applyModelLook(key); shown = key; for (const k in MODELS) MODELS[k].visible = k === key; scene.background = POLISH_ON && POLISH_KEYS.has(key) ? BG_STUDIO : BG_FLAT; }
+await loadChar(FIRST, e => { const el = $('load'); if (el && e.total) el.textContent = `Loading… ${Math.round(e.loaded / e.total * 100)}%`; });
+showModel(FIRST);
+// the other customers load quietly in the background, one at a time
+(async () => { for (const k of Object.values(CHAR_OF).filter(k => k !== FIRST)) { try { await loadChar(k); if (shown === k) showModel(k); } catch (e) { console.warn('model', k, e); } } })();
+$('load').remove();
+rig.position.copy(neckPivot);
+resize();
+
+// WebRTC by default (?rtc=0 = websocket); declared early because the draw loop reads it
+const RTC = new URLSearchParams(location.search).get('rtc') !== '0';
+// ---------- face controls ----------
+const face = { jawOpen: 0, mouthWide: 0, mouthRound: 0, mouthPress: 0, mouthFV: 0, blink: 0, breath: 0, headNod: 0, headTurn: 0, headTilt: 0, smile: 0, browUp: 0 };   // breath: chest shape key on models that have one
+const BASE_MORPH = { relax: 0.55 };   // resting expression on models that have these keys (new cast: half-relaxed lids)
+const JAW_GAIN = +(new URLSearchParams(location.search).get('jaw') || 1.5);   // ?jaw= tries other values
+function applyFace() {
+  for (const m of morphMeshes) {
+    const d = m.morphTargetDictionary, inf = m.morphTargetInfluences;
+    for (const k in BASE_MORPH) if (d[k] !== undefined) inf[d[k]] = BASE_MORPH[k] * (1 - face.blink);
+    const g = d.headNod !== undefined ? JAW_GAIN : 1;   // AI-generated models: mouths open a bit wider (Frank)
+    for (const k in face) if (d[k] !== undefined) inf[d[k]] = k === 'jawOpen' ? Math.min(face[k] * g, m.userData.jawMax ?? 9) : face[k];
+  }
+}
+let nextBlink = performance.now() + 1500, blinkStart = -1;
+
+// ---------- lip sync: text-timed mouth shapes (visemes) + voice loudness ----------
+// Mouth poses built from the shape keys. Values are the pose at full strength.
+const V = {
+  rest: {},
+  AA:  { jawOpen: 1.0 },                         // ah, a
+  AH:  { jawOpen: 0.72 },                        // short u, schwa, most consonants
+  EE:  { jawOpen: 0.52, mouthWide: 1.0 },        // ee, i, y, e
+  OO:  { jawOpen: 0.68, mouthRound: 1.0 },       // o, oo, ou
+  WW:  { jawOpen: 0.10, mouthRound: 1.0 },       // w, q
+  SH:  { jawOpen: 0.20, mouthRound: 0.55 },      // sh, ch, j
+  MBP: { mouthPress: 1.0 },                      // lips closed and pressed
+  FV:  { jawOpen: 0.10, mouthFV: 1.0 },          // lower lip tucked
+  TT:  { jawOpen: 0.36, mouthWide: 0.30 },       // th
+  // soft consonants: small in-between shapes so the mouth isn't stuck on the vowel
+  DN:  { jawOpen: 0.30, mouthWide: 0.38 },       // t d n l
+  SS:  { jawOpen: 0.16, mouthWide: 0.55 },       // s z c(soft) x
+  RR:  { jawOpen: 0.28, mouthRound: 0.50 },      // r
+  KK:  { jawOpen: 0.44, mouthWide: 0.15 },       // k g c(hard) q
+};
+const KEYS = ['jawOpen', 'mouthWide', 'mouthRound', 'mouthPress', 'mouthFV'];
+const CLOSERS = new Set(['MBP', 'FV']);
+// Spell-outs so acronyms move the mouth the way they are spoken
+const SPOKEN = [[/\bCPA\.com\b/gi, 'see pee ay dot com'], [/\bCPA\b/g, 'see pee ay'], [/\bDCPA26\b/gi, 'dee see pee ay twenty six'], [/\bCAS\b/g, 'kass'], [/\bCFO\b/g, 'see eff oh'], [/\bEBITDA\b/g, 'ee bit dah']];
+
+// letters -> visemes (simple English spelling rules; good enough for a stylized face)
+function textToVisemes(word) {
+  // Animators key the vowels plus the few consonants you can see on the lips.
+  // Tongue/throat consonants (t d n s z k g h l r c x) and silent letters get no shape
+  // of their own: the mouth simply carries through them to the next key.
+  const w = word.toLowerCase(); const out = [];
+  const vowel = ch => 'aeiouy'.includes(ch);
+  for (let i = 0; i < w.length; i++) {
+    const c = w[i], n = w[i + 1] || '', two = c + n;
+    if (!/[a-z]/.test(c)) continue;
+    if (two === 'th') { out.push([i, 2, 'TT']); i++; continue; }
+    if (two === 'sh' || two === 'ch') { out.push([i, 2, 'SH']); i++; continue; }
+    if (two === 'ph') { out.push([i, 2, 'FV']); i++; continue; }
+    if (two === 'gh') { i++; continue; }
+    if (two === 'oo' || two === 'ou' || two === 'ow' || two === 'oa') { out.push([i, 2, 'OO']); i++; continue; }
+    if (two === 'ee' || two === 'ea' || two === 'ie' || two === 'ey') { out.push([i, 2, 'EE']); i++; continue; }
+    if (two === 'ai' || two === 'ay') { out.push([i, 2, 'AH']); i++; continue; }
+    if ('mbp'.includes(c)) { if (c === n) i++; out.push([i, 1, 'MBP']); continue; }
+    if ('fv'.includes(c)) { if (c === n) i++; out.push([i, 1, 'FV']); continue; }
+    if ('wq'.includes(c)) { out.push([i, 1, 'WW']); continue; }
+    if (c === 'j') { out.push([i, 1, 'SH']); continue; }
+    if (c === 'e' && i === w.length - 1 && w.length > 2) continue;          // silent final e
+    if (c === 'o') { out.push([i, 1, 'OO']); continue; }
+    if (c === 'a') { out.push([i, 1, 'AA']); continue; }
+    if (c === 'i' || (c === 'y' && i > 0)) { out.push([i, 1, 'EE']); continue; }
+    if (c === 'e') { out.push([i, 1, 'EE']); continue; }
+    if (c === 'u') { out.push([i, 1, 'AH']); continue; }
+    if ('tdnl'.includes(c)) { if (c === n) i++; out.push([i, 1, 'DN']); continue; }
+    if ('szx'.includes(c) || (c === 'c' && 'eiy'.includes(n))) { if (c === n) i++; out.push([i, 1, 'SS']); continue; }
+    if (c === 'r') { if (c === n) i++; out.push([i, 1, 'RR']); continue; }
+    if ('kgc'.includes(c)) { if (c === n || (c === 'c' && n === 'k')) i++; out.push([i, 1, 'KK']); continue; }
+    // h and other letters: no key, the mouth carries through
+  }
+  if (!out.length) out.push([0, w.length, 'TT']);
+  return out;
+}
+
+// Timeline of {t0, t1, v} in "lip clock" milliseconds
+const LEAD_MS = 60;          // mouth moves slightly before the sound
+let timeline = [];
+let lastAlignAt = -1e9;
+function addAlignment(chars, starts, durs, clockNow) {
+  if (HANDS) for (let q = 0; q < chars.length; q++) if ('?!.'.includes(chars[q])) punctQ.push({ t: clockNow + starts[q], c: chars[q] });   // micro-expressions keyed to punctuation (hands test)
+  // group characters into words so spelling rules see whole words
+  // spell-outs (CPA.com -> "see pee ay dot com") are spread over that word's own time only
+  const cs = [], st = [], du = [];
+  let q = 0;
+  while (q < chars.length) {
+    if (/\s/.test(chars[q])) { cs.push(chars[q]); st.push(starts[q]); du.push(durs[q]); q++; continue; }
+    let r = q; while (r < chars.length && !/\s/.test(chars[r])) r++;
+    const tok = chars.slice(q, r).join('');
+    const spoken = SPOKEN.reduce((x, [re, rep]) => x.replace(re, rep), tok);
+    if (spoken === tok) { for (let m = q; m < r; m++) { cs.push(chars[m]); st.push(starts[m]); du.push(durs[m]); } }
+    else {
+      const t0 = starts[q], t1 = starts[r - 1] + durs[r - 1], stp = (t1 - t0) / spoken.length;
+      for (let m = 0; m < spoken.length; m++) { cs.push(spoken[m]); st.push(t0 + m * stp); du.push(stp); }
+    }
+    q = r;
+  }
+  let i = 0;
+  while (i < cs.length) {
+    if (!/[A-Za-z']/.test(cs[i])) {
+      const isStop = /[.?!,;:]/.test(cs[i]);
+      if (!isStop && du[i] < 120) { i++; continue; }      // words run together: no closing between them
+      timeline.push({ t0: clockNow + st[i] - LEAD_MS - (isStop ? 40 : 0), t1: clockNow + st[i] + du[i] + (isStop ? 120 : 0) - LEAD_MS, v: 'rest' });
+      i++; continue;
+    }
+    let j = i; while (j < cs.length && /[A-Za-z']/.test(cs[j])) j++;
+    const word = cs.slice(i, j).join('').replace(/'/g, '');
+    const vis = textToVisemes(word);
+    const wEnd = st[j - 1] + du[j - 1];
+    vis.forEach(([off, len, v], q) => {
+      const a = i + off;
+      const nextA = q + 1 < vis.length ? i + vis[q + 1][0] : -1;
+      const end = nextA >= 0 ? st[nextA] : wEnd;             // hold until the next key
+      timeline.push({ t0: clockNow + st[a] - LEAD_MS, t1: clockNow + end - LEAD_MS, v });
+    });
+    i = j;
+  }
+  // animator rules: merge repeats, give closures a minimum hold, drop flickers
+  timeline.sort((a, b) => a.t0 - b.t0);
+  const merged = [];
+  for (const e of timeline) {
+    const p = merged[merged.length - 1];
+    if (p && p.v === e.v && e.t0 - p.t1 < 30) { p.t1 = Math.max(p.t1, e.t1); continue; }
+    merged.push({ ...e });
+  }
+  for (let n = 0; n + 1 < merged.length; n++)
+    if (merged[n + 1].t0 - merged[n].t1 < 120) merged[n].t1 = merged[n + 1].t0;
+  for (let n = 0; n < merged.length; n++) {
+    const e = merged[n];
+    if (CLOSERS.has(e.v) && e.t1 - e.t0 < 75) e.t1 = e.t0 + 75;
+  }
+  // fewer, longer holds: a shape shorter than MIN_HOLD folds into the one before it
+  const MIN_HOLD = 90;
+  const kept = [];
+  for (const e of merged) {
+    const p = kept[kept.length - 1];
+    const SOFT = e.v === 'DN' || e.v === 'SS' || e.v === 'RR' || e.v === 'KK';
+    const short = e.t1 - e.t0 < (SOFT ? 60 : MIN_HOLD) && e.v !== 'rest' && !CLOSERS.has(e.v);
+    if (short && p && p.v !== 'rest') { p.t1 = e.t1; continue; }
+    if (p && p.v === e.v) { p.t1 = Math.max(p.t1, e.t1); continue; }
+    kept.push(e);
+  }
+  timeline = kept;
+  lastAlignAt = clockNow;
+}
+function visemeAt(t) {
+  // drop old events
+  while (timeline.length && timeline[0].t1 < t - 400) timeline.shift();
+  let cur = null;
+  for (const e of timeline) { if (e.t0 <= t && t < e.t1) cur = e; if (e.t0 > t) break; }
+  return cur;
+}
+
+// ---------- audio sources ----------
+let conv = null, testSrc = null, testAnalyser = null, testCtx = null;
+let lineEnv = null, lineStart = 0;          // test line: loudness envelope + start time
+let briefMuted = false, skipUserSpoke = false;   // Skip briefing: the rest of that briefing plays silently, so nothing on screen should move with it
+function readLevel(tClock) {
+  if (lineEnv) {
+    const i = Math.floor((tClock - lineStart) / 10);
+    return i >= 0 && i < lineEnv.length ? lineEnv[i] : 0;
+  }
+  if (conv) { if (briefMuted) return 0; try { return Math.min(1, conv.getOutputVolume() * 1.6); } catch (e) { return 0; } }
+  if (testAnalyser) {
+    const d = new Uint8Array(testAnalyser.fftSize); testAnalyser.getByteTimeDomainData(d);
+    let s = 0; for (let i = 0; i < d.length; i++) { const x = (d[i] - 128) / 128; s += x * x; }
+    return Math.min(1, Math.sqrt(s / d.length) * 5);
+  }
+  return 0;
+}
+function readCentroid() {
+  let data = null;
+  if (conv && !briefMuted) { try { data = conv.getOutputByteFrequencyData(); } catch (e) {} }
+  else if (testAnalyser) { data = new Uint8Array(testAnalyser.frequencyBinCount); testAnalyser.getByteFrequencyData(data); }
+  if (!data || !data.length) return 0.2;
+  let tot = 0, ws = 0; const n = Math.floor(data.length * 0.5);
+  for (let i = 2; i < n; i++) { tot += data[i]; ws += data[i] * i; }
+  return tot > 0 ? ws / tot / n : 0.2;
+}
+
+// ---------- WebRTC lip sync: the line's text, paced by the voice ----------
+// WebRTC sends no word timings, so the customer's words are laid out at a typical speaking rate on a "text clock"
+// that only runs while the voice is sounding. Pauses in the audio re-align the text to the next comma or full stop.
+const RTC_CPS = 15;                                   // spoken characters per second (letters and spaces)
+const rtcLip = { tl: null, pauses: [], tt: 0, active: 0, quiet: 0, voice: false, hold: 0 };
+function rtcText(message) {
+  const parts = [...message.matchAll(/<([A-Za-z]+)>([\s\S]*?)<\/\1>/g)].map(m => m[2]);
+  const text = parts.join(' ').replace(/\[[^\]]{1,30}\]/g, '').replace(/\*[^*]{1,30}\*/g, '').replace(/\s+/g, ' ').trim();
+  if (!text) { rtcLip.tl = null; return; }
+  const chars = [], st = [], du = [], pauses = [];
+  let t = 0; const step = 1000 / RTC_CPS;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (/[.?!]/.test(c)) { chars.push(c); st.push(t); du.push(380); pauses.push({ at: t - LEAD_MS, resume: t + 380 }); t += 380; continue; }
+    if (/[,;:—]/.test(c)) { chars.push(c); st.push(t); du.push(200); pauses.push({ at: t - LEAD_MS, resume: t + 200 }); t += 200; continue; }
+    chars.push(c); st.push(t); du.push(step); t += step;
+  }
+  const save = timeline; timeline = [];
+  addAlignment(chars, st, du, 0);
+  rtcLip.tl = timeline; timeline = save; lastAlignAt = -1e9;
+  rtcLip.pauses = pauses; rtcLip.end = t; rtcLip.hold = 0;
+  rtcLip.tt = speaking ? rtcLip.active : 0;          // the voice may already have started before the text arrived
+}
+function rtcStep(dt) {
+  const L = rtcLip, ms = dt * 1000;
+  const wasQuiet = L.quiet;
+  if (level > 0.06) L.voice = true; else if (level < 0.03) L.voice = false;
+  if (!L.voice) { L.quiet += ms; return; }
+  L.quiet = 0; L.active += ms;
+  if (!L.tl) return;
+  if (wasQuiet > 200) {                               // the voice resumed after a pause: start the next phrase
+    const p = L.pauses.find(p => !p.done && p.resume > L.tt - 120);
+    if (p && p.at - L.tt < 1500) { L.tt = Math.max(L.tt, p.resume); p.done = true; }
+    L.hold = 0; return;
+  }
+  const ahead = L.pauses.find(p => !p.done && p.at <= L.tt && L.tt < p.resume);
+  if (ahead) {                                        // text reached a pause but the voice is still going: wait there
+    L.hold += ms;
+    if (L.hold < 600) return;
+    ahead.done = true; L.hold = 0; L.tt = ahead.resume; return;
+  }
+  L.tt += ms;
+}
+function rtcViseme() {
+  const L = rtcLip; if (!L.tl || L.tt > L.end + 300 || L.hold > 0) return undefined;   // waiting or out of text: loudness drives the mouth
+  let cur = null;
+  for (const e of L.tl) { if (e.t0 <= L.tt && L.tt < e.t1) cur = e; if (e.t0 > L.tt) break; }
+  return cur;
+}
+
+// ---------- mouth solver ----------
+const MOUTH_MAX = 1.5;      // loud syllables may open the jaw a little past the sculpted shape
+const mtarget = Object.fromEntries(KEYS.map(k => [k, 0]));
+let level = 0, cen = 0.2, fbPhase = 0;
+function updateMouth(tClock, dt) {
+  const raw = readLevel(tClock);
+  level += (raw - level) * (1 - Math.exp(-dt * (raw > level ? 30 : 12)));
+  if (conv) introWatch(dt);
+  if (RTC && conv) rtcStep(dt);
+  const re = RTC && conv && speaker !== 'coach' ? rtcViseme() : undefined;
+  const e = re !== undefined ? re : visemeAt(tClock);
+  const usingText = re !== undefined || (tClock - lastAlignAt < 15000 && timeline.length > 0);
+  for (const k of KEYS) mtarget[k] = 0;
+  if (window.__mouthTest) { Object.assign(face, window.__mouthTest); return; }   // debug: hold a pose
+  const coachTalking = (live || !!conv) && speaker === 'coach';
+  if (coachTalking) {
+    // the coach is an off-screen narrator: Dale listens with his mouth closed, the coach badge shows the voice
+    coachBars.forEach((b, i) => { b.style.height = (4 + 18 * Math.min(1, level * (1.4 - 0.25 * Math.abs(i - 2)) * (0.75 + 0.25 * Math.sin(tClock / 90 + i * 1.7)))) + 'px'; });
+  } else if (usingText) {
+    const pose = e ? (V[e.v] || {}) : {};
+    // loudness scales how far the jaw opens (emphasis), within limits
+    const loud = RTC ? Math.min(1.05, 0.8 + level * 0.6) : Math.min(MOUTH_MAX, 0.85 + level * 1.4);
+    const sub = RTC ? 0.68 : 1;                  // WebRTC timing is estimated, so keep the shapes subtle
+    for (const k in pose) mtarget[k] = (k === 'jawOpen' ? pose[k] * loud : pose[k]) * (k === 'mouthPress' ? 1 : sub);
+    // rest means rest: mouth closes and stays closed through the pause
+  } else if (level > 0.04) {
+    // fallback when no text timing arrives: loudness + tone, with gentle variation
+    cen += (readCentroid() - cen) * (1 - Math.exp(-dt * 8));
+    fbPhase += dt * (6 + 4 * level);
+    const open = Math.min(RTC ? 0.8 : MOUTH_MAX, (level - 0.04) * (RTC ? 2.2 : 3.2)) * (0.75 + 0.25 * Math.sin(fbPhase));
+    mtarget.jawOpen = open;
+    mtarget.mouthWide = Math.max(0, Math.min(0.8, (cen - 0.22) * 4)) * open;
+    mtarget.mouthRound = Math.max(0, Math.min(0.9, (0.16 - cen) * 6)) * open;
+  }
+  // ease toward the target: closures snap in fast, openings ease, releases relax
+  for (const k of KEYS) {
+    const cur = face[k], tgt = mtarget[k];
+    let rate = tgt > cur ? 16 : 11;               // quicker attack so short sounds reach their full shape
+    if (FAST) rate *= 1.6;                         // test: snappier mouth
+    if ((k === 'mouthPress' || k === 'mouthFV') && tgt > cur) rate = 28;
+    if (k === 'jawOpen' && (mtarget.mouthPress > 0.5 || mtarget.mouthFV > 0.5)) rate = 24;
+    if (e && e.v === 'rest' && tgt < cur) rate = 16;   // settle into pauses promptly
+    face[k] = cur + (tgt - cur) * (1 - Math.exp(-dt * rate));
+  }
+}
+
+// ---------- idle life: gentle eye glances, brow lifts, small nods (kept small and slow on purpose) ----------
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const gaze = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };     // eye angles in radians
+let ack = 0, lean = 0, tiltL = 0, warm = 0, browL = 0, uTalk = 0, uQuiet = 0, aState = 'idle', thinkT = 0;
+// ?alive=1: the client looks at the learner and reacts to them. Eye contact while the learner talks (tiny eye movements only),
+// a slight lean in and head tilt, small "mm-hm" nods at the learner's pauses, a brief look up to think before answering,
+// and natural glances away mostly while the client is talking (people look away to think while they speak).
+function aliveLife(now, dt, attendeeTalking) {
+  const clientOn = !!conv && speaker !== 'coach' && !reviewing;
+  const learner = clientOn && !attendeeTalking && userLevel > 0.06;
+  if (learner) { uTalk += dt; uQuiet = 0; } else uQuiet += dt;
+  // a small acknowledging nod and brow lift when the learner pauses after a phrase
+  if (clientOn && !attendeeTalking && uTalk > 0.8 && uQuiet > 0.25 && uQuiet < 0.3) { ack = 1; browL = Math.max(browL, 0.35); if (Math.random() < 0.5) thinkT = now + 250; uTalk = 0; }
+  ack *= Math.exp(-dt * 4); browL *= Math.exp(-dt * 1.5);
+  // lean in and tilt the head while listening; relax while talking
+  const listening = clientOn && !attendeeTalking && uQuiet < 1.5;
+  lean += ((listening ? 0.006 : 0) - lean) * (1 - Math.exp(-dt * 2));
+  tiltL += ((listening ? 0.45 : 0) - tiltL) * (1 - Math.exp(-dt * 1.5));
+  warm += ((listening ? 0.12 : 0) - warm) * (1 - Math.exp(-dt * 1.5));
+  if (now > gaze.next) {
+    let away = false, up = false;
+    if (attendeeTalking) away = Math.random() < 0.4;                    // thinking while speaking
+    else if (thinkT && now > thinkT && uQuiet > 0.25) { away = up = true; thinkT = 0; }   // about to answer: a quick look up and to the side
+    else if (!listening) away = Math.random() < 0.15;
+    gaze.tx = away ? (Math.random() < 0.5 ? -1 : 1) * (0.10 + Math.random() * 0.08) : (Math.random() - 0.5) * 0.03;   // contact: tiny movements between the learner's eyes
+    gaze.ty = away ? (up ? 0.08 : (Math.random() < 0.6 ? -0.05 : 0.03)) : (Math.random() - 0.5) * 0.015;
+    gaze.next = now + (away ? 500 + Math.random() * 700 : listening ? 600 + Math.random() * 1200 : 1500 + Math.random() * 2500);
+    if (away && Math.random() < 0.35 && blinkStart < 0) nextBlink = now + 60;   // people often blink as their eyes jump
+  }
+}
+// ?see=1: the character attends to the learner. Everything is sparse and irregular on purpose (a steady rhythm reads as a robot):
+// she holds eye contact while you talk, looks up at you with a slight brow lift when you start, gives one slow nod at some of your pauses,
+// and when you finish she nods softly and sometimes drops her eyes for a moment before she answers.
+let ackT = 0, seeNext = 0, seeDone = true, tiltSign = 1;
+function seeLife(now, dt, attendeeTalking) {
+  const clientOn = !!conv && !reviewing && persona !== 'coach' && !(speaker === 'coach' && level > 0.05);   // a client is on stage and the coach isn't talking (the learner speaks first, before the client has said a word)
+  const learner = clientOn && !attendeeTalking && userLevel > 0.06;
+  if (learner) {
+    if (uQuiet > 1.2) {                                              // you start speaking: eyes come straight to you, brows lift a touch
+      gaze.tx = (Math.random() - 0.5) * 0.008; gaze.ty = (Math.random() - 0.5) * 0.004; gaze.next = now + 2500 + Math.random() * 3000;
+      browL = Math.max(browL, 0.2 + Math.random() * 0.12); seeNext = now + 2200 + Math.random() * 2500; tiltSign = Math.random() < 0.5 ? -1 : 1;
+    }
+    uTalk += dt; uQuiet = 0; seeDone = false;
+  } else uQuiet += dt;
+  if (clientOn && !attendeeTalking && uTalk > 1.5 && uQuiet > 0.28 && uQuiet <= 0.28 + dt * 1.5 && now > seeNext) {   // one slow nod at some of your pauses
+    ackT = 0.55 + Math.random() * 0.4; seeNext = now + 3500 + Math.random() * 5000; if (Math.random() < 0.4) browL = Math.max(browL, 0.14);
+  }
+  if (clientOn && uTalk > 1.5 && uQuiet > 0.75 && !seeDone) {        // you finished: a soft nod, sometimes the eyes drop aside for a moment
+    seeDone = true; ackT = Math.max(ackT, 0.7);
+    if (Math.random() < 0.6) { gaze.tx = (Math.random() < 0.5 ? -1 : 1) * (0.05 + Math.random() * 0.04); gaze.ty = -0.03 - Math.random() * 0.02; gaze.next = now + 500 + Math.random() * 500; if (blinkStart < 0 && Math.random() < 0.5) nextBlink = now + 40; }
+  }
+  if (attendeeTalking) uTalk = 0;
+  ack += (ackT - ack) * (1 - Math.exp(-dt * 6)); ackT *= Math.exp(-dt * 3.5); browL *= Math.exp(-dt * 1.1);
+  const listening = clientOn && !attendeeTalking && uTalk > 0 && uQuiet < 2;
+  lean += ((listening ? 0.003 : 0) - lean) * (1 - Math.exp(-dt * 0.6));
+  tiltL += ((listening ? 0.18 * tiltSign : 0) - tiltL) * (1 - Math.exp(-dt * 0.5));
+  warm += ((listening ? 0.06 : 0) - warm) * (1 - Math.exp(-dt * 0.6));
+  if (now > gaze.next) {
+    const away = Math.random() < (listening ? 0 : attendeeTalking ? 0.22 : 0.12);
+    gaze.tx = away ? (Math.random() < 0.5 ? -1 : 1) * (0.04 + Math.random() * 0.03) : (Math.random() - 0.5) * 0.012;
+    gaze.ty = away ? (Math.random() < 0.65 ? -0.02 : 0.01) : (Math.random() - 0.5) * 0.006;
+    gaze.next = now + (away ? 600 + Math.random() * 500 : 2600 + Math.random() * 3400);
+    if (away && Math.random() < 0.3 && blinkStart < 0) nextBlink = now + 40;
+  }
+}
+// ?hands=1: a more human upper face (Frank's notes). Tiny quick eye darts (micro-saccades) while she talks or thinks; brows and a head tilt on questions,
+// a brow lift and small nod on exclamations, a soft blink chance at sentence ends; when she smiles the lower lids rise a touch, like real eyes do.
+// eye contact: this wider view puts the camera below her eye line, so eyes painted looking straight ahead read as looking over the viewer's head; aim them down at the lens
+const EYE_AIM = +(new URLSearchParams(location.search).get('aim') ?? 0.14);
+var LID_REST, LID_WIDE, LID_BROW; let lidOpen = 0;   // set by applyModelLook() (var: showModel can run before this line)   // Randall (Frank): keep the relaxed lids while he talks: only a small drift wider, and brow lifts open them just a little   // upper lids lowered this much at rest (0 = as wide as the model)
+var BROW_REST; if (LID_REST === undefined) applyModelLook(shown || FIRST);   // hands: brows held a little raised at rest, which opens the eyes (Frank's pick from the main-point still, 2026-12-20); ?browrest=0 is the old face
+const BROW_GAIN = +(new URLSearchParams(location.search).get('brows') ?? 1);   // strength of the brow lifts (Frank asked to see it turned up: ?brows=1.8)
+const punctQ = []; let pBrow = 0, pBrowT = 0, pTilt = 0, pTiltT = 0, pNod = 0, sac = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };
+function mainPoint(now) {   // a main point (Frank): both hands up, a strong brow lift and a big nod together
+  if (!ARM_BEND || !ARM_AMT) return; armG.arm = 'LR'; armG.pose = ARM_POSES.low; armG.hold = 1; armG.nodAmt = 1; armG.t0 = now; armG.big = true; armG.bigNext = now + 12000;
+}
+function faceLife(now, dt, talking) {
+  const hk = window.__dale?.punct; if (hk) { punctQ.push({ t: now, c: hk }); window.__dale.punct = null; }   // test hook
+  while (punctQ.length && punctQ[0].t - (punctQ[0].c === '?' ? 450 : 150) <= now) {   // a question shows a little before its end, as the voice rises
+    const c = punctQ.shift().c;
+    if (c === '?') { pBrowT = 0.85 + Math.random() * 0.25; pTiltT = (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.25); }
+    else if (c === '!') { pBrowT = Math.max(pBrowT, 0.7 + Math.random() * 0.25); if (!armG.arm && now > (armG.bigNext || 0)) mainPoint(now); else pNod = 1; }
+    else if (Math.random() < 0.35 && blinkStart < 0) nextBlink = now + 60 + Math.random() * 120;   // people often blink at the end of a sentence
+  }
+  while (punctQ.length > 60) punctQ.shift();
+  // brows lift with the voice: on about half the stressed words (a jump in loudness), never twice within a second, and a touch with each hand gesture
+  if (talking && level - (armG.avg || 0) > 0.12 && now > (faceLife.browNext || 0)) {
+    if (Math.random() < 0.5) pBrowT = Math.max(pBrowT, 0.35 + Math.random() * 0.3);
+    faceLife.browNext = now + 900 + Math.random() * 1500;
+  }
+  pBrowT = Math.max(pBrowT, (armG.big ? 0.5 : 0.3) * (armG.nodK || 0));
+  // how open her eyes are (Frank): relaxed lids by default (LID_REST), now and then a slow drift wider or a touch heavier; brows up opens them fully
+  if (now > (faceLife.lidNext || 0)) { const r = Math.random(); faceLife.lidT = r < 0.3 ? -LID_WIDE : r < 0.8 ? 0 : 0.4; faceLife.lidNext = now + 2500 + Math.random() * 5000; }
+  faceLife.lid = (faceLife.lid || 0) + ((faceLife.lidT || 0) - (faceLife.lid || 0)) * (1 - Math.exp(-dt * 1.5));
+  lidOpen = Math.max(0, LID_REST * (1 + 0.8 * faceLife.lid) * (1 - Math.min(LID_BROW, pBrow * 1.6)));
+  pBrow += (pBrowT - pBrow) * (1 - Math.exp(-dt * 7)); pBrowT *= Math.exp(-dt * 1.4);
+  pTilt += (pTiltT - pTilt) * (1 - Math.exp(-dt * 3)); pTiltT *= Math.exp(-dt * 0.9);
+  pNod *= Math.exp(-dt * 5);
+  if (now > sac.next) {   // micro-saccades: small, fast, irregular; only while talking or just after (thinking), never a fixed beat
+    const busy = talking || now - (faceLife.lastTalk || -1e9) < 1500;
+    sac.tx = (Math.random() - 0.5) * (busy ? 0.02 : 0.01); sac.ty = (Math.random() - 0.5) * (busy ? 0.008 : 0.004);   // a bit more movement (Frank), small ones even while quiet
+    sac.next = now + (busy ? 450 + Math.random() * 900 : 900 + Math.random() * 1600);
+  }
+  if (talking) faceLife.lastTalk = now;
+  const g = 1 - Math.exp(-dt * 12); sac.x += (sac.tx - sac.x) * g; sac.y += (sac.ty - sac.y) * g;   // soft shifts of about a quarter second, never a snap (Frank: not jerky)
+}
+const NOD_GAIN = +(new URLSearchParams(location.search).get('nods') ?? 1);   // hands: strength of the speech nods (?nods=)
+let kickAmt = 1, kick = 0, kLevel = 0, brow = 0, browT = 0, nod = 0, talkLevel = 0, userLevel = 0;
+let smileFor = null, smileStart = -1, smileV = 0;
+const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t = new THREE.Matrix4(), _e = new THREE.Euler();
+function readUserLevel() { if (window.__userLevel !== undefined) return window.__userLevel;   // test hook
+  if (conv) { try { return conv.getInputVolume(); } catch (e) {} } return 0; }
+// ?hands=1 test: a very small, slow shift of the arms and hands. The model has a joint chain per arm (shoulder, elbow, wrist: bones armL_upper, armL_fore, armL_hand
+// and the same for R). Each arm picks a new resting place at its own irregular times and eases there over about two seconds (no rhythm, so it doesn't read as a
+// machine); a little more often while she talks. ?arms= scales the amount (0 = still).
+const ARM_AMT = +(new URLSearchParams(location.search).get('arms') ?? 1) || 0;
+const ARM_DEG = [3, 8, 6, 5];   // most the shoulder (forward), elbow, wrist and shoulder (in / out from the body) turn, in degrees, at amount 1
+const REST_Q = new URLSearchParams(location.search).get('rest'), ELB_Q = new URLSearchParams(location.search).get('elb');
+const armRest = key => (+(REST_Q ?? HAND_RIG[key]?.rest ?? -16) || 0) * Math.PI / 180;   // resting angle at the shoulder: Meshy made her arms out in an A shape, so they hang in toward her sides (Frank: "arms at sides like normal"); ?rest= tries others
+const elbOut = key => (+(ELB_Q ?? HAND_RIG[key]?.elb ?? 5) || 0) * Math.PI / 180;
+// Bigger gestures (Frank's two reference pictures): 'low' = forearm bent across the front of her waist, 'open' = forearm raised with the open hand out to her side.
+// Each is nine angles in degrees, [upper x, y, z, forearm x, y, z, hand x, y, z], written for her right arm and mirrored for the left. They are added on top of the
+// resting place and the small drift. Every joint eases there on its own soft spring (no overshoot); the shoulder leads, the elbow follows and the hand trails a
+// little, so the move starts gently, never snaps, and the parts don't arrive at the same instant ("not too rigid and sudden"). ?pose=low|open holds one to look at;
+// ?bend=0 turns the gestures off.
+const ARM_POSES = { low: [-3, 0, 0, -48, 0, 42, -4, 0, -70, -3], open: [-8, 10, 0, -105, 0, -40, 5, 0, -50, -6] };   // the tenth number is extra finger curl
+// variations of the waist gesture so she doesn't repeat herself (Frank): pose, how often (weight), hold at the top (x ARM_HOLD), and whether both hands may do it
+const ARM_VARS = {
+  palm:   { pose: ARM_POSES.low,                          w: 3, hold: 1,   both: true },    // the original: up to the sweater hem, palm turns open
+  small:  { pose: [-2, 0, 0, -32, 0, 32, -4, 0, -45, 0],  w: 3, hold: 0.6, both: true },    // a smaller, lower flick for lighter words
+  offer:  { pose: [-9, 0, 0, -58, 0, 22, -6, 0, -80, -8], w: 2, hold: 1.1, both: true },    // hand forward and a little out, palm up, as if offering the point
+  settle: { pose: [-4, 0, 0, -50, 0, 38, -12, 0, -15, 8], w: 2, hold: 0.9, both: false },   // palm turned in, edge down: settling or stating a fact
+  lift:   { pose: [-5, 0, 0, -60, 0, 44, -2, 0, -75, -6], w: 1, hold: 0.8, both: false },   // a little higher and across, palm up
+};
+const ARM_VAR_Q = new URLSearchParams(location.search).get('gest');   // ?gest=palm|small|offer|settle|lift plays only that one
+const L_PALM = +(new URLSearchParams(location.search).get('lpalm') ?? 25);   // extra degrees of palm turn on the left hand (?lpalm=)
+const FORE_TW = 0.4;   // share of the palm turn done by the forearm (the rest at the wrist)
+// per-model arm numbers (character model v1): fing = the fingers' bending axis (left hand; mirrored for the right), fax2 = the forearm's long axis
+// (elbow to wrist, Blender axes: x, y back, z up), rest = shoulder angle that brings the arms to the sides, elb = forearm turned back out
+const HAND_RIG = { grace_h: { fing: [0.33, 0.944, -0.015], fax2: [0.316, -0.207, -0.926], rest: -16, elb: 5 },
+                   randall_h: { fing: [0.326, 0.932, -0.156], fax2: [0.245, -0.307, -0.92], rest: -10, elb: 4,
+                   base: { R: [-1, -1.5, 0, 0, 0, 4, 0, 0, -15], L: [1, -1, 0, -6, 0, 3, -3, 0, 5] } } };   // base: per-side resting pose (upper, fore, hand: x, y, z degrees as in ARM_POSES): his right arm pulled in a touch toward the body, palm still to the side (Frank), the left straighter (Frank: arms not exactly the same)   // Randall's arms hang nearly at his sides already
+const FING_REST = +(new URLSearchParams(location.search).get('curl') ?? 14);   // the fingers' bending axis (left hand; mirrored for the right) and their relaxed curl in degrees at each of the two finger joints
+const ARM_POSE_W = [6.2, 6.2, 6.2, 5.4, 5.4, 5.4, 4.6, 4.6, 4.6, 3.8];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
+const ARM_BEND = new URLSearchParams(location.search).get('bend') !== '0', ARM_POSE_Q = new URLSearchParams(location.search).get('pose');
+const mkArm = () => ({ x: [0, 0, 0, 0], v: [0, 0, 0, 0], t: [0, 0, 0, 0], next: 0, bones: null, p: Array(10).fill(0), pv: Array(10).fill(0), pt: Array(10).fill(0), fc: 0, fv: 0, ft: 0, fnext: 0 });
+const armS = { L: mkArm(), R: mkArm() };
+const armG = { arm: null, until: 0, next: 0, was: false };   // the gesture now playing: which arm, until when, and when the next one may start
+// The emphasis gesture (Frank): the hand comes up to her waist a little briskly with the palm turned slightly open, beats up and down twice quickly as if
+// stressing two words, then goes back to her side. The beats are a short sine at the elbow that fades in and out, with the hand following a moment later.
+const ARM_HOLD = +(new URLSearchParams(location.search).get('hold') ?? 0.5);   // seconds the hand pauses at the top (Frank: "pause briefly at the top"); ?hold= tries others
+const ARM_RISE = 550, BEAT_HZ = 2.6, BEAT_N = 2, BEAT_DEG = +(new URLSearchParams(location.search).get('beat') ?? 0);   // ms before the beats start; beats per second; how many; size in degrees
+function armGesture(now, talking) {
+  const hp = window.__dale?.armPose;   // test hook: { R: 'low' } or { R: [nine angles] }
+  const tgt = { L: null, R: null };
+  armG.beat = 0; armG.beatH = 0; armG.nodK = 0;
+  if (window.__dale?.mainPoint) { window.__dale.mainPoint = null; armG.arm = 'LR'; armG.pose = ARM_POSES.low; armG.t0 = now; armG.big = true; }   // test hook
+  if (window.__dale?.armGo) { armG.big = false; armG.arm = window.__dale.armGo;   // 'R', 'L' or 'LR'
+    const v = ARM_VARS[window.__dale.armVar] || ARM_VARS.palm; armG.pose = v.pose; armG.hold = v.hold; armG.nodAmt = 1; armG.t0 = now; window.__dale.armGo = null; }   // __dale.armVar picks the variation   // test hook: play the gesture once
+  if (hp) { for (const k of ['L', 'R']) tgt[k] = typeof hp[k] === 'string' ? ARM_POSES[hp[k]] : hp[k] || null; }
+  else if (ARM_POSE_Q && ARM_POSES[ARM_POSE_Q]) tgt.R = ARM_POSES[ARM_POSE_Q];
+  else if (ARM_BEND && ARM_AMT) {
+    // her voice level dips between words; count her as still answering until she has been quiet for a second, so short gaps don't restart the wait
+    if (talking) armG.lastTalk = now;
+    const answering = talking || now - (armG.lastTalk || -1e9) < 1000;
+    if (answering && !armG.was) armG.next = Math.max(armG.next, now + 700 + Math.random() * 2500);   // a moment into the sentence, not on its first word
+    // her first answer in each meeting always has a gesture with a clear nod (Frank), a moment in, on the first stressed word
+    if (armG.firstFor !== shown) { armG.firstFor = shown; armG.first = true; }
+    if (answering && !armG.was && armG.first && !armG.arm) { armG.next = now + 500 + Math.random() * 500; armG.force = true; }
+    if (!answering && armG.was && armG.force) armG.force = false;   // she stopped before it played: keep it for her next answer
+    armG.was = answering;
+    // land the gesture on a stressed word: a jump in her voice level above its recent average (the same cue as the stressed-word nod), or after 4 s anyway
+    const dtl = Math.min(0.1, (now - (armG.lt || now)) / 1000); armG.lt = now; armG.avg = (armG.avg || 0) + ((talking ? level : 0) - (armG.avg || 0)) * (1 - Math.exp(-dtl * 4));
+    const stress = talking && level - armG.avg > 0.12;
+    if (!armG.arm && answering && now > armG.next && (armG.force || stress || (talking && now > armG.next + 4000))) {   // the first-answer gesture doesn't wait for a stressed word, since a short answer may have none
+      const amt = 0.88 + Math.random() * 0.12;
+      // pick a variation, never the same one twice in a row, and not the same hand three times running
+      const names = ARM_VAR_Q && ARM_VARS[ARM_VAR_Q] ? [ARM_VAR_Q] : Object.keys(ARM_VARS).filter(n => n !== armG.lastVar);
+      let pick = Math.random() * names.reduce((a, n) => a + ARM_VARS[n].w, 0), name = names[0];
+      for (const n of names) { pick -= ARM_VARS[n].w; if (pick <= 0) { name = n; break; } }
+      const v = ARM_VARS[name]; armG.lastVar = name;
+      const r = Math.random(); let arm = r < 0.45 ? 'R' : r < 0.8 ? 'L' : 'LR';   // either hand, now and then both (Frank: the other arm should move too)
+      if (arm === 'LR' && !v.both) arm = Math.random() < 0.5 ? 'R' : 'L';
+      if (arm !== 'LR' && armG.hands && armG.hands.length >= 2 && armG.hands.every(h => h === arm)) arm = arm === 'R' ? 'L' : 'R';
+      armG.hands = [...(armG.hands || []).slice(-1), arm];
+      armG.arm = arm; armG.big = false; armG.hold = v.hold * (0.8 + Math.random() * 0.4);
+      armG.nodAmt = Math.random() < 0.25 ? 0 : 0.5 + Math.random() * 0.6;   // the nod with it varies too, and sometimes there is none
+      if (armG.force) { armG.nodAmt = 1 + Math.random() * 0.2; armG.force = false; armG.first = false; }
+      armG.pose = v.pose.map(x => x * amt); armG.t0 = now;
+    }
+    if (armG.arm) {
+      const T = BEAT_DEG ? BEAT_N / BEAT_HZ : 0, tb = (now - armG.t0 - ARM_RISE) / 1000, wave = t => t > 0 && t < T ? Math.sin(2 * Math.PI * BEAT_HZ * t) * Math.min(1, t * 9, (T - t) * 9) : 0;
+      armG.nodK = Math.exp(-(((tb + 0.08) / (armG.big ? 0.3 : 0.2)) ** 2)) * (armG.big ? 2.2 : armG.nodAmt ?? 1);   // a head nod that lands as the hands reach the top; a big one for a main point
+      armG.beat = BEAT_DEG * wave(tb); armG.beatH = BEAT_DEG * 0.6 * wave(tb - 0.07);
+      if (tb > T + (BEAT_DEG ? 0.25 : ARM_HOLD * (armG.big ? 1.4 : armG.hold ?? 1))) { armG.arm = null; armG.big = false; armG.hold = 1; armG.nodAmt = 1; armG.next = now + 5000 + Math.random() * 9000; }   // a short rest after the second beat, then back to her side
+    }
+    // her left hand opens its palm further than the right (Frank): more turn at the wrist and straighter fingers, on the palm-up moves
+    if (armG.arm) for (const k of armG.arm) tgt[k] = k === 'L' && armG.pose[8] < -30 ? armG.pose.map((x, i) => i === 8 ? x - L_PALM : i === 9 ? x - 5 : x) : armG.pose;
+  }
+  for (const k of ['L', 'R']) armS[k].pt = tgt[k] || armS[k].pt.map(() => 0);
+}
+function armLife(now, dt, talking) {
+  const HR = HAND_RIG[shown], sc = HR && MODELS[shown]; if (!sc) return;
+  armGesture(now, talking);
+  for (const k of ['L', 'R']) {
+    const A = armS[k];
+    if (A.key !== shown) { A.key = shown; A.bones = null; }
+    if (!A.bones) { A.bones = ['upper', 'fore', 'hand'].map(n => sc.getObjectByName(`arm${k}_${n}`)); if (A.bones.some(b => !b)) { A.bones = null; return; }
+      A.bones[1].rotation.order = 'ZYX'; A.mid = sc.getObjectByName(`arm${k}_elbow`) || null;
+      A.fing = [1, 2].map(n => sc.getObjectByName(`arm${k}_fing${n}`)); if (A.fing.some(b => !b)) A.fing = null; A.qtw = new THREE.Quaternion(); A.fax2 = new THREE.Vector3((k === 'L' ? 1 : -1) * HR.fax2[0], HR.fax2[1], HR.fax2[2]).normalize(); A.fax = new THREE.Vector3(HR.fing[0], (k === 'L' ? 1 : -1) * HR.fing[1], (k === 'L' ? 1 : -1) * HR.fing[2]).normalize(); A.rest = armRest(shown); A.elb = elbOut(shown); A.base = HAND_RIG[shown].base?.[k] || null; const qb = new URLSearchParams(location.search).get('base' + k); if (qb) A.base = qb.split(',').map(Number); }   // ?baseR= / ?baseL= try other resting poses (9 numbers)   // forearm: bend at the elbow first, then turn about the upper arm's long axis (brings it across the body or out to the side)
+      // fax2: the forearm's long axis in the bone's own frame (bone frames use Blender's axes: x, y back, z up)
+    if (now > A.next) {
+      A.t = [(Math.random() * 0.9 - 0.3) * ARM_AMT, Math.random() * (talking ? 0.9 : 0.6) * ARM_AMT, (Math.random() * 1.2 - 0.4) * ARM_AMT,
+             (Math.random() * 0.6 - 0.2) * (talking ? 1 : 0.7) * ARM_AMT];   // from the resting place: a touch in toward her side (-) or a little out (+); out kept small, since further out a sliver of background showed between arm and side (Frank)
+      A.next = now + (talking ? 2500 + Math.random() * 4000 : 5000 + Math.random() * 8000);
+    }
+    const W = 1.7, hold = window.__dale?.armHold, snap = window.__dale?.armSnap;   // soft spring: no overshoot, about two seconds to settle
+    for (let i = 0; i < 4; i++) { A.v[i] += (W * W * (A.t[i] - A.x[i]) - 2 * W * A.v[i]) * dt; A.x[i] += A.v[i] * dt; }
+    const h = Math.min(dt, 0.05);
+    const up = A.pt.some(v => v);   // rising: a brisker spring, so the hand really arrives and then holds still at the top
+    for (let i = 0; i < 10; i++) { const w = ARM_POSE_W[i] * (up ? 1.7 : 1); if (snap) { A.p[i] = A.pt[i]; A.pv[i] = 0; } else { A.pv[i] += (w * w * (A.pt[i] - A.p[i]) - 2 * w * A.pv[i]) * h; A.p[i] += A.pv[i] * h; } }
+    const val = i => (hold ? hold[i] ?? 0 : A.x[i]) * ARM_DEG[i] * Math.PI / 180;
+    const D = Math.PI / 180, m = k === 'L' ? -1 : 1, P = A.p;
+    for (let j = 0; j < 3; j++) {
+      const r = A.bones[j].rotation;
+      r.x = -val(j) + (P[j * 3] - (armG.arm?.includes(k) ? (j === 1 ? armG.beat : j === 2 ? armG.beatH : 0) : 0)) * D;                                                   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
+      r.y = m * ((j === 0 ? val(3) + A.rest : j === 1 ? A.elb : 0) + P[j * 3 + 1] * D);   // out from her side (+) or in toward it (-); the forearm sits a little back out so the hand stays beside the hip
+      r.z = m * P[j * 3 + 2] * D * (j === 2 ? 1 - FORE_TW : 1);
+      if (A.base) { const bw = 1 - Math.min(1, Math.abs(P[3]) / 25); r.x += A.base[j * 3] * D * bw; r.y += m * A.base[j * 3 + 1] * D * bw; r.z += m * A.base[j * 3 + 2] * D * bw; }   // the resting pose fades out as a gesture lifts the forearm, so the two don't add up   // this side's own resting pose, so the two arms don't mirror each other                       // turn about the bone's long axis
+      if (j === 1 && P[8]) A.bones[1].quaternion.multiply(A.qtw.setFromAxisAngle(A.fax2, -m * P[8] * FORE_TW * D));   // part of the palm turn happens along the forearm, as in a real arm, so the wrist doesn't wring thin
+    }
+    if (A.fing) {
+      // the hand is never frozen: the fingers rest a little curled, and at their own irregular times they close or open a few degrees, slowly
+      if (now > A.fnext) { A.ft = (Math.random() * 2 - 1) * 7 * Math.min(ARM_AMT, 2); A.fnext = now + 1800 + Math.random() * (talking ? 3200 : 6000); }
+      A.fv += (1.1 * 1.1 * (A.ft - A.fc) - 2 * 1.1 * A.fv) * h; A.fc += A.fv * h;
+      const fh = window.__dale?.fingHold, c = (fh != null ? fh : FING_REST + (hold ? 0 : A.fc) + (P[9] || 0)) * D;
+      A.fing[0].quaternion.setFromAxisAngle(A.fax, c); A.fing[1].quaternion.setFromAxisAngle(A.fax, c * 1.15);
+    }
+    if (A.mid) A.mid.quaternion.identity().slerp(A.bones[1].quaternion, 0.5);   // helper joint at the elbow goes half as far as the forearm, which keeps the sleeve full there
+  }
+}
+function idleLife(now, dt, tb) {
+  const attendeeTalking = speaker !== 'coach' && level > 0.05 && (!!conv || !!testSrc);
+  if (HANDS) { armLife(now, dt, attendeeTalking); faceLife(now, dt, attendeeTalking); }
+  if (SEE) seeLife(now, dt, attendeeTalking);
+  else if (ALIVE) aliveLife(now, dt, attendeeTalking);
+  // eyes: rest on the learner, now and then drift a little to the side and back
+  else if (now > gaze.next) {
+    const away = Math.random() < (HANDS ? (attendeeTalking ? 0.2 : 0.1) : attendeeTalking ? 0.45 : 0.25);   // hands: mostly straight at the viewer (Frank)
+    gaze.tx = away ? (Math.random() < 0.5 ? -1 : 1) * (0.04 + Math.random() * 0.04) : (Math.random() - 0.5) * 0.02;
+    gaze.ty = HANDS ? (away ? 0.008 + Math.random() * 0.02 : (Math.random() - 0.5) * 0.006)   // hands: glances go to the side or slightly down, never up past the viewer (on these eyes + is down)
+      : away ? (Math.random() < 0.6 ? -0.03 : 0.015) * Math.random() : (Math.random() - 0.5) * 0.01;
+    gaze.next = now + (away ? 900 + Math.random() * 900 : 2200 + Math.random() * 3000);
+    if (away && Math.random() < 0.3 && blinkStart < 0) nextBlink = now;
+  }
+  const g = 1 - Math.exp(-dt * (SEE ? 11 : ALIVE ? 22 : 6));          // slow, soft eye moves (alive: quick like real eye jumps)
+  gaze.x += (gaze.tx - gaze.x) * g; gaze.y += (gaze.ty - gaze.y) * g;
+  const gx = gaze.x + (HANDS ? sac.x : 0), gy = gaze.y + (HANDS ? sac.y + EYE_AIM : 0);
+  eyeU.gaze.value.set(gx * EYE_R, gy * EYE_R);
+  for (const e of eyeMaps) e.map.offset.set(e.ox - gx * EYE_R / 0.04 * e.rx, e.oy - gy * EYE_R / 0.04 * e.ry);   // real eyeballs: the picture is 4 cm wide
+  const P = PARTS[shown];
+  if (P) {
+    for (const ir of P.irises) {
+      _e.set(-gaze.y, gaze.x, 0); _r.makeRotationFromEuler(_e);
+      _m.makeTranslation(ir.c.x, ir.c.y, ir.c.z).multiply(_r).multiply(_t.makeTranslation(-ir.c.x, -ir.c.y, -ir.c.z)).multiply(ir.M0);
+      ir.m.matrix.copy(_m); ir.m.matrixWorldNeedsUpdate = true;
+    }
+    talkLevel += ((attendeeTalking ? level : 0) - talkLevel) * (1 - Math.exp(-dt * 4));
+    browT = Math.max(browT - dt * 0.6, 0);
+    if (attendeeTalking && level > 0.6 && Math.random() < dt * 0.8) browT = 1;
+    brow += (Math.min(1, browT * 0.6 + talkLevel * 0.25) - brow) * (1 - Math.exp(-dt * 5));
+    for (const b of P.brows) { b.x.position.y = b.y0 + brow * 0.0018; b.x.position.z = b.z0 - brow * 0.0005; }
+  }
+  // head: small nods on emphasis, slow nods while the learner talks
+  const listenNod = !SEE && !attendeeTalking && !!conv && speaker !== 'coach' ? 0.005 * Math.sin(tb * 2 * Math.PI / 2.8) * Math.min(1, userLevel * 4) : 0;
+  if (FAST) { kick *= Math.exp(-dt * 5); kLevel += ((attendeeTalking ? level : 0) - kLevel) * (1 - Math.exp(-dt * 4)); if (attendeeTalking && level - kLevel > 0.14 && kick < 0.3) kick = 1; }
+  // hands: small nods on stressed words too (Frank: "a bit more nodding"), each a slightly different size, about 3 in 4 stressed words
+  if (HANDS) { kick *= Math.exp(-dt * 5); kLevel += ((attendeeTalking ? level : 0) - kLevel) * (1 - Math.exp(-dt * 4)); if (attendeeTalking && level - kLevel > 0.14 && kick < 0.3 && Math.random() < 0.75) { kick = 1; kickAmt = 0.6 + Math.random() * 0.5; } }   // test: a small nod on each stressed word
+  nod += ((attendeeTalking ? talkLevel * 0.01 + kick * (HANDS ? 0.018 * kickAmt * NOD_GAIN : 0.02) : 0) + listenNod + ack * (SEE ? 0.022 : 0.016) + lean + (HANDS ? ((armG.nodK || 0) * 0.03 + pNod * 0.02) * NOD_GAIN : 0) - nod) * (1 - Math.exp(-dt * (FAST || HANDS ? 7 : 4)));
+  const k = REDUCED ? 0 : 1;
+  if (morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined)) {   // models with head shape keys: the head moves on the neck, the body stays put
+    face.headNod = k * (nod * 34 + sway * 0.18 * Math.sin(tb * 2 * Math.PI / 7.3));
+    face.headTurn = k * (gaze.x * 1.5 + sway * 0.10 * Math.sin(tb * 2 * Math.PI / 13.1 + 1));   // hardly any turning (Frank): about half a degree
+    // warmth: a soft smile while waiting, a fuller one through the first words of a meeting, then a relaxed face; brows lift on emphasis
+    if (shown !== smileFor) { smileFor = shown; smileStart = -1; }
+    if (attendeeTalking && smileStart < 0) smileStart = now;
+    smileV += ((smileStart < 0 ? 0.3 : now - smileStart < 2500 ? 0.8 : 0.08) - smileV) * (1 - Math.exp(-dt * 2.5));
+    face.smile = smileV + (ALIVE || SEE ? warm : 0); face.browUp = brow + (ALIVE || SEE ? browL : 0) + (HANDS ? Math.min(1.4, BROW_REST + pBrow * BROW_GAIN) : 0);
+    if (HANDS) face.blink = Math.max(face.blink, 0.1 * Math.min(1, face.smile), lidOpen);   // smiling eyes: lids narrow a touch; relaxed lids
+    face.headTilt = k * (sway * 0.38 * Math.sin(tb * 2 * Math.PI / 8.3 + 2) + tiltL + (HANDS ? pTilt : 0));   // about 1.5 degrees each way, slow
+  } else {
+    rig.rotation.x += k * nod;
+    rig.rotation.y += k * (gaze.x * 0.04);
+  }
+  rig.updateMatrixWorld(true);
+  if (P) for (const ir of P.irises) ir.m.material.uniforms.uIrisC.value.copy(ir.local).applyMatrix4(ir.m.matrixWorld);
+}
+
+// ---------- animation loop ----------
+let last = performance.now(), speaking = false, manualClock = null, sway = 1;
+function lipClock() { return manualClock !== null ? manualClock : performance.now(); }
+function step(now, dt) {
+  updateMouth(lipClock(), dt);
+  if (now > nextBlink && blinkStart < 0) blinkStart = now;
+  if (blinkStart >= 0) {
+    const softBlink = morphMeshes.some(m => m.morphTargetDictionary.headNod !== undefined);   // AI-generated models: a slower, eased blink (quick close, gentler opening, lids not pressed fully shut), which reads softer on their detailed eyes (Frank)
+    const t = (now - blinkStart) / (softBlink ? 360 : 200), sm = x => x * x * (3 - 2 * x);
+    face.blink = t >= 1 ? 0 : softBlink ? (eyeMaps.length ? 1 : 0.93) * (t < 0.36 ? sm(t / 0.36) : 1 - sm((t - 0.36) / 0.64)) : Math.pow(Math.sin(Math.PI * t), 0.8);
+    if (t >= 1) { blinkStart = -1; nextBlink = now + (HANDS ? 1400 + Math.random() * 2600 : 2200 + Math.random() * 3800); }   // hands: about 22 blinks a minute (Frank: more)
+  }
+  // subtle idle life: slow breathing and a gentle weight shift (kept tiny on purpose)
+  const tb = lipClock() / 1000;
+  // ?fast=1 test (Frank): once the conversation starts, the slow sway stops (fades out over ~2 s); breathing and speech nods stay
+  sway += ((FAST && conv ? 0 : 1) - sway) * (1 - Math.exp(-dt * 1.5));
+  rig.position.y = neckPivot.y + 0.0016 * Math.sin(tb * 2 * Math.PI / 4.2);
+  rig.rotation.x = 0.0035 * Math.sin(tb * 2 * Math.PI / 4.2 + 0.6);
+  rig.rotation.z = sway * (0.0045 * Math.sin(tb * 2 * Math.PI / 9.5) + 0.002 * Math.sin(tb * 2 * Math.PI / 5.3));
+  rig.rotation.y = sway * 0.006 * Math.sin(tb * 2 * Math.PI / 12.7);
+  face.breath = 0.5 - 0.5 * Math.cos(tb * 2 * Math.PI / 4.2);   // chest rises and falls with the same slow rhythm
+  userLevel += (readUserLevel() - userLevel) * (1 - Math.exp(-dt * 5));
+  idleLife(now, dt, tb);
+  if (window.__dale?.hold) Object.assign(face, window.__dale.hold);
+  applyFace();
+  renderer.render(scene, camera);
+}
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (manualClock === null) step(now, dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- personas from the agent's set_persona tool ----------
+const PERSONAS = {
+  vacuum:     ['Randall', 'Shopper in home cleaning'],
+  headphones: ['Grace', 'Shopper in electronics'],
+  coach:      ['Coach', 'Feedback on your conversation'],
+};
+// what the coach tells the learner before the first customer (the agent briefs the later ones itself)
+const BRIEFS = {
+  vacuum:     "First up, a customer is checking out the TidyBot S2 robot vacuum. Your goal: find out what he needs, clear up a doubt, and ask for the sale.",
+  headphones: "First up, a customer is trying on the QuietPod noise-cancelling headphones. Your goal: find out what she needs, clear up a doubt, and ask for the sale.",
+};
+// the coach's whole welcome, sent as ONE variable so ElevenLabs speaks it in one piece
+const INTRO = "Hi, I'm your coach. You're a sales associate at Lakeview Home and Outdoor, and two quick customers need your help. Find out what they need, clear up a doubt, and ask for the sale. Say coach for a hint, or done for your score. {b} Check the product card, then say hello when you're ready.";
+const INTRO_END = " Check the product card, then say hello when you're ready.";
+// the same first customer, as short lines for the on-screen intro card and the product card
+const MEETS = {
+  vacuum:     { product: 'TidyBot S2 robot vacuum', finding: 'A shopper is checking out the robot vacuum.', goal: 'Find out what he needs, clear up a doubt, and ask for the sale.' },
+  headphones: { product: 'QuietPod noise-cancelling headphones', finding: 'A shopper is trying on the headphones.', goal: 'Find out what she needs, clear up a doubt, and ask for the sale.' },
+};
+let persona = 'coach', live = false;
+// Who is actually talking right now, worked out from the words being played.
+// Attendee lines arrive wrapped in voice tags (<Paul>...</Paul>); coach lines have none.
+let speaker = 'coach';
+const SEGS = [];               // recent text segments: { t: normalized text, attendee: bool }
+const norm = (x) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function addSegments(message) {
+  const re = /<([A-Za-z][\w-]*)>([\s\S]*?)<\/\1>/g;
+  let last = 0, m;
+  const push = (txt, attendee) => { const t = norm(txt); if (t.length > 1) SEGS.push({ t, attendee }); };
+  while ((m = re.exec(message))) { push(message.slice(last, m.index), false); push(m[2], true); last = re.lastIndex; }
+  push(message.slice(last), false);
+  while (SEGS.length > 30) SEGS.shift();
+}
+let segPos = 0;
+// when a line's words haven't arrived yet (they often trail the first audio by a second or two),
+// go by who set_persona last put on stage, so the mouth starts with the very first syllable
+// over WebRTC set_persona arrives as soon as the text is written, before the coach's briefing has finished playing,
+// so who is talking follows the latest spoken text (customer lines carry a voice tag) once we have one
+let rtcAiKind = null;
+function guessSpeaker() {
+  const guess = RTC && rtcAiKind ? rtcAiKind : (persona === 'coach' ? 'coach' : 'attendee');
+  if (guess !== speaker) { speaker = guess; if (guess === 'coach') timeline = []; showCoach(); }
+}
+function speakerFromAudio(chars) {
+  const k = norm(chars.join(''));
+  if (k.length < 6) { guessSpeaker(); return; }    // too short to match reliably
+  const probe = k.slice(0, 24);
+  const from = Math.max(0, Math.min(segPos, SEGS.length - 1));
+  let hit = -1;
+  for (let i = from; i < SEGS.length; i++) if (SEGS[i].t.includes(probe)) { hit = i; break; }
+  if (hit < 0) for (let i = 0; i < from; i++) if (SEGS[i].t.includes(probe)) { hit = i; break; }
+  if (hit < 0) { guessSpeaker(); return; }
+  segPos = hit;
+  const next = SEGS[hit].attendee ? 'attendee' : 'coach';
+  if (next !== speaker) { speaker = next; if (next === 'coach') timeline = []; showCoach(); }
+}
+const coachEl = document.getElementById('coach'), coachBars = [...coachEl.querySelectorAll('i')];
+function showCoach() { coachEl.classList.toggle('on', (live || !!conv) && speaker === 'coach' && !briefMuted); }
+// remember which attendees this browser has already met, so new sessions lead with ones not seen lately
+const SEEN_KEY = 'sales_quick_seen';
+function loadSeen() { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || []; } catch (e) { return []; } }
+function markSeen(p) {
+  if (!p || p === 'coach') return;
+  try { const s = loadSeen().filter(x => x !== p); s.push(p); localStorage.setItem(SEEN_KEY, JSON.stringify(s.slice(-20))); } catch (e) {}
+}
+// a quick fade (about half a second) whenever a new attendee steps up; coach lines never fade
+const fadeEl = document.getElementById('fade');
+const titleEl = document.getElementById('title');
+function showTitle(on) {
+  // when the intro card closes, drop the welcome text so it doesn't linger in the speech bubble
+  if (!on && titleEl.classList.contains('intro-on') && !titleEl.classList.contains('off')) { bubble.classList.remove('on'); bubble.textContent = ''; }
+  titleEl.classList.toggle('off', !on);
+}
+// while the coach gives the welcome, the title card turns into a structured "how it works" card
+const titleCard = document.getElementById('titleCard'), TITLE_HTML = titleCard.innerHTML;
+function introCard(first) {
+  const m = MEETS[first], [name, role] = PERSONAS[first];
+  titleCard.innerHTML = `<div class="intro"><div class="eyebrow">How it works</div>
+  <p class="role"><b>You are</b> a sales associate at Lakeview Home &amp; Outdoor. No product knowledge needed: the facts are on the product card.</p>
+  <ol class="steps"><li>Greet them and ask what brought them in</li><li>Find out what they need</li><li>Clear up a doubt, kindly</li><li>Ask for the sale</li></ol>
+  <p class="say">Say <kbd>coach</kbd> for a hint &nbsp;·&nbsp; <kbd>done</kbd> for your score</p>
+  <div class="first"><div class="eyebrow">First customer</div><h2>${esc(m.product)}</h2><p>${esc(m.finding)}</p><p class="goal"><b>Your goal:</b> ${esc(m.goal)}</p></div></div>`;
+  titleEl.classList.add('intro-on');
+}
+function resetTitle() { titleCard.innerHTML = TITLE_HTML; titleEl.classList.remove('intro-on'); }
+// the title card stays up through the coach's welcome; once the welcome finishes, the first attendee appears
+let introHeard = false, introQuiet = 0, skipIntroText = false;   // the welcome is shown as the intro card, never in the bubble
+// the finding sheet comes up when the coach reaches "First up" (estimated from how long the voice has been sounding)
+const FIRST_UP_MS = INTRO.indexOf('{b}') / 17 * 1000;
+let introActive = 0;
+function introWatch(dt) {
+  if (titleEl.classList.contains('off')) return;
+  if (level > 0.08) introHeard = true;
+  if (!introHeard) return;
+  if (level > 0.06) introActive += dt * 1000;
+  if (introActive >= FIRST_UP_MS && sheetFor) { showTitle(false); showSheet(true); if (!skipBtn.hidden) showBriefSkip(); endIntroSkip(); return; }
+  introQuiet = level < 0.03 ? introQuiet + dt : 0;
+  if (introQuiet > 0.9) { showTitle(false); endIntroSkip(); }
+}
+let onStage = null, fadeTimer = 0;
+function setCaption(p) {
+  const [n, r] = PERSONAS[p] || PERSONAS.coach;
+  cap.textContent = n; const sm = document.createElement('small'); sm.textContent = r; cap.append(sm);
+}
+async function swapTo(p) {
+  onStage = p; if (FINDINGS[p] && (live || conv)) setFinding(p); const key = CHAR_OF[p] || 'dale';
+  if (!MODELS[key]) { try { await loadChar(key); } catch (e) {} }
+  if (onStage === p) showModel(MODELS[key] ? key : 'dale');
+}
+// a new customer waits for the learner: show a "your turn" cue until someone speaks
+let lastClient = null;
+function showCue() {
+  bubble.innerHTML = '<b>Your turn.</b> Check the product card, then walk over and say hello whenever you\'re ready.';
+  bubble.classList.add('on', 'cue');
+}
+function clearCue() { if (bubble.classList.contains('cue')) { bubble.classList.remove('on', 'cue'); bubble.textContent = ''; } }
+function setPersona(p) {
+  markSeen(p);
+  persona = PERSONAS[p] ? p : 'coach'; showCoach();
+  if (RTC && conv) guessSpeaker();   // WebRTC sends no word timings, so who is talking follows set_persona
+  if (p === 'coach') { setCaption(p); return; }
+  hideFeedback();
+  if (p !== lastClient) { lastClient = p; setTimeout(showCue, 0); }
+  const back = reviewing; reviewing = false;
+  if (!titleEl.classList.contains('off')) { showTitle(false); setCaption(persona); swapTo(persona); if (back) fadeEl.classList.remove('on'); return; }
+  if (onStage === null || onStage === persona) { swapTo(persona); setCaption(persona); if (back) fadeEl.classList.remove('on'); return; }
+  const next = persona;
+  clearTimeout(fadeTimer);
+  fadeEl.classList.add('on');
+  fadeTimer = setTimeout(async () => { setCaption(next); await swapTo(next); if (onStage === next) fadeEl.classList.remove('on'); }, 260);
+}
+
+
+// ---------- product card: the facts the associate can use (fictional products) ----------
+const FINDINGS = {
+  vacuum: { ref: '$249', title: 'TidyBot S2 robot vacuum', rows: [
+    ['How it cleans', 'Maps your rooms with a laser sensor and cleans in neat rows: no bumping around, no missed spots.'],
+    ['Rugs', 'Climbs rugs up to 1 inch thick and door thresholds. If it can\'t, it goes around; a phone alert if it ever gets stuck.'],
+    ['Pets', 'Pet-hair brush that doesn\'t tangle.'],
+    ['Hands-off', 'About 90 minutes per charge, then it drives back to its dock. Schedule it in the app to clean while you\'re out.']],
+    table: [['Returns', '30 days'], ['Warranty', '1 year']],
+    foot: 'Ask before you tell: find out about their home.' },
+  headphones: { ref: '$179', title: 'QuietPod noise-cancelling headphones', rows: [
+    ['Noise cancelling', 'Cuts steady noise like traffic, air conditioners, lawnmowers and power tools, at home or at work, not just on planes.'],
+    ['Comfort', 'Soft memory-foam cushions and a light 9 oz frame, designed to sit comfortably over glasses for hours.'],
+    ['Calls', 'Call microphone filters background noise, so people hear you, not the noise. One tap for transparency mode.'],
+    ['Battery', '30 hours. 10 minutes of charging gives 3 hours.']],
+    table: [['Returns', '30 days'], ['Warranty', '1 year']],
+    foot: 'Ask before you tell: find out about their day.' },
+};
+const sheetEl = document.getElementById('sheet'), sheetBtn = document.getElementById('sheetBtn');
+let sheetFor = null;
+function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+// coach feedback arrives as labeled parts ("Overall: ... Strength: ..."); show it as a structured card instead of a text block
+const FB_LABELS = ['Overall', 'Strength', 'To work on', 'Behind the scenes', 'Try saying', 'Next time', 'Went well', 'Work on'];
+const FB_RE = new RegExp('(?:^|\\s)(' + FB_LABELS.join('|') + '):\\s*', 'g');
+// ---------- graded scorecard: the agent calls show_scorecard right before it speaks the feedback ----------
+const CRIT = [['opening', 'Opening'], ['tone', 'Tone'], ['clarity', 'Clarity'], ['listening', 'Listening and questioning'], ['next_step', 'Asked for the sale'], ['benefits', 'Benefits tied to needs'], ['myths', 'Doubts cleared up']];
+const LEVEL = ['Not seen', 'Missed', 'Attempted', 'Solid', 'Strong'];
+const OUTCOME = { sold: ['Sold', 'ok'], next_step: ['Next step agreed', 'mid'], no_sale: ['No sale', 'no'] };
+let score = null, lastFb = '';
+function setScore(p) {
+  const n = (v) => Math.max(0, Math.min(4, Math.round(Number(v) || 0)));
+  score = { outcome: OUTCOME[p.outcome] ? p.outcome : 'no_sale', note: String(p.outcome_note || '').slice(0, 80), cleared: Math.max(0, Math.min(2, Math.round(Number(p.myths_cleared) || 0))), r: Object.fromEntries(CRIT.map(([k]) => [k, n(p[k])])) };
+  if (bubble.classList.contains('fb') && lastFb) showFeedback(lastFb);
+}
+function scoreHTML() {
+  if (!score) return '';
+  const got = CRIT.filter(([k]) => score.r[k] > 0), avg = got.length ? got.reduce((s, [k]) => s + score.r[k], 0) / got.length : 0;
+  const low = got.length ? Math.min(...got.map(([k]) => score.r[k])) : 0, [oTxt, oCls] = OUTCOME[score.outcome];
+  return `<div class="sc"><div class="sc-top"><div class="sc-grade"><b>${avg ? avg.toFixed(1) : '–'}</b><span>of 4 · ${esc(avg ? LEVEL[Math.round(avg)] : 'Not scored')}</span></div>` +
+    `<div class="sc-out"><span class="badge ${oCls}">${esc(oTxt)}</span>${score.note ? `<small>${esc(score.note)}</small>` : ''}<small>Doubts cleared: <b>${score.cleared} of 2</b></small></div></div>` +
+    '<ul class="sc-list">' + CRIT.map(([k, label]) => { const v = score.r[k];
+      return `<li class="${v && v === low && low < 3 ? 'low' : ''}${v ? '' : ' na'}"><span class="l">${esc(label)}</span><span class="pips" aria-label="${v} of 4">${[1, 2, 3, 4].map(i => `<i class="${i <= v ? 'on' : ''}"></i>`).join('')}</span><span class="w">${LEVEL[v]}</span></li>`; }).join('') + '</ul></div>';
+}
+function showFeedback(text) {
+  const parts = []; let m, last = null;
+  FB_RE.lastIndex = 0;
+  while ((m = FB_RE.exec(text))) { if (last) last.body = text.slice(last.end, m.index); last = { label: m[1], end: FB_RE.lastIndex }; parts.push(last); }
+  if (parts.length < 3) return false;
+  last.body = text.slice(last.end);
+  let tail = '';
+  const t = last.body.search(/\b(Tap a question|Any questions|Ask me anything)/i);
+  if (t > 0) { tail = last.body.slice(t); last.body = last.body.slice(0, t); }
+  lastFb = text;
+  bubble.innerHTML = '<div class="fbh">Coach feedback</div>' + scoreHTML() + '<ul class="fbl">' + parts.map(p =>
+    `<li class="${p.label === 'Try saying' ? 'try' : ''}"><b>${esc(p.label)}:</b> ${esc(p.body.trim())}</li>`).join('') + '</ul>';
+  bubble.scrollTop = 0; requestAnimationFrame(fbFade);
+  bubble.classList.add('fb'); panelEl.classList.add('fb-on');
+  review(true);
+  return true;
+}
+// fade the bottom edge only while there is more to scroll to, so the last lines are never hidden
+function fbFade() { bubble.classList.toggle('more', bubble.classList.contains('fb') && bubble.scrollTop + bubble.clientHeight < bubble.scrollHeight - 4); }
+bubble.addEventListener('scroll', fbFade, { passive: true });
+// during feedback and follow-ups the client steps off stage (the coach is talking to the learner, not the client)
+let reviewing = false;
+function review(on) { reviewing = on; clearTimeout(fadeTimer); fadeEl.classList.toggle('on', on); }
+// bring the next client back on stage even if the agent's set_persona call is late or missing (feedback had faded them out)
+const TAG_OF = { randall: 'vacuum', grace: 'headphones' };
+function stageOn(p) {
+  if (!FINDINGS[p]) return;
+  const was = reviewing; reviewing = false; clearTimeout(fadeTimer);
+  if (onStage === p) { fadeEl.classList.remove('on'); return; }
+  if (!was) fadeEl.classList.add('on');
+  fadeTimer = setTimeout(async () => { await swapTo(p); if (onStage === p) fadeEl.classList.remove('on'); }, was ? 0 : 260);
+}
+function hideFeedback() { bubble.classList.remove('fb', 'more'); panelEl.classList.remove('fb-on'); }
+const panelEl = document.getElementById('panel');
+function showSheet(on) { sheetEl.classList.toggle('on', on); document.getElementById('panel').classList.toggle('sheet-on', on); sheetBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+function setFinding(p) {
+  const f = FINDINGS[p]; if (!f || p === sheetFor) return;
+  sheetFor = p;
+  sheetEl.innerHTML = `<header><span>Lakeview Home &amp; Outdoor · Product card</span><span>${esc(f.ref)}</span></header><div class="in"><h2>${esc(f.title)}</h2>${MEETS[p] ? `<p class="goal"><b>Your goal:</b> ${esc(MEETS[p].goal)}</p>` : ''}<dl>` +
+    f.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('') + '</dl>' +
+    (f.table ? '<table>' + f.table.map(([k, v, t]) => `<tr${t ? ' class="t"' : ''}><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>`).join('') + '</table>' : '') +
+    `<p class="foot">${esc(f.foot)}</p></div>`;
+  sheetBtn.disabled = false; showSheet(!matchMedia('(max-width:600px)').matches);   // a new meeting opens with its sheet showing (on phones it waits for the button)
+}
+sheetBtn.addEventListener('click', () => showSheet(!sheetEl.classList.contains('on')));
+
+
+// ---------- follow-up questions: shown when the coach finishes feedback (agent calls show_followups) ----------
+const FOLLOWUPS = {
+  vacuum:     ["How do I answer 'they just bump around'?", "What question gets him talking about his home?", "How do I ask for the sale without being pushy?"],
+  headphones: ["How do I correct 'they're only for airplanes'?", "How could I have used her comment about glasses?", "When is the right moment to ask for the sale?"],
+};
+const fuEl = document.getElementById('followups'), fqEl = document.getElementById('fq');
+function hideFollowups() { fuEl.classList.remove('on'); fqEl.textContent = ''; }
+function askCoach(text, btn) {
+  if (!conv) return;
+  try { conv.sendUserMessage(text); } catch (e) { console.warn('send', e); return; }
+  if (btn) btn.classList.add('asked');
+}
+function showFollowups(p) {
+  const qs = FOLLOWUPS[p]; if (!qs) return;
+  fqEl.textContent = '';
+  for (const q of qs) { const b = document.createElement('button'); b.textContent = q; b.addEventListener('click', () => askCoach(q, b)); fqEl.append(b); }
+  const n = document.createElement('button'); n.className = 'next'; n.textContent = 'Next customer →';
+  n.addEventListener('click', () => { askCoach("I'm ready for the next customer."); hideFollowups(); }); fqEl.append(n);
+  fuEl.classList.add('on'); review(true);
+}
+
+// ---------- conversation ----------
+const PHONE = () => matchMedia('(max-width:600px)').matches;
+let userSpoke = false;
+// a later briefing names who is next: open that finding sheet as the coach introduces the meeting
+const BRIEF_KEYS = { vacuum: /tidybot|robot vacuum|vacuum/i, headphones: /quietpod|headphones/i };
+function briefFor(text) {
+  if (!/product card|say hello|walk over/i.test(text)) return null;      // only a briefing, not feedback or a follow-up answer
+  const at = text.search(/you(?:'|’)re meeting|you are meeting|next up|first up/i), t = at >= 0 ? text.slice(at) : text;
+  let best = null, pos = Infinity;
+  for (const p in BRIEF_KEYS) { const i = t.search(BRIEF_KEYS[p]); if (i >= 0 && i < pos) { pos = i; best = p; } }
+  return best;
+}
+statusEl.textContent = 'Ready. Press Start and allow the microphone.';
+goBtn.disabled = false;
+// "Skip intro": the coach only gives the first briefing and the finding sheet shows right away.
+// Before starting it starts that way; while the coach is still giving the welcome it restarts the session that way.
+const skipBtn = document.getElementById('skipGo');
+let skipIntro = false, restartSkip = false;
+skipBtn.disabled = false;
+function endIntroSkip() { skipBtn.hidden = true; }
+// "Skip briefing": while the coach introduces a customer, mute the rest of that briefing (the product card is already up).
+// The sound comes back when the coach finishes or the learner starts talking.
+const briefBtn = document.getElementById('skipBrief');
+let briefStopAt = 0;
+// the voice pauses between sentences and around tool calls, so only end the skip after 2 s of real quiet
+setInterval(() => {
+  if ((!briefBtn.hidden || briefMuted) && briefStopAt && performance.now() - briefStopAt > 2000) endBriefSkip();
+  // once the coach's briefing has really finished and a customer is set, hand the stage to the customer (hides the coach indicator)
+  if (RTC && rtcAiKind === 'coach' && persona !== 'coach' && !speaking && briefStopAt && performance.now() - briefStopAt > 800) { rtcAiKind = null; guessSpeaker(); }
+}, 200);
+function showBriefSkip() { if (conv || live) { briefBtn.hidden = false; briefStopAt = speaking ? 0 : performance.now() + 4000; } }
+function endBriefSkip() { briefBtn.hidden = true; if (briefMuted) { briefMuted = false; try { conv && conv.setVolume({ volume: 1 }); } catch (e) {} showCoach(); } }
+briefBtn.addEventListener('click', () => { if (!conv) return; briefMuted = true; skipUserSpoke = false; briefBtn.hidden = true; level = 0; rtcLip.tl = null; rtcLip.active = 0; timeline = [];   // drop the coach's sound level so the customer's mouth doesn't twitch with it
+  const nextUp = sheetFor || onStage; if (nextUp && FINDINGS[nextUp]) { rtcAiKind = 'attendee'; setPersona(nextUp); }   // cutting in means the coach may never call set_persona, so the briefed customer takes the stage now
+  try { conv.setVolume({ volume: 0 }); } catch (e) {} showCoach(); statusEl.textContent = 'Listening…'; showTitle(false); if (sheetFor) showSheet(true); endIntroSkip(); showCue(); });
+skipBtn.addEventListener('click', () => {
+  if (conv) { if (skipBtn.hidden || restartSkip) return; restartSkip = true; skipBtn.disabled = true; statusEl.textContent = 'Skipping the intro…'; conv.endSession().catch(() => {}); return; }
+  if (goBtn.disabled) return; skipIntro = true; goBtn.click();
+});
+goBtn.addEventListener('click', async () => {
+  if (conv) { goBtn.disabled = true; try { await conv.endSession(); } catch (e) {} return; }
+  stopTest();
+  const skip = skipIntro; skipIntro = false; skipBtn.disabled = true;
+  goBtn.disabled = true; statusEl.textContent = 'Connecting…'; introHeard = false; introQuiet = 0; introActive = 0; userSpoke = false; score = null; lastFb = ''; skipIntroText = true; lastClient = null; showTitle(true); live = true; persona = 'coach'; showCoach();
+  try {
+    await navigator.mediaDevices.getUserMedia({ audio: true });
+    // shuffle the active attendees for this session (Fisher-Yates), so every run starts somewhere different
+    const ATTENDEES = ['vacuum', 'headphones'];
+    for (let i = ATTENDEES.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ATTENDEES[i], ATTENDEES[j]] = [ATTENDEES[j], ATTENDEES[i]]; }
+    { // attendees not met yet come first (in random order), then the ones met longest ago
+      const seen = loadSeen();
+      const rank = a => { const i = seen.indexOf(a); return i < 0 ? -1 : i; };
+      ATTENDEES.sort((a, b) => rank(a) - rank(b));
+    }
+    introCard(ATTENDEES[0]); swapTo(ATTENDEES[0]);                          // the first attendee is already standing there during the intro
+    if (skip) { showTitle(false); showSheet(true); }
+    conv = await Conversation.startSession({
+      agentId: AGENT_ID,
+      dynamicVariables: { round_order: ATTENDEES.join(', '), first_briefing: BRIEFS[ATTENDEES[0]], intro: skip ? BRIEFS[ATTENDEES[0]] + INTRO_END : INTRO.replace('{b}', BRIEFS[ATTENDEES[0]]) },
+      connectionType: RTC ? 'webrtc' : 'websocket',
+      clientTools: {
+        set_persona: ({ persona }) => { if (persona !== 'coach') hideFollowups(); setPersona(persona); return 'ok'; },
+        show_followups: ({ persona }) => { showFollowups(persona); return 'ok'; },
+        show_scorecard: (p) => { setScore(p); return 'ok'; },
+      },
+      onConnect: () => { rtcAiKind = null; skipBtn.hidden = skip; skipBtn.disabled = skip; briefMuted = false; briefBtn.hidden = !skip; live = true; persona = 'coach'; speaker = 'coach'; SEGS.length = 0; segPos = 0; showCoach(); statusEl.textContent = 'Connected. Listen to the briefing, then greet the customer.'; goBtn.textContent = 'End practice'; goBtn.classList.add('stop'); goBtn.disabled = false; },
+      onDisconnect: () => { briefMuted = false; briefBtn.hidden = true; const again = restartSkip; restartSkip = false; if (again) setTimeout(() => { skipIntro = true; goBtn.click(); }, 0); skipBtn.hidden = false; skipBtn.disabled = false; review(false); score = null; conv = null; statusEl.textContent = 'Practice ended.'; goBtn.textContent = 'Start practice'; goBtn.classList.remove('stop'); goBtn.disabled = false; bubble.classList.remove('on'); hideFollowups(); hideFeedback(); showSheet(false); sheetFor = null; sheetBtn.disabled = true; resetTitle(); showTitle(true); live = false; persona = 'coach'; speaker = 'coach'; showCoach(); },
+      onError: (m) => { statusEl.textContent = 'Error: ' + (typeof m === 'string' ? m : 'connection problem'); },
+      onModeChange: ({ mode }) => { const was = speaking; speaking = mode === 'speaking'; if (speaking && !was && briefMuted && skipUserSpoke) endBriefSkip(); briefStopAt = speaking ? 0 : performance.now(); if (RTC && speaking && !was) { rtcLip.active = 0; guessSpeaker(); } statusEl.textContent = speaking && !briefMuted ? 'Speaking…' : 'Listening…'; },
+      onAudioAlignmentPlayback: ({ alignment }) => {
+        if (alignment?.chars?.length) speakerFromAudio(alignment.chars);
+        if (alignment?.chars?.length && speaker !== 'coach') addAlignment(alignment.chars, alignment.char_start_times_ms, alignment.char_durations_ms, performance.now());
+      },
+      onInterruption: () => { timeline = []; },
+      onMessage: ({ source, message }) => {
+        // after Skip briefing, stay muted until the agent's next reply arrives, so no tail of the cut briefing slips through
+        if (source === 'ai' && message && briefMuted) endBriefSkip();
+        if (source === 'user') { endIntroSkip(); if (!briefMuted) endBriefSkip(); else { skipUserSpoke = true; if (!speaking) endBriefSkip(); } if (RTC && persona !== 'coach') { rtcAiKind = null; guessSpeaker(); } clearCue(); if (PHONE() && sheetEl.classList.contains('on') && !userSpoke) { userSpoke = true; showSheet(false); } }   // on phones the sheet steps aside once the learner starts talking (the button brings it back)
+        if (source === 'ai' && message && !skipIntroText && !/<[A-Za-z]+>/.test(message)) { const b = briefFor(message); if (b) { userSpoke = false; setFinding(b); showSheet(true); hideFeedback(); hideFollowups(); stageOn(b); showBriefSkip(); } }
+        if (source === 'ai' && message && reviewing) { const t = /<([A-Za-z]+)>/.exec(message); if (t && TAG_OF[t[1].toLowerCase()]) stageOn(TAG_OF[t[1].toLowerCase()]); }
+        if (source === 'ai' && message && RTC) { rtcAiKind = /<[A-Za-z]+>/.test(message) ? 'attendee' : 'coach'; guessSpeaker(); rtcText(message); }
+        if (source === 'ai' && message && skipIntroText) { skipIntroText = false; addSegments(message); return; }
+        if (source === 'ai' && message) {
+          addSegments(message);
+          // strip voice tags like <Paul>...</Paul> so the attendee's name never shows on screen
+          const clean = message.replace(/<\/?[A-Za-z][\w-]*>/g, '').replace(/\[[^\]]{1,30}\]/g, '').replace(/\*[^*]{1,30}\*/g, '').replace(/\s+/g, ' ').trim();
+          if (clean) { bubble.classList.remove('cue'); if (!showFeedback(clean)) { hideFeedback(); bubble.textContent = clean; } bubble.classList.add('on'); }
+        }
+      },
+    });
+  } catch (e) {
+    conv = null; live = false; showCoach(); goBtn.disabled = false; skipBtn.disabled = false;
+    statusEl.textContent = e?.name === 'NotAllowedError' ? 'Microphone was blocked. Allow it and try again.' : e?.name === 'NotFoundError' ? 'No microphone found. Plug in a mic or headset and try again.' : 'Could not connect: ' + (e?.message || e);
+  }
+});
+
+// ---------- built-in test line (Dale's voice + word timings from ElevenLabs) ----------
+const TEST_WORDS = [["Look,", 0.0, 0.337], ["I've", 0.36, 0.522], ["been", 0.546, 0.673], ["doing", 0.708, 0.894], ["taxes", 0.952, 1.312], ["for", 1.358, 1.474], ["thirty", 1.591, 1.904], ["years.", 1.95, 2.368], ["Every", 2.485, 2.74], ["booth", 2.81, 3.065], ["here", 3.1, 3.251], ["promises", 3.309, 3.727], ["me", 3.785, 3.878], ["more", 3.947, 4.145], ["time.", 4.191, 4.725], ["So", 5.166, 5.341], ["what", 5.399, 5.55], ["exactly", 5.596, 5.991], ["does", 6.037, 6.211], ["CPA.com", 6.269, 7.465], ["do", 7.535, 7.639], ["for", 7.709, 7.837], ["a", 7.895, 7.918], ["firm", 7.976, 8.22], ["my", 8.336, 8.487], ["size?", 8.568, 9.334]];
+function wordsToChars(words) {
+  const chars = [], st = [], du = [];
+  words.forEach(([w, a, b], wi) => {
+    const step = (b - a) * 1000 / w.length;
+    for (let i = 0; i < w.length; i++) { chars.push(w[i]); st.push(a * 1000 + i * step); du.push(step); }
+    const next = words[wi + 1];
+    if (next) { chars.push(' '); st.push(b * 1000); du.push(Math.max(10, next[1] * 1000 - b * 1000)); }
+  });
+  return [chars, st, du];
+}
+let lineBuf = null;
+async function loadLine() {
+  testCtx = testCtx || new AudioContext();
+  if (!lineBuf) lineBuf = await testCtx.decodeAudioData(await (await fetch('../dale_test_line.mp3')).arrayBuffer());
+  const ch = lineBuf.getChannelData(0), sr = lineBuf.sampleRate, win = Math.floor(sr / 100);
+  const env = []; let mx = 1e-6;
+  for (let i = 0; i + win <= ch.length; i += win) { let s = 0; for (let j = i; j < i + win; j++) s += ch[j] * ch[j]; const r = Math.sqrt(s / win); env.push(r); mx = Math.max(mx, r); }
+  return env.map(r => Math.min(1, r / mx * 0.9));
+}
+function startLine(clockNow) {
+  const [c, st, du] = wordsToChars(TEST_WORDS);
+  timeline = []; lineStart = clockNow; addAlignment(c, st, du, clockNow);
+}
+$('line')?.addEventListener('click', async () => {
+  if (conv) { statusEl.textContent = 'End the practice first.'; return; }
+  stopTest(); await (testCtx = testCtx || new AudioContext()).resume();
+  lineEnv = await loadLine();
+  const src = testCtx.createBufferSource(); src.buffer = lineBuf; src.connect(testCtx.destination);
+  src.start(); startLine(performance.now()); testSrc = src; showTitle(false); statusEl.textContent = 'Playing a test line';
+  src.onended = () => { if (testSrc === src) { stopTest(); statusEl.textContent = 'Test finished.'; } };
+});
+// ---------- lip-sync test with a local audio file (no text, so it uses the loudness fallback) ----------
+function stopTest() { try { testSrc?.stop?.(); } catch (e) {} testSrc = null; testAnalyser = null; lineEnv = null; }
+$('file')?.addEventListener('change', async (ev) => {
+  const f = ev.target.files?.[0]; if (!f) return;
+  if (conv) { statusEl.textContent = 'End the practice first.'; return; }
+  stopTest();
+  testCtx = testCtx || new AudioContext(); await testCtx.resume();
+  const buf = await testCtx.decodeAudioData(await f.arrayBuffer());
+  const src = testCtx.createBufferSource(); src.buffer = buf;
+  const an = testCtx.createAnalyser(); an.fftSize = 512; an.smoothingTimeConstant = 0.3;
+  src.connect(an); an.connect(testCtx.destination); src.start();
+  testSrc = src; testAnalyser = an; showTitle(false); statusEl.textContent = 'Playing ' + f.name;
+  src.onended = () => { if (testSrc === src) { stopTest(); statusEl.textContent = 'Test finished.'; } };
+  ev.target.value = '';
+});
+// offline stepping for recording test clips
+async function recordPrep() { showTitle(false); lineEnv = await loadLine(); manualClock = 0; startLine(0); }
+let recNow = 0; function recordStep(ms) { manualClock += ms; recNow = (recNow || performance.now()) + ms; step(recNow, ms / 1000); }   // recordings run on their own clock
+if (LOOK && new URLSearchParams(location.search).get('show') === '1') showTitle(false);   // ?look=...&show=1: just show the test character, without starting a meeting
+window.__dale = { rtcText, rtcLip, applyModelLook, gaze, eyeU, camera, scene, skinU, setUser: v => { window.__userLevel = v; }, stageOn, fadeOn: () => document.getElementById("fade").classList.contains("on"), showFeedback, hideFeedback, setScore, briefFor, review, loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => window.__outLevel ?? 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
+}
+</script>
+</body>
+</html>
