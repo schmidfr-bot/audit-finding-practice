@@ -124,7 +124,7 @@ button.alt:hover:not(:disabled){background:#E8EDFB}
 .title:not(.off) ~ .bubble{display:none}
 .title.intro-on:not(.off) ~ .coach{z-index:3;background:rgba(255,255,255,.1);border:1px solid rgba(150,175,255,.35);box-shadow:none}
 .title.intro-on .card{padding-top:64px}
-@media(max-width:600px){.intro .steps{grid-template-columns:repeat(3,1fr)}.intro .steps li{font-size:13px;padding:7px 8px}.intro .first .pimg{width:84px;height:64px}.title.intro-on .card{padding:72px 14px 14px;align-items:flex-start;overflow:auto}.intro .role{font-size:15px}}
+@media(max-width:600px){.intro .steps{grid-template-columns:repeat(3,1fr)}.intro .steps li{font-size:13px;padding:7px 8px}.intro .first .pimg{width:64px;height:64px}.title.intro-on .card{padding:72px 14px 14px;align-items:flex-start;overflow:auto}.intro .role{font-size:15px}}
 /* finding sheet: a workpaper page beside the character */
 .sheet{position:absolute;z-index:3;right:14px;top:14px;width:min(46%,330px);max-height:calc(100% - 28px);overflow:auto;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(15,32,108,.18);font:400 13px/1.4 Roboto,sans-serif;display:none}
 .sheet.on{display:block}
@@ -136,9 +136,10 @@ button.alt:hover:not(:disabled){background:#E8EDFB}
 .sheet header{background:var(--navy);color:#fff;padding:7px 12px;font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;display:flex;justify-content:space-between;gap:8px;border-bottom:3px solid var(--violet)}
 .sheet .in{padding:10px 12px 12px}
 .sheet h2{margin:0 0 6px;font:700 16px/1.25 Roboto,sans-serif;color:var(--navy)}
-.sheet .pimg{display:block;width:100%;height:130px;object-fit:cover;background:#EEF2F5;border-radius:6px;margin:2px 0 8px}
+.sheet .ptop{display:flex;gap:10px;align-items:center;margin:0 0 6px}.sheet .ptop h2{margin:0}
+.sheet .pimg{width:56px;height:56px;flex:none;border-radius:6px;border:1px solid var(--line);object-fit:cover}
 .intro .first.has-img{display:flex;gap:14px;align-items:center}
-.intro .first .pimg{width:120px;height:90px;object-fit:cover;background:#EEF2F5;border-radius:6px;flex:none}
+.intro .first .pimg{width:80px;height:80px;object-fit:cover;border-radius:6px;flex:none}
 .sheet dl{margin:0}
 .sheet dt{font:500 11px/1.3 Roboto,sans-serif;text-transform:uppercase;letter-spacing:.1em;color:var(--blue);margin-top:7px}
 .sheet dd{margin:1px 0 0}
@@ -1543,14 +1544,14 @@ function setPersona(p) {
 
 // ---------- product card: the facts the associate can use (fictional products) ----------
 const FINDINGS = {
-  vacuum: { ref: '$249', title: 'TidyBot S2 robot vacuum', img: 'img/vacuum.jpg', rows: [
+  vacuum: { ref: '$249', title: 'TidyBot S2 robot vacuum', img: 'img/vacuum-sq.jpg', rows: [
     ['How it cleans', 'Maps your rooms with a laser sensor and cleans in neat rows: no bumping around, no missed spots.'],
     ['Rugs', 'Climbs rugs up to 1 inch thick and door thresholds. If it can\'t, it goes around; a phone alert if it ever gets stuck.'],
     ['Pets', 'Pet-hair brush that doesn\'t tangle.'],
     ['Hands-off', 'About 90 minutes per charge, then it drives back to its dock. Schedule it in the app to clean while you\'re out.']],
     table: [['Returns', '30 days'], ['Warranty', '1 year']],
     foot: 'Ask before you tell: find out about their home.' },
-  headphones: { ref: '$179', title: 'QuietPod noise-cancelling headphones', img: 'img/headphones.jpg', rows: [
+  headphones: { ref: '$179', title: 'QuietPod noise-cancelling headphones', img: 'img/headphones-sq.jpg', rows: [
     ['Noise cancelling', 'Cuts steady noise like traffic, air conditioners, lawnmowers and power tools, at home or at work, not just on planes.'],
     ['Comfort', 'Soft memory-foam cushions and a light 9 oz frame, designed to sit comfortably over glasses for hours.'],
     ['Calls', 'Call microphone filters background noise, so people hear you, not the noise. One tap for transparency mode.'],
@@ -1622,7 +1623,7 @@ function showSheet(on) { sheetEl.classList.toggle('on', on); document.getElement
 function setFinding(p) {
   const f = FINDINGS[p]; if (!f || p === sheetFor) return;
   sheetFor = p;
-  sheetEl.innerHTML = `<header><span>Lakeview Home &amp; Outdoor · Product card</span><span>${esc(f.ref)}</span></header><div class="in"><h2>${esc(f.title)}</h2>${f.img ? `<img class="pimg" src="${f.img}" alt="${esc(f.title)}">` : ''}${MEETS[p] ? `<p class="goal"><b>Your goal:</b> ${esc(MEETS[p].goal)}</p>` : ''}<dl>` +
+  sheetEl.innerHTML = `<header><span>Lakeview Home &amp; Outdoor · Product card</span><span>${esc(f.ref)}</span></header><div class="in"><div class="ptop">${f.img ? `<img class="pimg" src="${f.img}" alt="">` : ''}<h2>${esc(f.title)}</h2></div>${MEETS[p] ? `<p class="goal"><b>Your goal:</b> ${esc(MEETS[p].goal)}</p>` : ''}<dl>` +
     f.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('') + '</dl>' +
     (f.table ? '<table>' + f.table.map(([k, v, t]) => `<tr${t ? ' class="t"' : ''}><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>`).join('') + '</table>' : '') +
     `<p class="foot">${esc(f.foot)}</p></div>`;
