@@ -1074,8 +1074,8 @@ function seeLife(now, dt, attendeeTalking) {
 // a brow lift and small nod on exclamations, a soft blink chance at sentence ends; when she smiles the lower lids rise a touch, like real eyes do.
 // eye contact: this wider view puts the camera below her eye line, so eyes painted looking straight ahead read as looking over the viewer's head; aim them down at the lens
 const EYE_AIM = +(new URLSearchParams(location.search).get('aim') ?? 0.14);
-const LID_REST = +(new URLSearchParams(location.search).get('lids') ?? 0.04); let lidOpen = 0;   // upper lids lowered this much at rest (0 = as wide as the model)
-const BROW_REST = +(new URLSearchParams(location.search).get('browrest') ?? 0.5);   // hands: brows held a little raised at rest, which opens the eyes (Frank's pick from the main-point still, 2026-12-20); ?browrest=0 is the old face
+const LID_REST = +(new URLSearchParams(location.search).get('lids') ?? (RANDALL ? 0.2 : 0.04)); let lidOpen = 0;   // upper lids lowered this much at rest (0 = as wide as the model)
+const BROW_REST = +(new URLSearchParams(location.search).get('browrest') ?? (RANDALL ? 0.15 : 0.5));   // hands: brows held a little raised at rest, which opens the eyes (Frank's pick from the main-point still, 2026-12-20); ?browrest=0 is the old face
 const BROW_GAIN = +(new URLSearchParams(location.search).get('brows') ?? 1);   // strength of the brow lifts (Frank asked to see it turned up: ?brows=1.8)
 const punctQ = []; let pBrow = 0, pBrowT = 0, pTilt = 0, pTiltT = 0, pNod = 0, sac = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };
 function mainPoint(now) {   // a main point (Frank): both hands up, a strong brow lift and a big nod together
