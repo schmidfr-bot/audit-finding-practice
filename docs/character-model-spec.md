@@ -162,3 +162,11 @@ Bones per side (L = her left): upper arm, elbow helper, forearm, hand, knuckles 
 7. Make a voiced test video (as in `graphics/meshy/grace-talking-paragraph.mp4`) and compare with Grace.
 
 Things that don't carry over automatically: the joint positions, face heights and iris colour are measured per model; everything in sections 4-8 and 10 (timing, rates, amounts) carries over unchanged.
+
+## 14. Applying v1 to a new model (Randall, 2026-12-21)
+Steps that worked for Randall (Meshy Ultra 4K, full body, arms hanging at the sides):
+1. Base (`tools/randall_base.last-args`): scale so the eyes sit at about x ±.031 (here .744), `bake 1` for the herringbone tweed, `tex_col 4096`, `cut_z .70` (cut well below the fingertips so the hands are never in the bottom fade).
+2. Measure the face on a facemap (lip line, corners, eye whites, lids, brows) and the arms with horizontal slices: the gap between torso and arm at each height, and the arm centre per height. Joints: S where the upper-arm line meets shoulder height, E about 54% of the way to the wrist, Wr just under the cuff, T toward the fingertips. Knuckles k1 .38, mid-finger k2 .65 of the hand length.
+3. Rig (`tools/randall_rig.last-args`): new option `arms.arm_x_tab` [[z, x], ...] gives the torso/arm boundary per height (a jacket flares at the hips, so one arm_x doesn't fit); pit_z = armpit height. Sleeve fill kept light (thick .0015, thick_in 2, no thick_up) because a jacket sleeve is already full; jaw .0055 for a bearded face.
+4. Page: `HAND_RIG[model]` holds the per-model arm numbers the rig prints (fing = curl axis, fax2 = elbow-to-wrist direction, rest = shoulder angle that brings the arms to the sides, elb). Plus LIP_AT, VEIL_Y, camera. Darker skin gets a lower default sheen (.25) and lip gloss (.45); the sheen mask (r - b, r in linear colour) already covers it.
+Test link: ?look=meshy&who=randall (owner meeting, Roger's middle-aged male voice). All hands-test behaviour is on.
