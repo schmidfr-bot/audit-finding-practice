@@ -109,7 +109,7 @@ button.alt:hover:not(:disabled){background:#E8EDFB}
 .intro{width:min(100%,560px);display:flex;flex-direction:column;gap:12px}
 .intro .role{margin:0;font:400 17px/1.45 Roboto,sans-serif;color:#fff}
 .intro .role b{color:#96AFFF;font-weight:500;letter-spacing:.02em}
-.intro .steps{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;counter-reset:s}
+.intro .steps{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;counter-reset:s}
 .intro .steps li{counter-increment:s;background:rgba(255,255,255,.08);border:1px solid rgba(150,175,255,.3);border-radius:6px;padding:8px 10px;font:500 14px/1.3 Roboto,sans-serif;color:#fff}
 .intro .steps li::before{content:counter(s);display:block;font:700 12px/1 Roboto,sans-serif;color:#96AFFF;margin-bottom:4px}
 .intro .say{margin:0;font:400 15px/1.4 Roboto,sans-serif;color:#DDE4FA}
@@ -124,7 +124,7 @@ button.alt:hover:not(:disabled){background:#E8EDFB}
 .title:not(.off) ~ .bubble{display:none}
 .title.intro-on:not(.off) ~ .coach{z-index:3;background:rgba(255,255,255,.1);border:1px solid rgba(150,175,255,.35);box-shadow:none}
 .title.intro-on .card{padding-top:64px}
-@media(max-width:600px){.intro .steps{grid-template-columns:1fr 1fr}.title.intro-on .card{padding:72px 14px 14px;align-items:flex-start;overflow:auto}.intro .role{font-size:15px}}
+@media(max-width:600px){.intro .steps{grid-template-columns:repeat(3,1fr)}.intro .steps li{font-size:13px;padding:7px 8px}.intro .first .pimg{width:84px;height:64px}.title.intro-on .card{padding:72px 14px 14px;align-items:flex-start;overflow:auto}.intro .role{font-size:15px}}
 /* finding sheet: a workpaper page beside the character */
 .sheet{position:absolute;z-index:3;right:14px;top:14px;width:min(46%,330px);max-height:calc(100% - 28px);overflow:auto;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(15,32,108,.18);font:400 13px/1.4 Roboto,sans-serif;display:none}
 .sheet.on{display:block}
@@ -136,6 +136,9 @@ button.alt:hover:not(:disabled){background:#E8EDFB}
 .sheet header{background:var(--navy);color:#fff;padding:7px 12px;font:500 11px/1.3 Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;display:flex;justify-content:space-between;gap:8px;border-bottom:3px solid var(--violet)}
 .sheet .in{padding:10px 12px 12px}
 .sheet h2{margin:0 0 6px;font:700 16px/1.25 Roboto,sans-serif;color:var(--navy)}
+.sheet .pimg{display:block;width:100%;height:130px;object-fit:cover;background:#EEF2F5;border-radius:6px;margin:2px 0 8px}
+.intro .first.has-img{display:flex;gap:14px;align-items:center}
+.intro .first .pimg{width:120px;height:90px;object-fit:cover;background:#EEF2F5;border-radius:6px;flex:none}
 .sheet dl{margin:0}
 .sheet dt{font:500 11px/1.3 Roboto,sans-serif;text-transform:uppercase;letter-spacing:.1em;color:var(--blue);margin-top:7px}
 .sheet dd{margin:1px 0 0}
@@ -167,7 +170,7 @@ button.alt[aria-pressed="true"]{background:var(--sky)}
 <div class="wrap">
   <div class="panel" id="panel">
     <div class="fade" id="fade" aria-hidden="true"></div>
-    <div class="title" id="title"><div class="card" id="titleCard"><img src="../cpa-logo-white.svg" alt="CPA.com"><div class="eyebrow">Role-play practice</div><h1>Sales Quick Demo</h1><p>Two short conversations at Lakeview Home &amp; Outdoor. Find out what each shopper needs, clear up a doubt and ask for the sale, with a coach at your side and a score after each one.</p><small>Press <b>Start practice</b> to meet your first customer</small></div></div>
+    <div class="title" id="title"><div class="card" id="titleCard"><img src="../cpa-logo-white.svg" alt="CPA.com"><div class="eyebrow">Role-play practice</div><h1>Sales Quick Demo</h1><p>Help a shopper decide on a product, with a coach at your side and a score at the end.</p><small>Press <b>Start practice</b> to meet your first customer</small></div></div>
     <div class="load" id="load">Loading…</div>
     <div class="cap" id="cap">Randall<small>Shopper in home cleaning</small></div>
     <div class="bubble" id="bubble"></div>
@@ -1413,16 +1416,16 @@ const PERSONAS = {
 };
 // what the coach tells the learner before the first customer (the agent briefs the later ones itself)
 const BRIEFS = {
-  vacuum:     "First up, a customer is checking out the TidyBot S2 robot vacuum. Your goal: find out what he needs, clear up a doubt, and ask for the sale.",
-  headphones: "First up, a customer is trying on the QuietPod noise-cancelling headphones. Your goal: find out what she needs, clear up a doubt, and ask for the sale.",
+  vacuum:     "Your customer is checking out the TidyBot S2 robot vacuum. Ask why he's shopping, answer his doubts, and ask him to buy.",
+  headphones: "Your customer is trying on the QuietPod noise-cancelling headphones. Ask why she's shopping, answer her doubts, and ask her to buy.",
 };
 // the coach's whole welcome, sent as ONE variable so ElevenLabs speaks it in one piece
-const INTRO = "Hi, I'm your coach. You're a sales associate at Lakeview Home and Outdoor, and two quick customers need your help. Find out what they need, clear up a doubt, and ask for the sale. Say coach for a hint, or done for your score. {b} Check the product card, then say hello when you're ready.";
+const INTRO = "Hi, I'm your coach. You're a sales associate at Lakeview Home and Outdoor. Your goals: ask why the customer is shopping, answer their doubts, and ask them to buy. Say coach for a hint, or done for your score. {b} Check the product card, then say hello when you're ready.";
 const INTRO_END = " Check the product card, then say hello when you're ready.";
 // the same first customer, as short lines for the on-screen intro card and the product card
 const MEETS = {
-  vacuum:     { product: 'TidyBot S2 robot vacuum', finding: 'A shopper is checking out the robot vacuum.', goal: 'Find out what he needs, clear up a doubt, and ask for the sale.' },
-  headphones: { product: 'QuietPod noise-cancelling headphones', finding: 'A shopper is trying on the headphones.', goal: 'Find out what she needs, clear up a doubt, and ask for the sale.' },
+  vacuum:     { product: 'TidyBot S2 robot vacuum', finding: 'A shopper is checking out the robot vacuum.', goal: 'Ask why he\'s shopping, answer his doubts, then ask him to buy.' },
+  headphones: { product: 'QuietPod noise-cancelling headphones', finding: 'A shopper is trying on the headphones.', goal: 'Ask why she\'s shopping, answer her doubts, then ask her to buy.' },
 };
 let persona = 'coach', live = false;
 // Who is actually talking right now, worked out from the words being played.
@@ -1482,11 +1485,11 @@ function showTitle(on) {
 const titleCard = document.getElementById('titleCard'), TITLE_HTML = titleCard.innerHTML;
 function introCard(first) {
   const m = MEETS[first], [name, role] = PERSONAS[first];
-  titleCard.innerHTML = `<div class="intro"><div class="eyebrow">How it works</div>
-  <p class="role"><b>You are</b> a sales associate at Lakeview Home &amp; Outdoor. No product knowledge needed: the facts are on the product card.</p>
-  <ol class="steps"><li>Greet them and ask what brought them in</li><li>Find out what they need</li><li>Clear up a doubt, kindly</li><li>Ask for the sale</li></ol>
+  titleCard.innerHTML = `<div class="intro"><div class="eyebrow">Your goals</div>
+  <p class="role"><b>You are</b> a sales associate. The product facts are on the card.</p>
+  <ol class="steps"><li>Ask why they're shopping</li><li>Answer their doubts</li><li>Ask them to buy</li></ol>
   <p class="say">Say <kbd>coach</kbd> for a hint &nbsp;·&nbsp; <kbd>done</kbd> for your score</p>
-  <div class="first"><div class="eyebrow">First customer</div><h2>${esc(m.product)}</h2><p>${esc(m.finding)}</p><p class="goal"><b>Your goal:</b> ${esc(m.goal)}</p></div></div>`;
+  <div class="first${FINDINGS[first]?.img ? ' has-img' : ''}">${FINDINGS[first]?.img ? `<img class="pimg" src="${FINDINGS[first].img}" alt="">` : ''}<div><div class="eyebrow">Your customer</div><h2>${esc(m.product)}</h2><p>${esc(m.finding)}</p></div></div></div>`;
   titleEl.classList.add('intro-on');
 }
 function resetTitle() { titleCard.innerHTML = TITLE_HTML; titleEl.classList.remove('intro-on'); }
@@ -1540,14 +1543,14 @@ function setPersona(p) {
 
 // ---------- product card: the facts the associate can use (fictional products) ----------
 const FINDINGS = {
-  vacuum: { ref: '$249', title: 'TidyBot S2 robot vacuum', rows: [
+  vacuum: { ref: '$249', title: 'TidyBot S2 robot vacuum', img: 'img/vacuum.jpg', rows: [
     ['How it cleans', 'Maps your rooms with a laser sensor and cleans in neat rows: no bumping around, no missed spots.'],
     ['Rugs', 'Climbs rugs up to 1 inch thick and door thresholds. If it can\'t, it goes around; a phone alert if it ever gets stuck.'],
     ['Pets', 'Pet-hair brush that doesn\'t tangle.'],
     ['Hands-off', 'About 90 minutes per charge, then it drives back to its dock. Schedule it in the app to clean while you\'re out.']],
     table: [['Returns', '30 days'], ['Warranty', '1 year']],
     foot: 'Ask before you tell: find out about their home.' },
-  headphones: { ref: '$179', title: 'QuietPod noise-cancelling headphones', rows: [
+  headphones: { ref: '$179', title: 'QuietPod noise-cancelling headphones', img: 'img/headphones.jpg', rows: [
     ['Noise cancelling', 'Cuts steady noise like traffic, air conditioners, lawnmowers and power tools, at home or at work, not just on planes.'],
     ['Comfort', 'Soft memory-foam cushions and a light 9 oz frame, designed to sit comfortably over glasses for hours.'],
     ['Calls', 'Call microphone filters background noise, so people hear you, not the noise. One tap for transparency mode.'],
@@ -1555,6 +1558,7 @@ const FINDINGS = {
     table: [['Returns', '30 days'], ['Warranty', '1 year']],
     foot: 'Ask before you tell: find out about their day.' },
 };
+for (const k in FINDINGS) if (FINDINGS[k].img) new Image().src = FINDINGS[k].img;   // product pictures (AI-generated, fictional products) load ahead
 const sheetEl = document.getElementById('sheet'), sheetBtn = document.getElementById('sheetBtn');
 let sheetFor = null;
 function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -1618,7 +1622,7 @@ function showSheet(on) { sheetEl.classList.toggle('on', on); document.getElement
 function setFinding(p) {
   const f = FINDINGS[p]; if (!f || p === sheetFor) return;
   sheetFor = p;
-  sheetEl.innerHTML = `<header><span>Lakeview Home &amp; Outdoor · Product card</span><span>${esc(f.ref)}</span></header><div class="in"><h2>${esc(f.title)}</h2>${MEETS[p] ? `<p class="goal"><b>Your goal:</b> ${esc(MEETS[p].goal)}</p>` : ''}<dl>` +
+  sheetEl.innerHTML = `<header><span>Lakeview Home &amp; Outdoor · Product card</span><span>${esc(f.ref)}</span></header><div class="in"><h2>${esc(f.title)}</h2>${f.img ? `<img class="pimg" src="${f.img}" alt="${esc(f.title)}">` : ''}${MEETS[p] ? `<p class="goal"><b>Your goal:</b> ${esc(MEETS[p].goal)}</p>` : ''}<dl>` +
     f.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('') + '</dl>' +
     (f.table ? '<table>' + f.table.map(([k, v, t]) => `<tr${t ? ' class="t"' : ''}><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>`).join('') + '</table>' : '') +
     `<p class="foot">${esc(f.foot)}</p></div>`;
@@ -1796,7 +1800,7 @@ $('file')?.addEventListener('change', async (ev) => {
 async function recordPrep() { showTitle(false); lineEnv = await loadLine(); manualClock = 0; startLine(0); }
 let recNow = 0; function recordStep(ms) { manualClock += ms; recNow = (recNow || performance.now()) + ms; step(recNow, ms / 1000); }   // recordings run on their own clock
 if (LOOK && new URLSearchParams(location.search).get('show') === '1') showTitle(false);   // ?look=...&show=1: just show the test character, without starting a meeting
-window.__dale = { rtcText, rtcLip, applyModelLook, gaze, eyeU, camera, scene, skinU, setUser: v => { window.__userLevel = v; }, stageOn, fadeOn: () => document.getElementById("fade").classList.contains("on"), showFeedback, hideFeedback, setScore, briefFor, review, loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => window.__outLevel ?? 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
+window.__dale = { setFinding, rtcText, rtcLip, applyModelLook, gaze, eyeU, camera, scene, skinU, setUser: v => { window.__userLevel = v; }, stageOn, fadeOn: () => document.getElementById("fade").classList.contains("on"), showFeedback, hideFeedback, setScore, briefFor, review, loadShow: async (k) => { await loadChar(k); showModel(k); }, introCard, resetTitle, showFollowups: (p) => showFollowups(p), face, showTitle, setPersona, showModel, swapTo, addSegments, speakerFromAudio, getSpeaker: () => speaker, rig, recordPrep, recordStep, tl: () => timeline, fakeConv: (on) => { conv = on ? { getOutputVolume: () => window.__outLevel ?? 0.5, getOutputByteFrequencyData: () => new Uint8Array(64).fill(90) } : null; showCoach(); } };
 }
 </script>
 </body>
