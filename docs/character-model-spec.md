@@ -177,3 +177,4 @@ Test link: ?look=meshy&who=randall (owner meeting, Roger's middle-aged male voic
    - `ball_back` .003: the eyeball has its own blink key and slips back as the lids close, so no white peeks through at the corners or along the closed line.
    - `iris_on_ball` 1: the iris is drawn at the ball's centre, not where Meshy painted it (high and a little outward). With the page's eye aim .14 he then looks straight into the camera.
    - Page `HAND_RIG.randall_h.rest` -10, `elb` 4: arms a bit closer to his sides.
+   - Page `HAND_RIG.<model>.base` {R: [9], L: [9]}: a resting pose of each arm's own (upper, fore, hand: x, y, z degrees as in ARM_POSES), so the arms don't mirror each other (Frank). Randall: R [-1,2,0, 0,0,0, 0,0,-14] (a touch out, back of the hand turned forward), L [1,-1,0, -6,0,3, -3,0,5] (forearm a little bent). Don't bend a resting forearm forward more than about 5 degrees: it uncovers a flat patch of jacket that the arm hid in the scan.
