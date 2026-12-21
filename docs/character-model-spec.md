@@ -184,3 +184,7 @@ Test link: ?look=meshy&who=randall (owner meeting, Roger's middle-aged male voic
 
 ### Randall: darker lips (2026-12-21)
 Page only, Randall only: `uLipDk` (LIP_DARK, default .45, `?lipdark=`) multiplies the lip area (LIP_AT) and the inner lip band by (1 - LIP_DARK), so the lips blend into the dark mouth inside. His lip gloss default is now -.6 (`?lips=`; negative = rougher than the scan, so the lips look matte), and LIP_AT randall_h is [.033, 1.568, .013] so the lower lip stays covered when the jaw opens. Grace has uLipDk 0 (unchanged). Known: a thin pale ridge on the lower lip's top edge comes from the Meshy texture.
+
+### Randall: softer edge into the mouth (2026-12-21)
+- grace_rig.py option `feather_lip` {w, amt}: grey vertex-colour darkening on the lip fronts within w of the lip line, growing to amt at the opening (quadratic), so the lip fades into the mouth instead of stopping at a hard line. Randall: w .006, amt .8. Also `uv_pull` .002 for Randall (rim and band sample lip colour above/below the pale painted seam, which removes the pale ridge on the lower lip).
+- Page: grey vertex colours (equal r, g, b) inside the lip area are treated as lip darkening, not as inner band (`grey` term; only where uBandM is 1, so Grace is unchanged). Randall's inner band colour is now [.25,.12,.08] and his mouth inside MOUTH_C [.06,.022,.02] (darker, so the darkened lip edge melts into it).

@@ -282,6 +282,13 @@ bnd = bm.verts.layers.int.new('band')                                # 1 = verte
 for f in bm.faces:
     if any(v[inn] > 0 for v in f.verts):
         for v in f.verts: v[bnd] = 1
+FL = a.get('feather_lip')                                             # {w, amt}: grey darkening on the lip fronts that grows toward the opening, so the edge into the mouth is a gradient, not a step
+fgl = bm.verts.layers.float.new('fgrey')
+if FL:
+    for v in bm.verts:
+        if v[side] or v[bnd] or v.co.y > YM + 0.022 or abs(v.co.x) > SPLIT: continue
+        dz = abs(v.co.z - ZC)
+        if dz < FL['w']: v[fgl] = FL['amt'] * (1 - dz / FL['w']) ** 2 * max(0.0, 1 - (abs(v.co.x) / SPLIT) ** 2) ** 0.5
 if a.get('feather_band', 0):                                          # also darken the band's outer edge (its own vertices with rim_split), so the whole inner band fades into the mouth colour
     for v in bm.verts:
         if v[bnd] and v[inn] <= 0: v[fth] = a['feather_band'] * max(0.0, 1 - (abs(v.co.x) / SPLIT) ** 2) ** 0.5
@@ -375,6 +382,7 @@ if a.get('feather', 0) or a.get('feather_in', 0) or a.get('feather_band', 0):
     fa = fm.attributes['feather']; fv = np.empty(len(fm.vertices), 'f'); fa.data.foreach_get('value', fv)
     dk = np.array(a.get('feather_col', (0.30, 0.14, 0.14)), 'f')
     col = np.ones((len(fm.vertices), 4), 'f'); col[:, :3] = 1 - fv[:, None] * (1 - dk)
+    gv = np.empty(len(fm.vertices), 'f'); fm.attributes['fgrey'].data.foreach_get('value', gv); col[:, :3] *= (1 - gv)[:, None]
     ca = fm.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set('color', col.ravel()); fm.color_attributes.active_color = ca; fm.color_attributes.render_color_index = 0
     print('feather verts', int((fv > 0).sum()))
 print('face verts', len(fm.vertices), 'body verts', len(me.vertices))
