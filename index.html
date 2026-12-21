@@ -189,6 +189,7 @@ const HANDS = RANDALL || new URLSearchParams(location.search).get('hands') === '
 const EYEB = SEE || HANDS || new URLSearchParams(location.search).get('eyes') === '1';   // ?eyes=1: test model with real eyeballs (Grace)
 const eyeMaps = [];
 const skinU = { sheen: { value: +(new URLSearchParams(location.search).get('sheen') || (RANDALL ? 0.25 : 0.4)) }, lip: { value: +(new URLSearchParams(location.search).get('lips') || (RANDALL ? 0.45 : 0.6)) } };
+const MOUTH_C = { randall_h: (new URLSearchParams(location.search).get('mouthc') || '').split(',').map(Number).filter(x => !isNaN(x)).length === 3 ? new URLSearchParams(location.search).get('mouthc').split(',').map(Number) : null };   // ?mouthc=r,g,b tries a colour for the inside of Randall's mouth
 const LIP_AT = { grace_m3: [.0232, 1.5735, .0085], grace_h: [.025, 1.5698, .0085], randall_h: [.031, 1.5705, .0085] };   // lips per model: half width, height of the lip line, half height (metres)   // ?sheen= tries other amounts (0 = matte, as before)
 const ALIVE = new URLSearchParams(location.search).get('alive') === '1';   // ?alive=1 (test, Frank 2026-12-19): eyes that move and shine, attentive listening; includes everything in ?fast=1
 const FAST = ALIVE || new URLSearchParams(location.search).get('fast') === '1';
@@ -671,6 +672,7 @@ function prepModel(gltf, key) {
         veil.position.set(0, VEIL_Y, .25); veil.renderOrder = 9; gltf.scene.add(veil);
         continue;
       }
+      if (mname === 'W_mouth' && MOUTH_C[key]) m.material.color.setRGB(...MOUTH_C[key]);   // inside of the mouth: per-model colour (linear)
       m.material.roughness = Math.max(.5, m.material.roughness ?? .6); m.material.metalness = 0;
       continue;
     }
