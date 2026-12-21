@@ -212,6 +212,7 @@ if a.get('eyeballs', 0):
         if a.get('eye_R'):                                                 # fixed radius: keep the fitted front point, move the centre
             fy = sc[1] - sR; sR = a['eye_R']; sc = np.array([sc[0], fy + sR, sc[2]])
         res = np.linalg.norm(Pf - sc, axis=1) - sR
+        if a.get('iris_on_ball'): icx, icz = float(sc[0]), float(sc[2])   # iris centred on the ball, so at rest the eye looks straight ahead (Meshy's painted iris sat high and a little outward)
         xs = np.linspace(poly[:, 0].min(), poly[:, 0].max(), 200); zlo = np.full(200, 1e9); zhi = np.full(200, -1e9)
         for A_, B_ in zip(poly, np.roll(poly, -1, 0)):
             lo_, hi_ = min(A_[0], B_[0]), max(A_[0], B_[0]); m = (xs >= lo_) & (xs <= hi_)
@@ -222,6 +223,37 @@ if a.get('eyeballs', 0):
         mid = len(xs) // 2; sag = lin[mid] - (zlo[mid] + a.get('lid_meet', 0.15) * (zhi[mid] - zlo[mid])); zc = lin - sag * (1 - t_ ** 2)   # closed line: a parabola through both corners
         EYES[sg] = dict(poly=poly, c=sc, R=sR, ic=(icx, icz), Ri=float(Ri), icol=icol, scol=scol, xs=xs, zlo=zlo, zhi=zhi, zlo_s=zlo_s, zhi_s=np.maximum(zhi_s, zlo_s + 1e-5), zc=zc, inside=inside)
         print('eye', sg, 'opening', len(poly), 'pts x', poly[:, 0].min(), poly[:, 0].max(), 'z', poly[:, 1].min(), poly[:, 1].max(), '| ball', sc, sR, 'fit err mm', float(abs(res).mean() * 1000), float(abs(res).max() * 1000), '| iris', icx, icz, Ri, icol, 'white', scol)
+# eye_clean: tidy the painted skin round each cut eye opening. Leftover painted eye white on the lids (pale, grey) takes the skin colour just
+# outside it, so the lid rims and the closed lid show no white edge; the painted lashes above the upper edge are blurred into a soft even line
+# (scribbly lash strokes looked haphazard once the lid closes over them).
+if EYES and a.get('eye_clean'):
+    EC = a['eye_clean']; BAND = EC.get('band', 0.0025); LASH = EC.get('lash', 0.003); SIG = EC.get('blur', 3.0)
+    newpx = _px.copy(); rng = np.random.default_rng(5)
+    for sg, E in EYES.items():
+        cx0 = sg * _EX; inb = (abs(_co[:, 0] - cx0) < 0.024) & (abs(_co[:, 2] - _EZ) < 0.014) & (_co[:, 1] > _GY - 0.004) & (_co[:, 1] < _GY + 0.03)
+        sel = inb[_tv].reshape(_nt, 3).any(1); T = _uv[_tl].reshape(_nt, 3, 2)[sel]; P3 = _co[_tv].reshape(_nt, 3, 3)[sel]
+        U_, X_ = [], []
+        for _ in range(400):
+            b = rng.dirichlet((1, 1, 1), len(T)); U_.append((T * b[:, :, None]).sum(1)); X_.append((P3 * b[:, :, None]).sum(1))
+        U_ = np.concatenate(U_); X_ = np.concatenate(X_)
+        iy = np.clip((U_[:, 1] * _H).astype(int), 0, _H - 1); ix = np.clip((U_[:, 0] * _W).astype(int), 0, _W - 1)
+        xs = E['xs']; xe = np.clip(X_[:, 0], xs[0], xs[-1]); zl = np.interp(xe, xs, E['zlo']); zt = np.interp(xe, xs, E['zhi'])
+        out = np.maximum(np.maximum(xs[0] - X_[:, 0], X_[:, 0] - xs[-1]), 0)
+        dlo = zl - X_[:, 2]; dhi = X_[:, 2] - zt
+        c = _px[iy, ix, :3]; mx = c.max(1); sat = (mx - c.min(1)) / np.maximum(mx, 1e-4)
+        ring = ((dlo > BAND) & (dlo < BAND + 0.002)) | ((out > BAND) & (out < BAND + 0.002) & (abs(X_[:, 2] - _EZ) < 0.004))
+        skin = np.median(c[ring & (sat > 0.25)], 0)
+        near = ((dlo > -0.0005) & (dlo < BAND)) | ((out > 0) & (out < BAND) & (abs(X_[:, 2] - _EZ) < 0.006))
+        pale = near & (sat < EC.get('sat', 0.3)) & (mx > EC.get('val', 0.45))
+        k = np.clip((BAND - np.maximum(dlo, out)) / (BAND * 0.4), 0, 1)[pale][:, None]
+        newpx[iy[pale], ix[pale], :3] = c[pale] * (1 - k) + skin * k
+        lash = (dhi > -0.0004) & (dhi < LASH) & (out < 0.002)
+        if lash.any() and SIG:
+            y0, y1, x0, x1 = iy[lash].min() - 20, iy[lash].max() + 20, ix[lash].min() - 20, ix[lash].max() + 20
+            y0, x0 = max(y0, 0), max(x0, 0); crop = ndimage.gaussian_filter(_px[y0:y1, x0:x1, :3], (SIG, SIG, 0))
+            newpx[iy[lash], ix[lash], :3] = crop[iy[lash] - y0, ix[lash] - x0]
+        print('eye_clean', sg, 'skin', skin.round(3).tolist(), 'pale px', int(pale.sum()), 'lash px', int(lash.sum()))
+    _img.pixels.foreach_set(newpx.ravel()); _img.update(); _img.pack()
 if a.get('eye_dump'): json.dump({str(k_): {'poly': E_['poly'].tolist(), 'ic': list(map(float, E_['ic'])), 'Ri': E_['Ri'], 'xs': E_['xs'].tolist(), 'zc': E_['zc'].tolist()} for k_, E_ in EYES.items()}, open(a['eye_dump'], 'w'))
 if a.get('stop_after_eyes'): sys.exit(0)
 bm = bmesh.new(); bm.from_mesh(me); uvl = bm.loops.layers.uv.active
@@ -635,6 +667,9 @@ for sg, E in EYES.items():
         b0, b1 = 1 + (j - 1) * NS, 1 + j * NS
         for i in range(NS): F.append((b0 + i, b1 + i, b1 + (i + 1) % NS, b0 + (i + 1) % NS))
     eb = add('X_Eye' + ('L' if sg > 0 else 'R'), V, F, m); em = eb.data
+    if a.get('ball_back'):   # blink key on the ball too: it slips back behind the closing lids, so no white shows at the corners or along the closed line
+        eb.shape_key_add(name='Basis'); kb_ = eb.shape_key_add(name='blink'); kb_.value = 0
+        for v_ in kb_.data: v_.co.y += a['ball_back']
     ul = em.uv_layers.new(name='UVMap'); 
     for l in em.loops: ul.data[l.index].uv = UV[l.vertex_index]
     ca = em.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set('color', np.array(COL, 'f').ravel()); em.color_attributes.active_color = ca

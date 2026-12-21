@@ -170,3 +170,10 @@ Steps that worked for Randall (Meshy Ultra 4K, full body, arms hanging at the si
 3. Rig (`tools/randall_rig.last-args`): new option `arms.arm_x_tab` [[z, x], ...] gives the torso/arm boundary per height (a jacket flares at the hips, so one arm_x doesn't fit); pit_z = armpit height. Sleeve fill kept light (thick .0015, thick_in 2, no thick_up) because a jacket sleeve is already full; jaw .0055 for a bearded face.
 4. Page: `HAND_RIG[model]` holds the per-model arm numbers the rig prints (fing = curl axis, fax2 = elbow-to-wrist direction, rest = shoulder angle that brings the arms to the sides, elb). Plus LIP_AT, VEIL_Y, camera. Darker skin gets a lower default sheen (.25) and lip gloss (.45); the sheen mask (r - b, r in linear colour) already covers it.
 Test link: ?look=meshy&who=randall (owner meeting, Roger's middle-aged male voice). All hands-test behaviour is on.
+5. Eye clean-up options (added for Randall after Frank's close-up notes, 2026-12-21):
+   - `eye_R` big enough that the ball's cap reaches both corners of the opening (Randall .017). Otherwise the outer corner shows a dark gap.
+   - `eye_recess` (default .0008; Randall .0004).
+   - `eye_clean` {band .0025, lash .003, blur 3}: leftover painted eye white on the lids takes the nearby skin colour, so the lids show no white or brown rim. The painted lashes are blurred into a soft, even line.
+   - `ball_back` .003: the eyeball has its own blink key and slips back as the lids close, so no white peeks through at the corners or along the closed line.
+   - `iris_on_ball` 1: the iris is drawn at the ball's centre, not where Meshy painted it (high and a little outward). With the page's eye aim .14 he then looks straight into the camera.
+   - Page `HAND_RIG.randall_h.rest` -10, `elb` 4: arms a bit closer to his sides.

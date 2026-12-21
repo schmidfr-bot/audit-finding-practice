@@ -1145,7 +1145,7 @@ const FORE_TW = 0.4;   // share of the palm turn done by the forearm (the rest a
 // per-model arm numbers (character model v1): fing = the fingers' bending axis (left hand; mirrored for the right), fax2 = the forearm's long axis
 // (elbow to wrist, Blender axes: x, y back, z up), rest = shoulder angle that brings the arms to the sides, elb = forearm turned back out
 const HAND_RIG = { grace_h: { fing: [0.33, 0.944, -0.015], fax2: [0.316, -0.207, -0.926], rest: -16, elb: 5 },
-                   randall_h: { fing: [0.326, 0.932, -0.156], fax2: [0.245, -0.307, -0.92], rest: -7, elb: 3 } };   // Randall's arms hang nearly at his sides already
+                   randall_h: { fing: [0.326, 0.932, -0.156], fax2: [0.245, -0.307, -0.92], rest: -10, elb: 4 } };   // Randall's arms hang nearly at his sides already
 const FING_REST = +(new URLSearchParams(location.search).get('curl') ?? 14);   // the fingers' bending axis (left hand; mirrored for the right) and their relaxed curl in degrees at each of the two finger joints
 const ARM_POSE_W = [6.2, 6.2, 6.2, 5.4, 5.4, 5.4, 4.6, 4.6, 4.6, 3.8];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
 const ARM_BEND = new URLSearchParams(location.search).get('bend') !== '0', ARM_POSE_Q = new URLSearchParams(location.search).get('pose');
