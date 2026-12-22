@@ -1722,7 +1722,7 @@ goBtn.addEventListener('click', async () => {
   try {
     await navigator.mediaDevices.getUserMedia({ audio: true });
     // fixed order (Frank): the demo always starts with Randall and the vacuum, then Grace and the headphones
-    const ATTENDEES = ['vacuum', 'headphones'];
+    const ATTENDEES = /^(grace|headphones)$/.test(new URLSearchParams(location.search).get('first') || '') ? ['headphones', 'vacuum'] : ['vacuum', 'headphones'];   // ?first=grace starts with Grace (for testing)
     introCard(ATTENDEES[0]); swapTo(ATTENDEES[0]);                          // the first attendee is already standing there during the intro
     if (skip) { showTitle(false); showSheet(true); }
     conv = await Conversation.startSession({
