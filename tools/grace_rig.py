@@ -272,7 +272,8 @@ if EYES and a.get('lip_paint'):
     w = (1 - sm(E0, E1, lx)) * (1 - sm(0.55, 1.0, ly / np.maximum(1 - TP * lx * lx, 0.15))) * (X_[:, 1] < YM + 0.02)
     if LPa.get('inner'):   # extra darkening that grows toward the lip opening (the seam), a gradient into the mouth
         zs = ZC + CURV * (X_[:, 0] / XC) ** 2; IW = LPa.get('inner_w', 0.004)
-        gi = np.clip(1 - abs(X_[:, 2] - zs) / IW, 0, 1) ** 1.5 * (1 - sm(0.8, 1.0, abs(X_[:, 0]) / XC))
+        gi = np.clip(1 - abs(X_[:, 2] - zs) / IW, 0, 1) ** LPa.get('inner_pow', 1.5) * (1 - sm(*LPa.get('inner_x', (0.8, 1.0)), abs(X_[:, 0]) / XC))
+        if LPa.get('inner_side'): gi = gi * ((X_[:, 2] - zs) * LPa['inner_side'] > 0)   # -1: only below the lip line (a pale strip on top of the lower lip made the upper lip look uneven), 1: only above
         w = w * (1 - LPa['inner'] * gi) + 0  # keep paint weight
         INNk = LPa['inner'] * gi
     else: INNk = np.zeros(len(w), 'f')
@@ -282,6 +283,9 @@ if EYES and a.get('lip_paint'):
     wpx = _nd.gaussian_filter(_nd.grey_dilation(wpx, size=5), 1.5); ipx = _nd.gaussian_filter(_nd.grey_dilation(ipx, size=5), 1.5)
     ys, xs_ = np.nonzero((wpx > 0) | (ipx > 0)); k = wpx[ys, xs_][:, None]; ki = ipx[ys, xs_][:, None]
     IC = np.array(LPa.get('inner_col', (0.16, 0.07, 0.06)), 'f')
+    if LPa.get('inner_auto'):   # take the colour from the upper lip itself, a little above the lip line
+        zs_ = ZC + CURV * (X_[:, 0] / XC) ** 2; A0, A1 = LPa['inner_auto']; mA = (X_[:, 2] - zs_ > A0) & (X_[:, 2] - zs_ < A1) & (abs(X_[:, 0]) < XC * 0.7)
+        IC = np.median(lp[iy[mA], ix[mA], :3], 0); print('lip inner_auto colour', IC, int(mA.sum()))
     c0 = lp[ys, xs_, :3] * (1 - k * (1 - MUL)); lp[ys, xs_, :3] = c0 * (1 - ki) + IC * ki
     _img.pixels.foreach_set(lp.ravel()); _img.update(); _img.pack()
     print('lip_paint px', len(ys))
