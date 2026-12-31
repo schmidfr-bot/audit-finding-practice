@@ -1199,6 +1199,7 @@ const BROW_GAIN = +(new URLSearchParams(location.search).get('brows') ?? 1);   /
 // ?expr=1 (test link, Frank 2026-12-31: feedback that the characters are too subtle): fuller, slow-eased face expression: warm smile swells with cheeks and
 // narrowing eyes while talking, stronger and more frequent brow lifts, and a listening face (soft smile, interested brow) while the learner speaks. ?expr=1.5 = more.
 const EXPR = (v => v === null ? 0 : v === '' ? 1 : +v)(new URLSearchParams(location.search).get('expr'));
+const TILT_K = +(new URLSearchParams(location.search).get('tilt') ?? 1);   // ?tilt=0 no listening tilt, ?tilt=1.5 more
 const ex = { v: 0, t: 0, hold: 0, next: 0, lv: 0, lb: 0, lbT: 0, lbNext: 0 };
 function exprLife(now, dt, talking) {
   if (talking && now > ex.next) { ex.t = 0.28 + Math.random() * 0.3; ex.hold = now + 900 + Math.random() * 1500; ex.dir = Math.random() < 0.5 ? -1 : 1; ex.next = now + 3200 + Math.random() * 4500; }   // a smile swell every few seconds, each a different size
@@ -1207,6 +1208,12 @@ function exprLife(now, dt, talking) {
   const listening = !talking && !!conv && speaker !== 'coach' && userLevel > 0.04;
   ex.lv += ((listening ? 0.22 : talking ? 0.1 : 0) - ex.lv) * (1 - Math.exp(-dt * 1.4));
   if (listening && now > ex.lbNext) { ex.lbT = 0.3 + Math.random() * 0.3; ex.lbNext = now + 2600 + Math.random() * 3800; }
+  // head tilt (Frank 2026-12-31: "could we have her tilt her head at all?"): while the learner talks the head settles slowly to one side, about 4 to 5 degrees,
+  // holds, and now and then comes back upright or goes to the other side; it eases back upright when the customer starts to answer
+  if (listening) ex.heard = now; const listenS = !talking && (listening || now - (ex.heard || -1e9) < 2500);   // pauses between the learner's words don't end the tilt
+  if (listenS && now > (ex.ltNext || 0)) { const r = Math.random(); ex.ltT = r < 0.2 ? 0 : (ex.ltT > 0 ? (r < 0.75 ? -1 : 1) : ex.ltT < 0 ? (r < 0.75 ? 1 : -1) : (r < 0.6 ? 1 : -1)) * (0.9 + Math.random() * 0.5); ex.ltNext = now + 3500 + Math.random() * 5000; }
+  if (!listenS) { ex.ltT = 0; if (talking) ex.ltNext = 0; }
+  ex.lt = (ex.lt || 0) + (((ex.ltT || 0) * TILT_K) - (ex.lt || 0)) * (1 - Math.exp(-dt * (listenS ? 1.3 : 2.2)));
   ex.lb += (ex.lbT - ex.lb) * (1 - Math.exp(-dt * 4)); ex.lbT *= Math.exp(-dt * 1.1);
 }
 const punctQ = []; let pBrow = 0, pBrowT = 0, pTilt = 0, pTiltT = 0, pNod = 0, sac = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };
@@ -1445,8 +1452,8 @@ function idleLife(now, dt, tb) {
     if (attendeeTalking && smileStart < 0) smileStart = now;
     smileV += ((smileStart < 0 ? 0.3 : now - smileStart < 2500 ? 0.8 : 0.08) - smileV) * (1 - Math.exp(-dt * 2.5));
     face.smile = smileV + (ALIVE || SEE ? warm : 0) + EXPR * (ex.v + ex.lv); face.smile = Math.min(face.smile, 1.3); face.browUp = brow + (ALIVE || SEE ? browL : 0) + (HANDS ? Math.min(1.4 + 0.3 * EXPR, BROW_REST + (pBrow * BROW_GAIN + ex.lb) * (1 + 0.7 * EXPR)) : 0);
-    if (HANDS) face.blink = Math.max(face.blink, (0.1 + 0.12 * EXPR) * Math.min(1, face.smile), lidOpen);   // smiling eyes: lids narrow a touch; relaxed lids
-    face.headTilt = k * (sway * 0.38 * Math.sin(tb * 2 * Math.PI / 8.3 + 2) + tiltL + (HANDS ? pTilt : 0) + EXPR * ex.v * 0.25 * (ex.dir || 1));   /* ?expr: the head tips a little with each smile */   // about 1.5 degrees each way, slow
+    if (HANDS) face.blink = Math.max(face.blink, Math.min(EXPR ? 0.36 : 1, (0.1 + 0.12 * EXPR) * Math.min(1, face.smile)), lidOpen);   // smiling eyes: lids narrow a touch; relaxed lids
+    face.headTilt = k * (sway * 0.38 * Math.sin(tb * 2 * Math.PI / 8.3 + 2) + tiltL + (HANDS ? pTilt : 0) + EXPR * ex.v * 0.25 * (ex.dir || 1) + (EXPR ? ex.lt || 0 : 0));   /* ?expr: the head tips a little with each smile */   // about 1.5 degrees each way, slow
   } else {
     rig.rotation.x += k * nod;
     rig.rotation.y += k * (gaze.x * 0.04);
