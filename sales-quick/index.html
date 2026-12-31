@@ -1158,6 +1158,19 @@ const EYE_AIM = +(new URLSearchParams(location.search).get('aim') ?? 0.14);
 var LID_REST, LID_WIDE, LID_BROW; let lidOpen = 0;   // set by applyModelLook() (var: showModel can run before this line)   // Randall (Frank): keep the relaxed lids while he talks: only a small drift wider, and brow lifts open them just a little   // upper lids lowered this much at rest (0 = as wide as the model)
 var BROW_REST; if (LID_REST === undefined) applyModelLook(shown || FIRST);   // hands: brows held a little raised at rest, which opens the eyes (Frank's pick from the main-point still, 2026-12-20); ?browrest=0 is the old face
 const BROW_GAIN = +(new URLSearchParams(location.search).get('brows') ?? 1);   // strength of the brow lifts (Frank asked to see it turned up: ?brows=1.8)
+// ?expr=1 (test link, Frank 2026-12-31: feedback that the characters are too subtle): fuller, slow-eased face expression: warm smile swells with cheeks and
+// narrowing eyes while talking, stronger and more frequent brow lifts, and a listening face (soft smile, interested brow) while the learner speaks. ?expr=1.5 = more.
+const EXPR = (v => v === null ? 0 : v === '' ? 1 : +v)(new URLSearchParams(location.search).get('expr'));
+const ex = { v: 0, t: 0, hold: 0, next: 0, lv: 0, lb: 0, lbT: 0, lbNext: 0 };
+function exprLife(now, dt, talking) {
+  if (talking && now > ex.next) { ex.t = 0.28 + Math.random() * 0.3; ex.hold = now + 900 + Math.random() * 1500; ex.next = now + 3200 + Math.random() * 4500; }   // a smile swell every few seconds, each a different size
+  if (now > ex.hold) ex.t = 0;
+  ex.v += (ex.t - ex.v) * (1 - Math.exp(-dt * (ex.t > ex.v ? 3.2 : 1.6)));   // rises in about half a second, fades over a second or more: never a snap
+  const listening = !talking && !!conv && speaker !== 'coach' && userLevel > 0.04;
+  ex.lv += ((listening ? 0.22 : talking ? 0.1 : 0) - ex.lv) * (1 - Math.exp(-dt * 1.4));
+  if (listening && now > ex.lbNext) { ex.lbT = 0.3 + Math.random() * 0.3; ex.lbNext = now + 2600 + Math.random() * 3800; }
+  ex.lb += (ex.lbT - ex.lb) * (1 - Math.exp(-dt * 4)); ex.lbT *= Math.exp(-dt * 1.1);
+}
 const punctQ = []; let pBrow = 0, pBrowT = 0, pTilt = 0, pTiltT = 0, pNod = 0, sac = { x: 0, y: 0, tx: 0, ty: 0, next: 0 };
 function mainPoint(now) {   // a main point (Frank): both hands up, a strong brow lift and a big nod together
   if (!ARM_BEND || !ARM_AMT) return; armG.arm = 'LR'; armG.pose = ARM_POSES.low; armG.hold = 1; armG.nodAmt = 1; armG.t0 = now; armG.big = true; armG.bigNext = now + 12000;
@@ -1173,15 +1186,16 @@ function faceLife(now, dt, talking) {
   while (punctQ.length > 60) punctQ.shift();
   // brows lift with the voice: on about half the stressed words (a jump in loudness), never twice within a second, and a touch with each hand gesture
   if (talking && level - (armG.avg || 0) > 0.12 && now > (faceLife.browNext || 0)) {
-    if (Math.random() < 0.5) pBrowT = Math.max(pBrowT, 0.35 + Math.random() * 0.3);
-    faceLife.browNext = now + 900 + Math.random() * 1500;
+    if (Math.random() < (EXPR ? 0.8 : 0.5)) pBrowT = Math.max(pBrowT, 0.35 + Math.random() * 0.3);
+    faceLife.browNext = now + (EXPR ? 700 + Math.random() * 1100 : 900 + Math.random() * 1500);
   }
   pBrowT = Math.max(pBrowT, (armG.big ? 0.5 : 0.3) * (armG.nodK || 0));
   // how open her eyes are (Frank): relaxed lids by default (LID_REST), now and then a slow drift wider or a touch heavier; brows up opens them fully
   if (now > (faceLife.lidNext || 0)) { const r = Math.random(); faceLife.lidT = r < 0.3 ? -LID_WIDE : r < 0.8 ? 0 : 0.4; faceLife.lidNext = now + 2500 + Math.random() * 5000; }
   faceLife.lid = (faceLife.lid || 0) + ((faceLife.lidT || 0) - (faceLife.lid || 0)) * (1 - Math.exp(-dt * 1.5));
   lidOpen = Math.max(0, LID_REST * (1 + 0.8 * faceLife.lid) * (1 - Math.min(LID_BROW, pBrow * 1.6)));
-  pBrow += (pBrowT - pBrow) * (1 - Math.exp(-dt * 7)); pBrowT *= Math.exp(-dt * 1.4);
+  if (EXPR) exprLife(now, dt, talking);
+  pBrow += (pBrowT - pBrow) * (1 - Math.exp(-dt * (EXPR ? 5.5 : 7))); pBrowT *= Math.exp(-dt * 1.4);
   pTilt += (pTiltT - pTilt) * (1 - Math.exp(-dt * 3)); pTiltT *= Math.exp(-dt * 0.9);
   pNod *= Math.exp(-dt * 5);
   if (now > sac.next) {   // micro-saccades: small, fast, irregular; only while talking or just after (thinking), never a fixed beat
@@ -1381,8 +1395,8 @@ function idleLife(now, dt, tb) {
     if (shown !== smileFor) { smileFor = shown; smileStart = -1; }
     if (attendeeTalking && smileStart < 0) smileStart = now;
     smileV += ((smileStart < 0 ? 0.3 : now - smileStart < 2500 ? 0.8 : 0.08) - smileV) * (1 - Math.exp(-dt * 2.5));
-    face.smile = smileV + (ALIVE || SEE ? warm : 0); face.browUp = brow + (ALIVE || SEE ? browL : 0) + (HANDS ? Math.min(1.4, BROW_REST + pBrow * BROW_GAIN) : 0);
-    if (HANDS) face.blink = Math.max(face.blink, 0.1 * Math.min(1, face.smile), lidOpen);   // smiling eyes: lids narrow a touch; relaxed lids
+    face.smile = smileV + (ALIVE || SEE ? warm : 0) + EXPR * (ex.v + ex.lv); face.browUp = brow + (ALIVE || SEE ? browL : 0) + (HANDS ? Math.min(1.4 + 0.3 * EXPR, BROW_REST + (pBrow * BROW_GAIN + ex.lb) * (1 + 0.7 * EXPR)) : 0);
+    if (HANDS) face.blink = Math.max(face.blink, (0.1 + 0.12 * EXPR) * Math.min(1, face.smile), lidOpen);   // smiling eyes: lids narrow a touch; relaxed lids
     face.headTilt = k * (sway * 0.38 * Math.sin(tb * 2 * Math.PI / 8.3 + 2) + tiltL + (HANDS ? pTilt : 0));   // about 1.5 degrees each way, slow
   } else {
     rig.rotation.x += k * nod;
