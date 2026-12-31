@@ -1244,6 +1244,7 @@ function gestPose(k, pose) {
   if (shown === 'randall_h') return pose.map((x, i) => i === 3 ? x * L_RISE : i === 5 ? x + L_ACROSS * Math.min(1, Math.abs(pose[3]) / 30) : i === 8 ? x * L_PALMK : i === 9 ? x + 4 : x);
   return pose[8] < -30 ? pose.map((x, i) => i === 8 ? x - L_PALM : i === 9 ? x - 5 : x) : pose;
 }
+const FINGK = (v => v === null ? 0 : v === '' ? 1 : +v)(GQ.get('fingers'));   // ?fingers=1: fingers open and close with the gestures (test link)
 const FORE_TW = 0.4;   // share of the palm turn done by the forearm (the rest at the wrist)
 // per-model arm numbers (character model v1): fing = the fingers' bending axis (left hand; mirrored for the right), fax2 = the forearm's long axis
 // (elbow to wrist, Blender axes: x, y back, z up), rest = shoulder angle that brings the arms to the sides, elb = forearm turned back out
@@ -1328,12 +1329,13 @@ function armLife(now, dt, talking) {
     for (let i = 0; i < 4; i++) { A.v[i] += (W * W * (A.t[i] - A.x[i]) - 2 * W * A.v[i]) * dt; A.x[i] += A.v[i] * dt; }
     const h = Math.min(dt, 0.05);
     const up = A.pt.some(v => v);   // rising: a brisker spring, so the hand really arrives and then holds still at the top
-    for (let i = 0; i < 10; i++) { const w = ARM_POSE_W[i] * (up ? 1.7 : 1); if (snap) { A.p[i] = A.pt[i]; A.pv[i] = 0; } else { A.pv[i] += (w * w * (A.pt[i] - A.p[i]) - 2 * w * A.pv[i]) * h; A.p[i] += A.pv[i] * h; } }
+    for (let i = 0; i < 10; i++) { const w = ARM_POSE_W[i] * (up ? 1.7 : 1); if (snap) { A.p[i] = A.pt[i]; A.pv[i] = 0; } else { A.pv[i] += (w * w * (A.pt[i] - A.p[i]) - 2 * (FINGK ? (i >= 3 ? 0.72 : 0.85) : 1) * w * A.pv[i]) * h;   /* ?fingers=1: a little give, the forearm and hand settle with a slight overshoot instead of stopping dead */ A.p[i] += A.pv[i] * h; } }
     const val = i => (hold ? hold[i] ?? 0 : A.x[i]) * ARM_DEG[i] * Math.PI / 180;
     const D = Math.PI / 180, m = k === 'L' ? -1 : 1, P = A.p;
     for (let j = 0; j < 3; j++) {
       const r = A.bones[j].rotation;
       r.x = -val(j) + (P[j * 3] - (armG.arm?.includes(k) ? (j === 1 ? armG.beat : j === 2 ? armG.beatH : 0) : 0)) * D;                                                   // forward from the shoulder, forearm up at the elbow, hand up at the wrist
+      if (FINGK && j === 2 && !snap) r.x += Math.max(-7, Math.min(7, -A.pv[3] * 0.04)) * FINGK * D;   // the wrist is loose: the hand trails the forearm a little on the way up and on the way down
       r.y = m * ((j === 0 ? val(3) + A.rest : j === 1 ? A.elb : 0) + P[j * 3 + 1] * D);   // out from her side (+) or in toward it (-); the forearm sits a little back out so the hand stays beside the hip
       r.z = m * P[j * 3 + 2] * D * (j === 2 ? 1 - FORE_TW : 1);
       if (A.base) { const bw = 1 - Math.min(1, Math.abs(P[3]) / 25); r.x += A.base[j * 3] * D * bw; r.y += m * A.base[j * 3 + 1] * D * bw; r.z += m * A.base[j * 3 + 2] * D * bw; }   // the resting pose fades out as a gesture lifts the forearm, so the two don't add up   // this side's own resting pose, so the two arms don't mirror each other                       // turn about the bone's long axis
@@ -1343,8 +1345,17 @@ function armLife(now, dt, talking) {
       // the hand is never frozen: the fingers rest a little curled, and at their own irregular times they close or open a few degrees, slowly
       if (now > A.fnext) { A.ft = (Math.random() * 2 - 1) * 7 * Math.min(ARM_AMT, 2); A.fnext = now + 1800 + Math.random() * (talking ? 3200 : 6000); }
       A.fv += (1.1 * 1.1 * (A.ft - A.fc) - 2 * 1.1 * A.fv) * h; A.fc += A.fv * h;
-      const fh = window.__dale?.fingHold, c = (fh != null ? fh : FING_REST + (hold ? 0 : A.fc) + (P[9] || 0)) * D;
-      A.fing[0].quaternion.setFromAxisAngle(A.fax, c); A.fing[1].quaternion.setFromAxisAngle(A.fax, c * 1.15);
+      const fh = window.__dale?.fingHold; let c = (fh != null ? fh : FING_REST + (hold ? 0 : A.fc) + (P[9] || 0)) * D, c2 = c;
+      if (FINGK && fh == null) {
+        // ?fingers=1 (test link, Frank 2026-12-31: "make the fingers move with the hand movements"): as the hand comes up the fingers trail a little, then open out
+        // at the top; they close again on the way down. The finger tips follow the knuckles a beat later, so the hand moves like a soft whole, not a paddle.
+        const g = Math.min(1, Math.abs(P[3]) / 45), sp = snap ? 0 : A.pv[3];
+        const drag = Math.min(7, Math.max(0, -sp) * 0.045) * (1 - g) + Math.min(9, Math.max(0, sp) * 0.07);
+        const flick = armG.arm?.includes(k) ? kick * 3 * g : 0;   // a small extra opening on a stressed word while the hand is up
+        c = Math.max(1, FING_REST + (hold ? 0 : A.fc) + (P[9] || 0) + FINGK * (drag - 13 * g - flick)) * D;
+        A.c2 = snap || A.c2 === undefined ? c : A.c2 + (c - A.c2) * (1 - Math.exp(-h * 7)); c2 = A.c2;
+      }
+      A.fing[0].quaternion.setFromAxisAngle(A.fax, c); A.fing[1].quaternion.setFromAxisAngle(A.fax, c2 * 1.15);
     }
     if (A.mid) A.mid.quaternion.identity().slerp(A.bones[1].quaternion, 0.5);   // helper joint at the elbow goes half as far as the forearm, which keeps the sleeve full there
   }
