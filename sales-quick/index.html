@@ -202,6 +202,9 @@ const eyeMaps = [];
 // (depth in the iris, a soft window reflection that stays put while the eye moves, a darker rim, a lit crescent opposite the light, lid shadow on the white)
 // and light through the skin (warm glow at the edges of the face and in the shadows). ?gfx=0.6 / 1.5 = less / more.
 const GFX = (v => v === null ? 0 : v === '' ? 1 : +v)(new URLSearchParams(location.search).get('gfx'));
+// ?close=1 (test link, Frank 2026-12-31: "a version with no hands and zoomed in closer, similar to the version where we faded out the bottom"):
+// head and shoulders, the body fades out below the chest, and the hand gestures are off so no hand comes into the shot. ?closey= / ?closez= move the fade / camera.
+const CQ = new URLSearchParams(location.search), CLOSE = CQ.get('close') !== null && CQ.get('close') !== '0', CLOSE_Y = +(CQ.get('closey') ?? 0), CLOSE_Z = +(CQ.get('closez') ?? 0.8);
 const GFX_DBG = new URLSearchParams(location.search).get('gfxdbg') || '';
 const gfxGaze = { value: null };
 const skinU = { sheen: { value: +(new URLSearchParams(location.search).get('sheen') || (RANDALL ? 0.25 : 0.4)) }, lip: { value: +(new URLSearchParams(location.search).get('lips') || (RANDALL ? 0.15 : 0.6)) } };
@@ -714,12 +717,12 @@ function prepModel(gltf, key) {
               #include <tonemapping_fragment>`); }; }
           m.material.customProgramCacheKey = () => 'skin-sheen' + (GFX ? '-gfx' : '');
         }
-        const VEIL_Y = { dale6: 1.385, grace_m2: 1.142, grace_m3: 1.142, grace_h: .855, randall_h: .66, carol_m: 1.072 }[key], VEIL_RAMP = key === 'dale6' ? .55 : .3;   // grace: a short fade just above the cut (Frank)   // height of the soft fade that hides where the model is cut off
+        const VEIL_Y = { dale6: 1.385, grace_m2: 1.142, grace_m3: 1.142, grace_h: .855, randall_h: .66, carol_m: 1.072 }[key] + (CLOSE && (key === 'grace_h' || key === 'randall_h') ? (key === 'grace_h' ? 0.255 : 0.45) + CLOSE_Y : 0), VEIL_RAMP = key === 'dale6' ? .55 : .3;   // grace: a short fade just above the cut (Frank)   // height of the soft fade that hides where the model is cut off
         if (VEIL_Y === undefined) continue;
         const cv = document.createElement('canvas'); cv.width = 4; cv.height = 128; const g = cv.getContext('2d'); const lg = g.createLinearGradient(0, 0, 0, 128);
         lg.addColorStop(0, 'rgba(239,241,244,0)'); lg.addColorStop(VEIL_RAMP, 'rgba(239,241,244,1)'); lg.addColorStop(.78, 'rgba(239,241,244,1)'); lg.addColorStop(1, 'rgba(239,241,244,0)'); g.fillStyle = lg; g.fillRect(0, 0, 4, 128);
         const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
-        const veil = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false }));
+        const veil = new THREE.Mesh(new THREE.PlaneGeometry(1.2, CLOSE ? .5 : .2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false }));
         veil.position.set(0, VEIL_Y, .25); veil.renderOrder = 9; gltf.scene.add(veil);
         continue;
       }
@@ -829,6 +832,7 @@ function applyModelLook(key) {
   LID_REST = RANDALL ? 0.3 : gl; LID_WIDE = 0.25; LID_BROW = 0.3; BROW_REST = RANDALL ? 0.1 : gb;
   skinU.sheen.value = RANDALL ? 0.25 : 0.4; skinU.lip.value = RANDALL ? 0.15 : 0.6;
   if (RANDALL) { target.set(0, 1.25, 0.04); camera.position.set(0, 1.37, 1.64); } else { target.set(0, 1.33, 0.04); camera.position.set(0, 1.44, 1.46); }
+  if (CLOSE) { target.set(0, 1.52, 0.04); camera.position.set(0, 1.57, CLOSE_Z); }
   camera.lookAt(target);
 }
 function showModel(key) { applyModelLook(key); shown = key; for (const k in MODELS) MODELS[k].visible = k === key; scene.background = POLISH_ON && POLISH_KEYS.has(key) ? BG_STUDIO : BG_FLAT; }
@@ -1197,7 +1201,7 @@ const BROW_GAIN = +(new URLSearchParams(location.search).get('brows') ?? 1);   /
 const EXPR = (v => v === null ? 0 : v === '' ? 1 : +v)(new URLSearchParams(location.search).get('expr'));
 const ex = { v: 0, t: 0, hold: 0, next: 0, lv: 0, lb: 0, lbT: 0, lbNext: 0 };
 function exprLife(now, dt, talking) {
-  if (talking && now > ex.next) { ex.t = 0.28 + Math.random() * 0.3; ex.hold = now + 900 + Math.random() * 1500; ex.next = now + 3200 + Math.random() * 4500; }   // a smile swell every few seconds, each a different size
+  if (talking && now > ex.next) { ex.t = 0.28 + Math.random() * 0.3; ex.hold = now + 900 + Math.random() * 1500; ex.dir = Math.random() < 0.5 ? -1 : 1; ex.next = now + 3200 + Math.random() * 4500; }   // a smile swell every few seconds, each a different size
   if (now > ex.hold) ex.t = 0;
   ex.v += (ex.t - ex.v) * (1 - Math.exp(-dt * (ex.t > ex.v ? 3.2 : 1.6)));   // rises in about half a second, fades over a second or more: never a snap
   const listening = !talking && !!conv && speaker !== 'coach' && userLevel > 0.04;
@@ -1287,7 +1291,7 @@ const HAND_RIG = { grace_h: { fing: [0.33, 0.944, -0.015], fax2: [0.316, -0.207,
                    base: { R: [-1, -1.5, 0, 0, 0, 4, 0, 0, -15], L: [1, -1, 0, -6, 0, 3, -3, 0, 5] } } };   // base: per-side resting pose (upper, fore, hand: x, y, z degrees as in ARM_POSES): his right arm pulled in a touch toward the body, palm still to the side (Frank), the left straighter (Frank: arms not exactly the same)   // Randall's arms hang nearly at his sides already
 const FING_REST = +(new URLSearchParams(location.search).get('curl') ?? 14);   // the fingers' bending axis (left hand; mirrored for the right) and their relaxed curl in degrees at each of the two finger joints
 const ARM_POSE_W = [6.2, 6.2, 6.2, 5.4, 5.4, 5.4, 4.6, 4.6, 4.6, 3.8];   // spring rate per joint: about 2.5 s for the shoulder to settle, 3 s the elbow, 4 s the hand
-const ARM_BEND = new URLSearchParams(location.search).get('bend') !== '0', ARM_POSE_Q = new URLSearchParams(location.search).get('pose');
+const ARM_BEND = new URLSearchParams(location.search).get('bend') !== '0' && !CLOSE, ARM_POSE_Q = new URLSearchParams(location.search).get('pose');
 const mkArm = () => ({ x: [0, 0, 0, 0], v: [0, 0, 0, 0], t: [0, 0, 0, 0], next: 0, bones: null, p: Array(10).fill(0), pv: Array(10).fill(0), pt: Array(10).fill(0), fc: 0, fv: 0, ft: 0, fnext: 0 });
 const armS = { L: mkArm(), R: mkArm() };
 const armG = { arm: null, until: 0, next: 0, was: false };   // the gesture now playing: which arm, until when, and when the next one may start
@@ -1440,9 +1444,9 @@ function idleLife(now, dt, tb) {
     if (shown !== smileFor) { smileFor = shown; smileStart = -1; }
     if (attendeeTalking && smileStart < 0) smileStart = now;
     smileV += ((smileStart < 0 ? 0.3 : now - smileStart < 2500 ? 0.8 : 0.08) - smileV) * (1 - Math.exp(-dt * 2.5));
-    face.smile = smileV + (ALIVE || SEE ? warm : 0) + EXPR * (ex.v + ex.lv); face.smile = Math.min(face.smile, 1.15); face.browUp = brow + (ALIVE || SEE ? browL : 0) + (HANDS ? Math.min(1.4 + 0.3 * EXPR, BROW_REST + (pBrow * BROW_GAIN + ex.lb) * (1 + 0.7 * EXPR)) : 0);
+    face.smile = smileV + (ALIVE || SEE ? warm : 0) + EXPR * (ex.v + ex.lv); face.smile = Math.min(face.smile, 1.3); face.browUp = brow + (ALIVE || SEE ? browL : 0) + (HANDS ? Math.min(1.4 + 0.3 * EXPR, BROW_REST + (pBrow * BROW_GAIN + ex.lb) * (1 + 0.7 * EXPR)) : 0);
     if (HANDS) face.blink = Math.max(face.blink, (0.1 + 0.12 * EXPR) * Math.min(1, face.smile), lidOpen);   // smiling eyes: lids narrow a touch; relaxed lids
-    face.headTilt = k * (sway * 0.38 * Math.sin(tb * 2 * Math.PI / 8.3 + 2) + tiltL + (HANDS ? pTilt : 0));   // about 1.5 degrees each way, slow
+    face.headTilt = k * (sway * 0.38 * Math.sin(tb * 2 * Math.PI / 8.3 + 2) + tiltL + (HANDS ? pTilt : 0) + EXPR * ex.v * 0.25 * (ex.dir || 1));   /* ?expr: the head tips a little with each smile */   // about 1.5 degrees each way, slow
   } else {
     rig.rotation.x += k * nod;
     rig.rotation.y += k * (gaze.x * 0.04);
